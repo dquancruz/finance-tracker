@@ -19,7 +19,7 @@
     "dashboard": "node scripts/dashboard.js",
     "rules:sync": "node scripts/sync-cursor-rules.js",
     "rules:check": "node scripts/sync-cursor-rules.js --check",
-    "test:scripts": "node --test scripts/sync-cursor-rules.test.js"
+    "test:scripts": "node --test scripts/*.test.js"
   },
   "devDependencies": {
     "turbo": "^2.10.11",
