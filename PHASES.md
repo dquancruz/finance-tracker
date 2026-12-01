@@ -123,8 +123,7 @@ The detailed scope of every upcoming item, and the open decisions (🛑), live i
 **Goal:** Performance, accessibility, and production hardening.
 
 - PWA support
-- Full a11y audit (WCAG 2.1 AA)
-- Performance optimization (ISR, image optimization)
+- Accessibility pass targeting WCAG 2.1 AA (no audit report is kept in the repo)
 - Production MongoDB Atlas configuration
 - Rate limiting and API security hardening
 - E2E tests (Playwright)

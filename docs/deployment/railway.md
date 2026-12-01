@@ -92,7 +92,7 @@ anywhere:
 | `PORT` | HTTP port | Railway injects this automatically; do **not** hardcode it — `main.ts` reads it and falls back to 3001 |
 | `GOOGLE_CLIENT_ID` | Audience for verifying Google ID tokens | Required for Google sign-in; same client ID as the web service |
 
-**Implemented (Phase 5):** `CORS_ORIGIN` (comma-separated list) is now read
+**Implemented (v0.5):** `CORS_ORIGIN` (comma-separated list) is now read
 in `main.ts` and passed to `enableCors({ origin: [...] })`. `env.validation.ts`
 enforces it's set whenever `NODE_ENV=production` (boot fails otherwise — no
 silent allow-all in prod). Also new: `THROTTLE_TTL_MS` / `THROTTLE_LIMIT`
@@ -119,7 +119,7 @@ containers can get a different egress IP per deploy/restart. Two options:
   `finance-tracker` database only, not an Atlas admin user) for security.
   This is the standard guidance for PaaS platforms without static egress
   (Railway, most of Render's free tiers, etc.).
-- **Hardened (Phase 5 candidate, still open):** Railway's "TCP Proxy" /
+- **Hardened (v0.5 candidate, still open):** Railway's "TCP Proxy" /
   static outbound IP add-on (Pro plan) gives a fixed egress IP that can be
   allowlisted explicitly in Atlas Network Access instead of `0.0.0.0/0`.
   Requires a paid Railway plan change + Atlas dashboard config — infra work,

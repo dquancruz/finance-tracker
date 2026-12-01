@@ -1,7 +1,7 @@
 # Production MongoDB Atlas configuration
 
 Status: connection-level hardening implemented in `apps/api/src/app.module.ts`
-+ `apps/api/src/config/env.validation.ts` (Phase 5). Atlas dashboard-side
++ `apps/api/src/config/env.validation.ts` (v0.5). Atlas dashboard-side
 setup (cluster tier, network access, backups) is still an infra/ops task, not
 code — this doc covers both what's already in the codebase and what's left to
 configure in the Atlas project itself.
@@ -67,4 +67,4 @@ a paid-plan infra change, tracked as still open.
 Not addressed by this PR. Atlas M10+ tiers include continuous cloud backups
 with point-in-time recovery; free/shared (M0/M2/M5) tiers do not. Recommend
 moving off a shared tier before this app holds real financial data for real
-users — tracked as an open item, not blocking Phase 5 code changes.
+users — tracked as an open item, not blocking v0.5 code changes.

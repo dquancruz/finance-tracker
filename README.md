@@ -25,7 +25,7 @@ budgets and real-time analytics.
 - Categories with monthly or yearly budgets.
 - Dashboard with monthly trend, category breakdown, budget status and upcoming payments.
 - Multiple currencies, converted using fetched exchange rates.
-- Live updates over WebSockets, in-app notifications and browser notifications while the app is open.
+- Live updates over WebSockets, in-app notifications and opt-in browser notifications while the app is open in a background tab.
 - Installable PWA with an offline fallback page.
 
 ---
@@ -104,8 +104,7 @@ npm install
 
 ### Environment Setup
 
-Copy the example files, then replace the placeholder values. Each file documents
-its variables.
+Copy the example files, then replace the placeholder values.
 
 ```bash
 cp apps/api/.env.example apps/api/.env
@@ -115,6 +114,9 @@ cp apps/web/.env.example apps/web/.env.local
 At minimum set `MONGODB_URI` and `JWT_SECRET` (32+ characters) for the API, and
 `NEXTAUTH_SECRET` for the web app. Change or remove the example `ADMIN_*` values:
 when set, the API creates that admin on startup.
+
+Google sign-in needs `GOOGLE_CLIENT_ID` in both files and `GOOGLE_CLIENT_SECRET`
+in the web one. Remove those placeholder lines if you do not use it.
 
 ### Running Locally
 
@@ -148,8 +150,11 @@ Run from the monorepo root:
 | `npm run rules:sync`   | Generate Cursor rules from `.claude/rules/`      |
 | `npm run rules:check`  | Verify the generated rules are up to date        |
 | `npm run auto-commit`  | Commit helper that runs the checks first         |
-| `npm run auto-pr`      | Open a pull request (needs `GITHUB_TOKEN`)       |
-| `npm run dashboard`    | Show recent commits, tests and open PRs          |
+| `npm run auto-pr`      | Open a pull request (see note below)             |
+| `npm run dashboard`    | Show recent commits and open PRs (see note)      |
+
+`auto-pr` and `dashboard` need `GITHUB_TOKEN`, `GITHUB_OWNER` and `GITHUB_REPO`
+in the shell. The dashboard's test status is not reliable yet.
 
 Web end-to-end tests (after `npm run build`):
 
