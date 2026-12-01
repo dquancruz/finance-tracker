@@ -1,18 +1,24 @@
-# Finance Tracker
+# Finance Tracker (becoming "Rumbo")
 
 > Personal finance tracking application — web-first, scalable to mobile (iOS/Android).
 
+This file is the single source of truth for AI agents. `CLAUDE.md`, `GEMINI.md` and
+`.github/copilot-instructions.md` are symlinks to it: edit only `AGENTS.md`.
+The work plan, including the rename to Rumbo, lives in `docs/PLAN.md`; the code
+still uses the `finance-tracker` name until that plan says otherwise.
+
 ## Tech Stack
-- Runtime: Node.js 20
-- Monorepo: Turborepo (`apps/web`, `apps/api`, `packages/shared`, `packages/finance-utils`, `packages/ui`)
-- Web: Next.js 15 App Router + TypeScript + Tailwind CSS + shadcn/ui
-- API: NestJS + TypeScript + Socket.io (WebSockets)
-- Database: MongoDB Atlas + Mongoose (discriminator pattern for expense types)
+- Runtime: Node.js 20 (CI and Docker images)
+- Monorepo: Turborepo + npm workspaces (`apps/web`, `apps/api`, `packages/shared`, `packages/finance-utils`, `packages/ui`)
+- Web: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, TanStack Query, Zustand
+- API: NestJS 11, TypeScript, Socket.io (WebSockets)
+- Database: MongoDB Atlas + Mongoose 8
 - Web auth: NextAuth.js v5 (credentials + Google OAuth)
 - API auth: Passport JWT + argon2id
+- Validation: class-validator (API DTOs and env), Zod available in `shared` and web
 - Charts: Recharts
-- Testing: Jest (API) + Vitest (web) + Playwright (E2E)
-- Deploy: Vercel (web) + Railway (API) + MongoDB Atlas
+- Testing: Jest (API, finance-utils), Vitest (web), Playwright (web E2E)
+- Deploy: nothing is deployed right now. Target is Railway (web + API, see `railway.json`, `railway.web.json` and each app's `Dockerfile`) + MongoDB Atlas
 
 ## Commands
 - Build:       `npm run build`        → `turbo run build`
@@ -20,6 +26,8 @@
 - Lint:        `npm run lint`         → `turbo run lint`
 - Type check:  `npm run type-check`   → `turbo run type-check`
 - Dev:         `npm run dev`          → `turbo run dev`
+- Web E2E:     `npm run test:e2e --workspace=@finance-tracker/web`
+- Cursor rules: `npm run rules:sync` (generate) / `npm run rules:check` (verify)
 - Auto-commit: `npm run auto-commit -- --help`
 - Auto-PR:     `npm run auto-pr -- --help`
 
@@ -28,14 +36,19 @@
 ```
 finance-tracker/
 ├── apps/
-│   ├── web/              → Next.js 15 (src/app/, components/, hooks/, lib/)
-│   └── api/              → NestJS (src/auth/, users/, categories/, expenses/, analytics/, realtime/)
+│   ├── web/              → Next.js 16 (src/app/, src/components/, src/lib/, src/middleware.ts; e2e/)
+│   └── api/              → NestJS (src/analytics, auth, categories, config, exchange-rates,
+│                             expenses, notifications, realtime, scripts, users)
 ├── packages/
-│   ├── shared/           → TypeScript types + Zod schemas (IUser, ICategory, IExpense, analytics)
-│   ├── finance-utils/    → Pure financial logic: interest, amortization, recurrence
-│   └── ui/               → shadcn/ui re-exported as a workspace package
-└── scripts/              → auto-commit.js, auto-pr.js, auto-jira.js, dashboard.js
+│   ├── shared/           → TypeScript types (user, category, expense, analytics, notification)
+│   ├── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency
+│   └── ui/               → empty placeholder package
+├── docs/                 → PLAN.md, deployment notes
+└── scripts/              → auto-commit.js, auto-pr.js, auto-jira.js, dashboard.js, sync-cursor-rules.js
 ```
+
+API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analytics`,
+`/notifications`, `/exchange-rates`, `/health`.
 
 ## Expense Types (Core Model)
 - **Simple**: one-time payment (amount, date, category)
@@ -43,12 +56,14 @@ finance-tracker/
 - **Installment**: installment/loan (totalAmount, numInstallments, interestRate, interestType: none|simple|compound, paymentSchedule[])
 
 ## Conventions
+- Path-scoped rules live in `.claude/rules/` (source); `.cursor/rules/` is generated from them
 - Server Components by default in Next.js; `'use client'` only when necessary
 - Soft deletes — never physically delete records (`deletedAt` instead of DELETE)
 - All models have `createdAt`, `updatedAt`, `deletedAt?`
-- Mongoose discriminator `__t` for expense types in a single collection
-- Cursor-based pagination (cursor = last `_id`) on `GET /api/expenses`
+- Mongoose discriminators (`discriminatorKey: 'type'`) for expense types in the single `expenses` collection
+- Cursor-based pagination (cursor = last `_id`) on `GET /expenses`
 - Conventional Commits (see `semantic-versioning` skill)
+- Money is currently a floating-point `number`; Phase 1 of `docs/PLAN.md` moves it to integer minor units
 - No explicit `any` — TypeScript strict mode
 
 ## Real-time (Socket.io)
@@ -56,26 +71,45 @@ finance-tracker/
 - Each user joins room `user:{userId}`
 - Key events: `expense:created`, `expense:updated`, `expense:deleted`, `installment:paid`, `analytics:refresh` (debounced 500ms), `budget:alert`, `recurring:due_soon`
 
-## Environment Variables (`.env.local`)
+## Environment Variables
+Copy each app's example file; never commit real values.
+
+`apps/api/.env` (from `apps/api/.env.example`, validated in `src/config/env.validation.ts`):
 ```
 MONGODB_URI=
 JWT_SECRET=
-JWT_REFRESH_SECRET=
-NEXTAUTH_SECRET=
-NEXTAUTH_URL=http://localhost:3000
 GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
+PORT=3001
+NODE_ENV=development
+CORS_ORIGIN=
+THROTTLE_TTL_MS=
+THROTTLE_LIMIT=
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+ADMIN_NAME=
+```
+
+`apps/web/.env.local` (from `apps/web/.env.example`):
+```
+NEXTAUTH_SECRET=        # AUTH_SECRET is also accepted
+NEXTAUTH_URL=http://localhost:3000
 NEXT_PUBLIC_API_URL=http://localhost:3001
 NEXT_PUBLIC_WS_URL=http://localhost:3001
-GITHUB_TOKEN=
-GITHUB_OWNER=dquancruz
-GITHUB_REPO=finance-tracker
-GIT_AUTHOR_NAME=Daniel Quan
-GIT_AUTHOR_EMAIL=danielquan.c@gmail.com
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
 ```
+
+Automation scripts read these from the shell: `GITHUB_TOKEN`, `GITHUB_OWNER`,
+`GITHUB_REPO`, and optionally `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GPG_KEY_ID`.
 
 ## Agent Workflow (Claude Code)
 Subagents live in `~/.claude/agents/`. In other tools, replicate the flow manually using the decision tree below.
+
+If the specialized agents or the `pr-review-gate` skill are not installed, implement
+in the main session and use generic subagents with a clean context as reviewers
+(tests, code and, when escalation applies, security), holding them to the same gate
+described below. State in the PR that neither the specialized agents nor
+`pr-review-gate` were used.
 
 ### Decision tree: which agent to use
 ```

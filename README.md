@@ -20,7 +20,7 @@ A full-stack personal finance tracker with expense management, recurring payment
 | Charts           | Recharts                                           |
 | Testing          | Jest (API + packages), Vitest (web)                |
 | CI/CD            | GitHub Actions                                     |
-| Infra            | AWS + CDK (planned)                                |
+| Deploy           | Railway + MongoDB Atlas (not deployed right now)   |
 
 ---
 
@@ -33,7 +33,7 @@ finance-tracker/
 │   │   └── src/
 │   │       ├── auth/         # Auth module — register, login, JWT + Passport
 │   │       └── users/        # Users module — Mongoose model and service
-│   └── web/                  # Next.js 15 frontend (port 3000)
+│   └── web/                  # Next.js 16 frontend (port 3000)
 │       └── src/
 │           ├── app/
 │           │   ├── (auth)/   # Login and register pages
