@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.8] - 2026-12-01
+
+- Merge pull request #45 from dquancruz/dependabot/npm_and_yarn/nestjs/cli-12.0.0
+- chore(deps-dev): bump @nestjs/cli from 11.0.23 to 12.0.15
+
+
 ## [0.10.7] - 2026-12-01
 
 - Merge pull request #55 from dquancruz/docs/readme-roadmap
