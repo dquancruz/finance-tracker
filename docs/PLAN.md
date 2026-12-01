@@ -1,0 +1,257 @@
+# Plan: finance-tracker → Rumbo
+
+> Plan de trabajo para ejecutar con Claude Code en `dquancruz/finance-tracker`.
+> Ponlo en `docs/PLAN.md` y pídele a Claude Code: *"Lee docs/PLAN.md y ejecuta la Fase N. Un PR por cada ítem marcado como PR."*
+
+## Cómo usar este plan (instrucciones para Claude Code)
+
+- Trabaja **una fase a la vez** y **un PR por cada ítem `PR-x`**. No adelantes fases.
+- Sigue las reglas del repo (`AGENTS.md`): nunca push a `main`, Conventional Commits, `npm run lint`, `npm test`, `npm run type-check` y `npm run build` en verde antes de cada PR, y pasa por `pr-review-gate`.
+- Pipeline por PR: solutions-expert (solo si hay diseño abierto) → backend-expert / frontend-expert → test-engineer → code-reviewer-pro → pr-manager. Escala a **security-expert** en todo lo de la Fase 4 y en cualquier cambio de auth.
+- Convenciones que se mantienen: soft deletes (`deletedAt`), `createdAt`/`updatedAt` en todos los modelos, sin `any`, TypeScript strict, paginación por cursor, Server Components por defecto.
+- Si algo del plan choca con el código real, **para y pregunta**; no improvises un cambio de alcance.
+- Los puntos marcados **🛑 DECISIÓN** requieren confirmación de Daniel antes de empezar.
+
+## Decisiones ya tomadas
+
+| Tema | Decisión |
+| --- | --- |
+| Repo | **Se queda como monorepo** (Turborepo). La app móvil irá en `apps/mobile`. |
+| Nombre | **Rumbo**, con el lema "Tus finanzas, con dirección." (falta confirmar disponibilidad en App Store y dominio) |
+| Logo | Trayectoria: un punto de origen, una caída leve y una subida que termina en flecha. Misma forma en ambos modos. |
+| Modo claro | Paleta **Bosque y ocre** |
+| Modo oscuro | Paleta **Índigo y lima** |
+| Tipografía | Space Grotesk (montos y títulos) + Inter (UI). En iOS nativo: SF Pro para la UI. |
+| Moneda por defecto | GTQ (`Q`) |
+| Referencia visual | Canvas "Propuesta de marca y pantallas — app de finanzas" (hoja de marca + 5 pantallas) |
+
+### Tokens de diseño
+
+```css
+/* Modo claro — Bosque y ocre */
+--background: #F7F4EE;   /* arena */
+--surface:    #FFFFFF;   /* papel */
+--foreground: #1E2420;
+--muted-foreground: #5C625D;
+--border:     #E6E0D4;
+--primary:    #1F5C45;   /* bosque: acciones */
+--primary-foreground: #FFFFFF;
+--accent:     #C7843A;   /* ocre: cuotas, avisos */
+--positive:   #1F7A4F;   /* ingresos */
+--negative:   #B4412F;   /* egresos */
+
+/* Modo oscuro — Índigo y lima */
+--background: #0E0D1A;   /* noche */
+--surface:    #1A192D;   /* tinta */
+--foreground: #F2F1FA;
+--muted-foreground: #A3A1BC;
+--border:     #2A2942;
+--primary:    #8C86FF;   /* índigo: acciones */
+--primary-foreground: #0E0D1A;
+--accent:     #BEF264;   /* lima: progreso hacia metas */
+--warning:    #FBBF24;   /* cuotas, avisos */
+--positive:   #4ADE80;
+--negative:   #FB7185;
+```
+
+Logo (SVG, viewBox 0 0 64 64). Las variables de color cambian por modo:
+
+```svg
+<rect width="64" height="64" rx="15" fill="{bg}"/>
+<path d="M14 46 L26 33 L34 40 L47 19" stroke="{stroke}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M37 18 L48 17 L49 28" stroke="{stroke}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="14" cy="46" r="4" fill="{dot}"/>
+```
+
+- **Claro:** bg `#1F5C45`, stroke `#FFFFFF`, dot `#C7843A`
+- **Oscuro:** bg `#0E0D1A` (o `#8C86FF` sobre fondo oscuro), stroke `#8C86FF` (o `#0E0D1A`), dot `#BEF264`
+- En tamaños de 60 px o menos: stroke-width 6–7 y radio del punto 5–6.
+
+---
+
+## Fase 0: Orden y documentación
+
+**PR-0.1 · docs: poner al día los archivos de contexto**
+- `CLAUDE.md` todavía es la **plantilla genérica** (`<Project Name>`, `<Next.js 15 / FastAPI>`…). Reemplázalo con el contenido real del proyecto.
+- Usa `AGENTS.md` como fuente única. `CLAUDE.md`, `GEMINI.md` y `.github/copilot-instructions.md` quedan como symlinks o como un archivo de una línea que apunte a `AGENTS.md`. Unifica también `.claude/rules/*` con `.cursor/rules/*` para que no se desincronicen.
+- Corrige las versiones: el repo usa Next.js **16**, aunque los docs dicen 15 en varios lugares.
+- Saca `GIT_AUTHOR_EMAIL` y los datos personales de `AGENTS.md`.
+
+**PR-0.2 · chore: limpieza**
+- Elimina `scripts/auto-jira.js`, el servidor `jira` de `.mcp.json` y las referencias a Jira en el CI (`on-merge.yml`) si no se usan.
+- Elimina los SVG de plantilla en `apps/web/public/` (`next.svg`, `vercel.svg`, `globe.svg`, `window.svg`, `file.svg`) si no se usan.
+- `packages/ui` está vacío (`export {}`). **🛑 DECISIÓN:** llenarlo con los componentes base de Rumbo en la Fase 5, o eliminarlo. Recomendación: eliminarlo ahora y recrearlo solo si la app móvil lo necesita.
+- Agrega un `LICENSE` (MIT, salvo que Daniel diga otra cosa).
+
+**PR-0.3 · docs: README y roadmap**
+- README con nombre, logo, capturas o GIF, link al demo, stack real (Railway + Vercel + Atlas; quitar "AWS + CDK planned" si no aplica) y la estructura real de `apps/api/src`.
+- Reescribe `PHASES.md`: lo que hoy dice "Complete" pasa a "v0 (completado)", y las fases nuevas son las de este plan.
+
+---
+
+## Fase 1: El dinero como enteros
+
+Hoy los montos son `number` en coma flotante (`amount`, `totalAmount`, `principal`, `interest`, `totalDue`, `paidAmount`…). Eso causa errores de redondeo.
+
+**PR-1.1 · feat(finance-utils): utilidades de dinero**
+- Tipo `Money = { amountMinor: number; currency: string }`, donde `amountMinor` es un entero en centavos. Funciones `toMinor`, `fromMinor`, `addMoney`, `formatMoney(locale = 'es-GT')` y división de un total en cuotas que cuadre al centavo (el residuo va en la última cuota).
+- Adapta `interest`, `amortization` y `recurrence` para trabajar en minor units. Los tests existentes deben seguir pasando y hay que agregar casos de redondeo.
+
+**PR-1.2 · refactor(api,web): migrar montos a minor units**
+- Renombra en schemas y DTOs `amount` → `amountMinor` (y lo análogo en los demás campos). Valida que sean enteros con `@IsInt()`.
+- Default de moneda `GTQ` en `User.defaultCurrency` y en los nuevos documentos.
+- Script `apps/api/src/scripts/migrate-money-to-minor.ts`: **idempotente**, con flag `--dry-run`, que multiplique por 100 y redondee. Documenta en el PR que se debe hacer `mongodump` antes de correrlo.
+
+---
+
+## Fase 2: Modelo de dominio (cuentas, ingresos, deudas)
+
+Hoy solo existe `Expense` (simple, recurrente o en cuotas). La app necesita cuentas, ingresos y deudas como entidades propias.
+
+**PR-2.1 · feat(shared,api): Accounts**
+```ts
+Account {
+  userId; name; type: 'cash' | 'checking' | 'savings' | 'credit_card' | 'investment';
+  currency; openingBalanceMinor; creditLimitMinor?; institution?; color?; icon?;
+  archivedAt?; createdAt; updatedAt; deletedAt?
+}
+```
+- CRUD `/accounts`. El saldo actual es **derivado**: el saldo inicial más las transacciones. Se puede cachear después, pero no en el primer PR.
+
+**PR-2.2 · feat(shared,api): Transactions (reemplaza a Expense simple)**
+```ts
+Transaction {
+  userId; accountId; type: 'income' | 'expense' | 'transfer';
+  amountMinor; currency; date; categoryId?; toAccountId?;   // toAccountId solo en transfer
+  recurringRuleId?; debtId?; notes?; createdAt; updatedAt; deletedAt?
+}
+```
+- Las categorías ahora tienen `kind: 'income' | 'expense'`.
+- `RecurringRule` (sale del `RecurringExpense` actual): guarda la plantilla de la transacción, `frequency`, `startDate`, `nextDueDate`, `endDate?` e `isActive`. El processor actual genera `Transaction`s en lugar de `Expense`s.
+- `/transactions` con filtros (tipo, cuenta, categoría, rango de fechas) y paginación por cursor.
+
+**PR-2.3 · feat(shared,api): Debts (préstamos y visacuotas)**
+```ts
+Debt {
+  userId; kind: 'loan' | 'card_installment';     // card_installment = visacuota
+  name; lender?; accountId?;                     // tarjeta asociada, en visacuotas
+  principalMinor; interestRate?; interestType: 'none' | 'simple' | 'compound';
+  numInstallments; startDate;
+  schedule: { n; dueDate; principalMinor; interestMinor; totalDueMinor; paidAt?; transactionId? }[];
+  closedAt?; createdAt; updatedAt; deletedAt?
+}
+```
+- `POST /debts/:id/pay` crea una `Transaction` de tipo expense con `debtId` y marca la cuota como pagada.
+- `GET /debts/summary` devuelve el saldo pendiente, el total de cuotas del mes y el **% del ingreso mensual comprometido** (ingreso promedio de los últimos 3 meses).
+
+**PR-2.4 · chore(api): migración de Expense al nuevo modelo**
+- Script idempotente con `--dry-run`:
+  - Crea una cuenta "Efectivo" por usuario.
+  - Convierte `simple` → `Transaction`, `recurring` → `RecurringRule` y `installment` → `Debt` (por defecto `kind: 'loan'`).
+- Mantén la colección `expenses` como solo lectura hasta confirmar que todo funciona; no la borres en este PR.
+- Actualiza los eventos de Socket.io: `transaction:*`, `debt:paid`, etc.
+
+**PR-2.5 · feat(api): analytics sobre el nuevo modelo**
+- Patrimonio neto = suma de los saldos de las cuentas − saldo pendiente de las deudas.
+- Ingresos vs egresos por mes, gasto por categoría y próximos pagos (cuotas de deudas + recurrentes en los próximos 30 días).
+
+---
+
+## Fase 3: Metas y proyecciones
+
+**PR-3.1 · feat(finance-utils): proyecciones (funciones puras con tests)**
+- `projectGoal({ currentMinor, targetMinor, monthlyContributionMinor, annualRate? })` devuelve `{ months, reachDate, series[] }`.
+- `simulateNewInstallment({ amountMinor, numInstallments, interestRate?, interestType }, context)`. Recibe en `context` el ingreso mensual, las cuotas actuales y las metas activas. Devuelve la cuota nueva, el % de ingreso comprometido antes y después, y cuántos meses se atrasa cada meta.
+
+**PR-3.2 · feat(shared,api): Goals**
+```ts
+Goal {
+  userId; name; targetMinor; targetDate?; currentMinor;   // o linkedAccountId?
+  monthlyContributionMinor; icon?; color?;
+  status: 'active' | 'achieved' | 'paused'; createdAt; updatedAt; deletedAt?
+}
+```
+- CRUD `/goals` y `GET /goals/:id/projection`.
+- `POST /simulations/installment`: el simulador de "¿y si saco otra visacuota?".
+
+---
+
+## Fase 4: Auth lista para móvil (escalar a security-expert)
+
+**Requisitos previos (los hace Daniel, no Claude Code):** cuenta de Apple Developer Program, App ID con la capacidad *Sign in with Apple*, un Services ID para web, una key `.p8` y el Team ID.
+
+**PR-4.1 · feat(api): refresh tokens**
+- Access token corto (~15 min) y refresh token rotativo, guardado hasheado y con revocación.
+- Endpoints `POST /auth/refresh` y `POST /auth/logout`. La web sigue funcionando con NextAuth.
+
+**PR-4.2 · feat(api): Sign in with Apple**
+- `POST /auth/apple` con `{ identityToken, nonce?, fullName? }`. Verifica la firma con las llaves públicas de Apple (`jose` + `createRemoteJWKSet('https://appleid.apple.com/auth/keys')`), y además `iss`, `aud` (bundle ID **y** Services ID) y `exp`.
+- Agrega `'apple'` al enum de `OAuthProvider`. El usuario se identifica por `sub`, no por email.
+- Apple solo manda nombre y correo en el **primer** login: hay que guardarlos esa vez. El correo puede ser un relay (`@privaterelay.appleid.com`), así que no se usa para fusionar cuentas automáticamente.
+- Reutiliza la lógica de `emailVerified` que ya existe para Google.
+- Variables nuevas: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_BUNDLE_ID`, `APPLE_SERVICES_ID`, en `env.validation.ts` y en los `.env.example`.
+
+**PR-4.3 · feat(api,web): vincular cuentas y borrar cuenta**
+- Desde el perfil: vincular o desvincular Google y Apple, sin permitir quedarse sin ningún método de login.
+- `DELETE /me`: soft delete del usuario y sus datos, más la revocación del token de Apple (`https://appleid.apple.com/auth/revoke`). La App Store exige que se pueda borrar la cuenta desde la app.
+
+**PR-4.4 · feat(web): botón "Continuar con Apple"**
+- Provider de Apple en NextAuth usando el Services ID, siguiendo el mismo patrón que `exchangeGoogleToken` (cambiar el token del provider por el JWT de la API).
+
+**PR-4.5 · feat(api): contrato de API**
+- `@nestjs/swagger` con el OpenAPI publicado en `/docs`, prefijo `/v1` en todas las rutas y un cliente tipado generado (por ejemplo `openapi-typescript`) que reemplace a `apps/web/src/lib/api/*`.
+
+---
+
+## Fase 5: Rebrand de la web a Rumbo
+
+**PR-5.1 · feat(web): tokens y tema**
+- Reemplaza el preset "quiet" (teal) de `globals.css` por los tokens de arriba: claro con `prefers-color-scheme: light` y oscuro con `dark`.
+- Agrega `--positive`, `--negative` y `--warning` al bloque `@theme inline`.
+- Actualiza `.claude/rules/design.md` con el preset `rumbo`.
+- Carga Space Grotesk + Inter con `next/font`.
+- Las variables de los charts (`--chart-*`) salen de los nuevos tokens.
+
+**PR-5.2 · feat(web): logo e íconos**
+- Componente `<RumboLogo variant="light|dark" size />`.
+- Regenera `icon.tsx`, `apple-icon.tsx`, `icons/icon-192`, `icon-512`, `favicon.ico` y `manifest.ts` (name "Rumbo", `theme_color` por modo).
+
+**PR-5.3 · feat(web): pantallas nuevas**, según el canvas
+- **Inicio:** patrimonio neto con sparkline, ingresos y egresos del mes, próximos pagos.
+- **Deudas:** resumen (saldo pendiente, cuotas del mes, % del ingreso), lista de préstamos y visacuotas con progreso, y simulador.
+- **Metas:** meta destacada con proyección (dos escenarios), metas secundarias y la tarjeta "Inversiones · próximamente".
+- **Nuevo movimiento:** egreso, ingreso o transferencia; monto grande; chips de categoría; cuenta; fecha; tipo único, recurrente o en cuotas (este último crea una `Debt`).
+- **Cuentas:** lista y CRUD.
+- Navegación: en móvil o PWA, tab bar con Inicio, Cuentas, botón **+**, Deudas y Metas. En desktop, sidebar.
+- Accesibilidad: contraste 4.5:1, targets de 44 px o más, labels reales. Actualiza los E2E de Playwright.
+
+---
+
+## Fase 6: App iOS 🛑 DECISIÓN antes de empezar
+
+Opciones:
+- **Expo (React Native) en `apps/mobile`.** Recomendada: reutiliza `shared`, `finance-utils` y el cliente OpenAPI. `expo-apple-authentication` + `@react-native-google-signin/google-signin`, tokens en `expo-secure-store`.
+- **SwiftUI nativo.** Encaja mejor si el objetivo es mostrar desarrollo iOS nativo. Usa `AuthenticationServices` + GoogleSignIn-iOS, un cliente Swift generado desde el OpenAPI y Keychain. No reutiliza el código TypeScript.
+
+Alcance del MVP en cualquiera de los dos casos:
+- Login con Apple y Google.
+- Inicio, nuevo movimiento, deudas y metas.
+- Notificaciones de próximos pagos vía APNs (agrega en la API el registro de device tokens).
+
+---
+
+## Fase 7 (futuro): Inversiones
+
+- `Holding { accountId, assetType: 'crypto' | 'stock' | 'etf', symbol, quantity, costBasisMinor }`.
+- Un proveedor de precios detrás de una interfaz (por ejemplo CoinGecko para BTC y otro para la bolsa), con cache.
+- Las inversiones se suman al patrimonio neto.
+
+---
+
+## Definición de "terminado" para cada PR
+
+- Lint, tipos, tests y build en verde. Cobertura del camino crítico agregada por test-engineer.
+- Sin `any` y sin secretos commiteados. Los `.env.example` se actualizan si hay variables nuevas.
+- Si el PR toca un modelo: script de migración idempotente con `--dry-run`, documentado en el PR.
+- Si toca UI: probado en modo claro y oscuro y en ancho de móvil.
+- Si cambia el contrato o la arquitectura: `AGENTS.md` y el README actualizados.
