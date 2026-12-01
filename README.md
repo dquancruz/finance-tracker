@@ -1,25 +1,50 @@
-# finance-tracker
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/rumbo-logo-dark.svg">
+    <img src="docs/assets/rumbo-logo-light.svg" alt="Rumbo logo" width="96" height="96">
+  </picture>
+</p>
 
-A full-stack personal finance tracker with expense management, recurring payments, installment tracking, and real-time analytics.
+<h1 align="center">Rumbo</h1>
+
+<p align="center"><em>Tus finanzas, con dirección.</em></p>
+
+A full-stack personal finance app: expenses, recurring payments, installments,
+budgets and real-time analytics.
+
+> **Status:** Rumbo is the new name of `finance-tracker`. The repository, packages
+> and UI still use the old name; the rebrand is planned in [docs/PLAN.md](./docs/PLAN.md).
+> Nothing is deployed right now, so there is no live demo.
+
+---
+
+## What it does today
+
+- Email/password and Google sign-in.
+- Simple, recurring and installment expenses (with optional simple or compound interest).
+- Categories with monthly or yearly budgets.
+- Dashboard with monthly trend, category breakdown, budget status and upcoming payments.
+- Multiple currencies, converted using fetched exchange rates.
+- Live updates over WebSockets, in-app notifications and opt-in browser notifications while the app is open but not focused.
+- Installable PWA with an offline fallback page.
 
 ---
 
 ## Tech Stack
 
-| Layer            | Technology                                         |
-| ---------------- | -------------------------------------------------- |
-| Monorepo         | Turborepo                                          |
-| Frontend         | Next.js 16 (App Router), React 19, Tailwind CSS v4 |
-| Auth             | NextAuth.js v5 (credentials + Google OAuth)        |
-| State & Data     | TanStack Query v5, Zustand                         |
-| Backend          | NestJS 11                                          |
-| Database         | MongoDB Atlas (Mongoose)                           |
-| Password Hashing | argon2id                                           |
-| Real-time        | Socket.io                                          |
-| Charts           | Recharts                                           |
-| Testing          | Jest (API + packages), Vitest (web)                |
-| CI/CD            | GitHub Actions                                     |
-| Deploy           | Railway + MongoDB Atlas (not deployed right now)   |
+| Layer            | Technology                                              |
+| ---------------- | ------------------------------------------------------- |
+| Monorepo         | Turborepo + npm workspaces                              |
+| Web              | Next.js 16 (App Router), React 19, Tailwind CSS v4      |
+| Web data         | TanStack Query v5                                       |
+| Web auth         | NextAuth.js v5 (credentials + Google OAuth)             |
+| API              | NestJS 11, Passport JWT, argon2id                       |
+| Database         | MongoDB Atlas (Mongoose 8)                              |
+| Real-time        | Socket.io                                               |
+| Charts           | Recharts                                                |
+| Testing          | Jest (API, finance-utils), Vitest and Playwright (web)  |
+| CI/CD            | GitHub Actions                                          |
+| Deploy target    | Railway (web + API) + MongoDB Atlas                     |
 
 ---
 
@@ -28,22 +53,34 @@ A full-stack personal finance tracker with expense management, recurring payment
 ```
 finance-tracker/
 ├── apps/
-│   ├── api/                  # NestJS backend (port 3001)
+│   ├── api/                    # NestJS API (port 3001)
 │   │   └── src/
-│   │       ├── auth/         # Auth module — register, login, JWT + Passport
-│   │       └── users/        # Users module — Mongoose model and service
-│   └── web/                  # Next.js 16 frontend (port 3000)
+│   │       ├── analytics/      # Summaries, trends, budgets, upcoming payments
+│   │       ├── auth/           # Register, login, Google, JWT + Passport
+│   │       ├── categories/     # Categories and budgets
+│   │       ├── config/         # Environment validation
+│   │       ├── exchange-rates/ # Currency rates
+│   │       ├── expenses/       # Expenses and the recurring processor
+│   │       ├── notifications/  # Budget and due-date alerts
+│   │       ├── realtime/       # Socket.io gateway
+│   │       ├── scripts/        # Maintenance scripts (index sync)
+│   │       ├── users/          # User model and service
+│   │       └── main.ts         # Bootstrap (see also app.module.ts)
+│   └── web/                    # Next.js frontend (port 3000)
+│       ├── e2e/                # Playwright tests
 │       └── src/
 │           ├── app/
-│           │   ├── (auth)/   # Login and register pages
-│           │   ├── (dashboard)/ # Protected app pages at /dashboard
-│           │   └── (marketing)/ # Public product landing page at /
-│           ├── components/   # Shared React components
-│           └── lib/          # NextAuth config, API client
+│           │   ├── (auth)/      # Login and register
+│           │   ├── (dashboard)/ # Protected pages
+│           │   └── (marketing)/ # Public landing page
+│           ├── components/      # Shared React components
+│           └── lib/             # Auth, API client, hooks, helpers
 ├── packages/
-│   ├── shared/               # @finance-tracker/shared — TypeScript types
-│   └── finance-utils/        # @finance-tracker/finance-utils — financial logic
-└── scripts/                  # Automation: auto-commit, auto-pr, dashboard
+│   ├── shared/                 # @finance-tracker/shared — TypeScript types
+│   └── finance-utils/          # @finance-tracker/finance-utils — interest,
+│                               #   amortization, recurrence, currency
+├── docs/                       # Plan, deployment notes, assets
+└── scripts/                    # auto-commit, auto-pr, dashboard, rules sync
 ```
 
 ---
@@ -52,10 +89,10 @@ finance-tracker/
 
 ### Prerequisites
 
-- Node.js >= 20
+- Node.js 20 (the version used by CI and Docker)
 - npm >= 10
-- A MongoDB Atlas cluster (free tier works)
-- A Google OAuth app (optional — for Google sign-in)
+- A MongoDB database (an Atlas free cluster works)
+- A Google OAuth app (optional, for Google sign-in)
 
 ### Installation
 
@@ -67,44 +104,36 @@ npm install
 
 ### Environment Setup
 
-Copy the example files and fill in your values:
+Copy the example files, then replace the placeholder values.
 
 ```bash
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-**`apps/api/.env`**
+At minimum set `MONGODB_URI` and `JWT_SECRET` (32+ characters) for the API, and
+`NEXTAUTH_SECRET` for the web app. Change or remove the example `ADMIN_*` values:
+when set, the API creates that admin on startup.
 
-```
-MONGODB_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/finance-tracker
-JWT_SECRET=<random 32+ character string>
-GOOGLE_CLIENT_ID=<your Google OAuth client ID>
-PORT=3001
-```
-
-**`apps/web/.env.local`**
-
-```
-NEXTAUTH_SECRET=<random 32+ character string>
-NEXTAUTH_URL=http://localhost:3000
-NEXT_PUBLIC_API_URL=http://localhost:3001
-GOOGLE_CLIENT_ID=<your Google OAuth client ID>
-GOOGLE_CLIENT_SECRET=<your Google OAuth client secret>
-```
+Google sign-in needs `GOOGLE_CLIENT_ID` in both files and `GOOGLE_CLIENT_SECRET`
+in the web one. Remove those placeholder lines if you do not use it (the button
+stays visible but will not work).
 
 ### Running Locally
 
 ```bash
-# Run both apps in parallel (recommended)
-npm run dev
+# Build everything once, including the shared packages both apps import
+npm run build
 
-# Or run individually
-cd apps/api && npm run start:dev
-cd apps/web && npm run dev
+# Terminal 1: API at http://localhost:3001
+npm run start:dev --workspace=@finance-tracker/api
+
+# Terminal 2: web at http://localhost:3000
+npm run dev --workspace=@finance-tracker/web
 ```
 
-The web app will be at `http://localhost:3000` and the API at `http://localhost:3001`.
+`npm run dev` at the root starts only the web app today. Rebuild after changing
+anything in `packages/`.
 
 ---
 
@@ -112,28 +141,38 @@ The web app will be at `http://localhost:3000` and the API at `http://localhost:
 
 Run from the monorepo root:
 
-| Script                | Description                          |
-| --------------------- | ------------------------------------ |
-| `npm run dev`         | Start all apps in watch mode         |
-| `npm run build`       | Build all apps and packages          |
-| `npm run test`        | Run all test suites                  |
-| `npm run lint`        | Lint all workspaces                  |
-| `npm run type-check`  | TypeScript type-check all workspaces |
-| `npm run auto-commit` | Automated commit helper              |
-| `npm run auto-pr`     | Automated PR creation                |
-| `npm run dashboard`   | Show project progress dashboard      |
+| Script                 | Description                                      |
+| ---------------------- | ------------------------------------------------ |
+| `npm run build`        | Build all apps and packages                      |
+| `npm test`             | Run the workspace test suites                    |
+| `npm run lint`         | Lint all workspaces (run `build` first on a fresh clone) |
+| `npm run type-check`   | Type-check all workspaces                        |
+| `npm run test:scripts` | Test the automation scripts                      |
+| `npm run rules:sync`   | Generate Cursor rules from `.claude/rules/`      |
+| `npm run rules:check`  | Verify the generated rules are up to date        |
+| `npm run auto-commit`  | Commit helper that runs the checks first         |
+| `npm run auto-pr`      | Open a pull request (see note below)             |
+| `npm run dashboard`    | Show recent commits and open PRs (see note)      |
+
+`auto-pr` and `dashboard` need `GITHUB_TOKEN`, `GITHUB_OWNER` and `GITHUB_REPO`
+in the shell. The dashboard's test status is not reliable yet.
+
+Web end-to-end tests (after `npm run build`):
+
+```bash
+cd apps/web
+npx playwright install chromium   # first time only
+npm run test:e2e
+```
 
 ---
 
-## Project Phases
+## Roadmap
 
-See [PHASES.md](./PHASES.md) for a full breakdown of what is built in each phase and what is planned.
-
-- **Phase 1** — Foundation & Authentication (complete)
-- **Phase 2** — Expense & Category CRUD (complete)
-- **Phase 3** — Analytics & Dashboard Data (complete)
-- **Phase 4** — Real-time & Notifications (complete)
-- **Phase 5** — Product experience, security, and assurance (complete)
+v0 is complete. Next up, per [docs/PLAN.md](./docs/PLAN.md): a Node 24 and
+dependency upgrade with the fixes found in Phase 0, then money as integers,
+accounts, income and debts, goals and projections, mobile-ready auth, the Rumbo
+rebrand, an iOS app and, later, investments. Details in [PHASES.md](./PHASES.md).
 
 ---
 
@@ -177,4 +216,4 @@ Never push directly to `main`.
 
 ## License
 
-All rights reserved.
+All rights reserved. No license is granted to use, copy, modify or distribute this code.
