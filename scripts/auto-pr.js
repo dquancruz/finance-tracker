@@ -5,11 +5,11 @@
  * 
  * Crea pull requests automáticamente en GitHub
  * Valida: rama existe, no conflictos, tests pasando
- * Agrega: labels, reviewers, Jira links
+ * Agrega: labels, reviewers
  * 
  * Usage:
- *   node scripts/auto-pr.js --title "✨ Feature | Add filter [PROJ-123]" --branch feature/PROJ-123
- *   npm run auto-pr -- --title "✨ Feature | ..." --jira PROJ-123,PROJ-124
+ *   node scripts/auto-pr.js --title "feat(web): add filter" --branch feat/add-filter
+ *   npm run auto-pr -- --title "fix(api): handle null dates"
  */
 
 const https = require('https');
@@ -25,7 +25,7 @@ const config = {
   githubToken: process.env.GITHUB_TOKEN,
   githubOwner: process.env.GITHUB_OWNER || 'org',
   githubRepo: process.env.GITHUB_REPO || 'repo',
-  defaultLabels: ['enhancement', 'jira'],
+  defaultLabels: ['enhancement'],
   defaultReviewers: ['code-reviewer-pro'],
   draftPR: false
 };
@@ -192,8 +192,7 @@ function generatePRBody(options = {}) {
   const {
     title,
     description,
-    testResults,
-    jiraRefs = []
+    testResults
   } = options;
 
   let body = description || 'No description provided.';
@@ -201,14 +200,6 @@ function generatePRBody(options = {}) {
   // Add test results if available
   if (testResults) {
     body += '\n\n## Tests\n' + testResults;
-  }
-
-  // Add Jira links if provided
-  if (jiraRefs && jiraRefs.length > 0) {
-    body += '\n\n## Related\n';
-    jiraRefs.forEach(ref => {
-      body += `- [${ref}](https://jira.company.com/browse/${ref})\n`;
-    });
   }
 
   return body;
@@ -224,7 +215,6 @@ async function main() {
       t: 'title',
       b: 'branch',
       d: 'description',
-      j: 'jira',
       l: 'labels',
       r: 'reviewers',
       h: 'help'
@@ -242,21 +232,19 @@ Options:
   --title, -t        PR title (required)
   --branch, -b       Feature branch name (default: current branch)
   --description, -d  PR body description
-  --jira, -j         Jira references (comma-separated, e.g., PROJ-123,PROJ-124)
-  --labels, -l       Labels (comma-separated, default: enhancement,jira)
+  --labels, -l       Labels (comma-separated, default: enhancement)
   --reviewers, -r    Reviewers (comma-separated, default: code-reviewer-pro)
   --help, -h         Show this help
 
 Examples:
   node scripts/auto-pr.js \\
-    --title "✨ Feature | Add date filter [PROJ-123]" \\
-    --branch feature/PROJ-123-date-filter \\
-    --jira PROJ-123 \\
+    --title "feat(web): add date filter" \\
+    --branch feat/date-filter \\
     --labels "enhancement,feature"
 
   npm run auto-pr -- \\
-    --title "🐛 Fix | Handle null dates [PROJ-124]" \\
-    --branch feature/PROJ-124
+    --title "fix(api): handle null dates" \\
+    --branch fix/null-dates
     `);
     process.exit(0);
   }
@@ -271,7 +259,6 @@ Examples:
     encoding: 'utf-8'
   }).trim();
 
-  const jiraRefs = args.jira ? args.jira.split(',').map(j => j.trim()) : [];
   const labels = args.labels ? args.labels.split(',').map(l => l.trim()) : config.defaultLabels;
   const reviewers = args.reviewers ? args.reviewers.split(',').map(r => r.trim()) : config.defaultReviewers;
 
@@ -309,8 +296,7 @@ Examples:
 
   const prBody = generatePRBody({
     title: args.title,
-    description: args.description,
-    jiraRefs
+    description: args.description
   });
 
   const prData = {
@@ -345,9 +331,6 @@ Examples:
   log(`URL: ${prResult.url}`, 'success');
   log(`Labels: ${labels.join(', ')}`, 'success');
   log(`Reviewers: ${reviewers.join(', ')}`, 'success');
-  if (jiraRefs.length > 0) {
-    log(`Jira: ${jiraRefs.join(', ')}`, 'success');
-  }
 
   process.exit(0);
 }

@@ -16,7 +16,6 @@ CONTENT=$(echo "$INPUT" | python3 -c "import sys,json; d=json.load(sys.stdin); p
 
 PATTERNS=(
   'GITHUB_TOKEN=[^$"`{][^"\n]{10,}'
-  'JIRA_TOKEN=[^$"`{][^"\n]{10,}'
   'API_KEY=[^$"`{][^"\n]{10,}'
   'PASSWORD=[^$"`{][^"\n]{6,}'
   'SECRET=[^$"`{][^"\n]{10,}'

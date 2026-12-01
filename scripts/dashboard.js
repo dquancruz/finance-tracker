@@ -4,12 +4,12 @@
  * Dashboard Script
  * 
  * Muestra progreso en tiempo real del agente-orchestrator
- * Estado de Jira tickets, GitHub PRs, commits
+ * Estado de GitHub PRs y commits
  * Información de tests y coverage
  * 
  * Usage:
- *   node scripts/dashboard.js --epic PROJ-120 --watch
- *   npm run dashboard -- --epic PROJ-120
+ *   node scripts/dashboard.js --watch
+ *   npm run dashboard
  */
 
 const fs = require('fs');
@@ -24,9 +24,6 @@ const { execSync } = require('child_process');
 
 const config = {
   refreshInterval: 5000, // 5 seconds
-  jiraHost: process.env.JIRA_HOST || 'yourcompany.atlassian.net',
-  jiraEmail: process.env.JIRA_EMAIL,
-  jiraToken: process.env.JIRA_API_TOKEN,
   githubToken: process.env.GITHUB_TOKEN,
   githubOwner: process.env.GITHUB_OWNER || 'org',
   githubRepo: process.env.GITHUB_REPO || 'repo'
@@ -61,8 +58,7 @@ const icons = {
   test: '🧪',
   bug: '🐛',
   feature: '✨',
-  doc: '📚',
-  jira: '🔄'
+  doc: '📚'
 };
 
 function colorize(text, color) {
@@ -71,49 +67,6 @@ function colorize(text, color) {
 
 function bold(text) {
   return `${colors.bold}${text}${colors.reset}`;
-}
-
-// ============================================================================
-// JIRA API
-// ============================================================================
-
-function makeJiraRequest(path) {
-  return new Promise((resolve, reject) => {
-    const auth = Buffer.from(`${config.jiraEmail}:${config.jiraToken}`).toString('base64');
-
-    const options = {
-      hostname: config.jiraHost,
-      path: `/rest/api/3${path}`,
-      method: 'GET',
-      headers: {
-        'Authorization': `Basic ${auth}`,
-        'Accept': 'application/json'
-      }
-    };
-
-    const req = https.request(options, (res) => {
-      let body = '';
-      res.on('data', (chunk) => (body += chunk));
-      res.on('end', () => {
-        try {
-          resolve(JSON.parse(body));
-        } catch (e) {
-          reject(e);
-        }
-      });
-    });
-
-    req.on('error', reject);
-    req.end();
-  });
-}
-
-async function getJiraIssue(issueKey) {
-  try {
-    return await makeJiraRequest(`/issues/${issueKey}`);
-  } catch {
-    return null;
-  }
 }
 
 // ============================================================================
@@ -209,26 +162,6 @@ function renderHeader() {
   console.log();
 }
 
-function renderJiraSection(issues = []) {
-  console.log(colorize(`${icons.jira} JIRA TICKETS`, 'blue'));
-  console.log(colorize('─'.repeat(60), 'dim'));
-
-  if (!issues || issues.length === 0) {
-    console.log(colorize('  No tickets loaded', 'dim'));
-  } else {
-    issues.forEach(issue => {
-      const statusColor = issue.status === 'Done' ? 'green' : issue.status === 'In Progress' ? 'yellow' : 'white';
-      const statusIcon = issue.status === 'Done' ? icons.success : '⏳';
-
-      console.log(
-        `  ${statusIcon} ${bold(issue.key)} ${issue.summary}\n` +
-        `     Status: ${colorize(issue.status, statusColor)} | Assignee: ${issue.assignee || 'Unassigned'}`
-      );
-    });
-  }
-  console.log();
-}
-
 function renderCommitsSection(commits = []) {
   console.log(colorize(`${icons.git} RECENT COMMITS`, 'blue'));
   console.log(colorize('─'.repeat(60), 'dim'));
@@ -297,23 +230,16 @@ function renderFooter(lastUpdate) {
 // MAIN DASHBOARD
 // ============================================================================
 
-async function renderDashboard(epicKey, watch = false) {
+async function renderDashboard(watch = false) {
   clearScreen();
   renderHeader();
 
-  console.log(colorize(`📋 Epic: ${epicKey}`, 'yellow'));
-  console.log();
-
   // Load data
-  let jiraData = null;
   let testResults = {};
   let commits = [];
   let prs = [];
 
   try {
-    if (epicKey) {
-      jiraData = await getJiraIssue(epicKey);
-    }
     testResults = getTestResults();
     commits = getRecentCommits('HEAD', 5);
     prs = await getGitHubPRs();
@@ -322,17 +248,6 @@ async function renderDashboard(epicKey, watch = false) {
   }
 
   // Render sections
-  if (jiraData) {
-    renderJiraSection([
-      {
-        key: jiraData.key,
-        summary: jiraData.fields.summary,
-        status: jiraData.fields.status?.name || 'Unknown',
-        assignee: jiraData.fields.assignee?.displayName || 'Unassigned'
-      }
-    ]);
-  }
-
   renderCommitsSection(commits);
   renderTestsSection(testResults);
   renderPRSection(prs);
@@ -348,7 +263,7 @@ async function renderDashboard(epicKey, watch = false) {
   renderFooter(new Date());
 
   if (watch) {
-    setTimeout(() => renderDashboard(epicKey, watch), config.refreshInterval);
+    setTimeout(() => renderDashboard(watch), config.refreshInterval);
   }
 }
 
@@ -359,7 +274,6 @@ async function renderDashboard(epicKey, watch = false) {
 async function main() {
   const args = minimist(process.argv.slice(2), {
     alias: {
-      e: 'epic',
       w: 'watch',
       h: 'help'
     },
@@ -374,23 +288,20 @@ Usage:
   node scripts/dashboard.js [options]
 
 Options:
-  --epic, -e      Epic key to track (e.g., PROJ-120)
   --watch, -w     Watch mode (refresh every 5 seconds)
   --help, -h      Show this help
 
 Examples:
-  node scripts/dashboard.js --epic PROJ-120
-  npm run dashboard -- --epic PROJ-120 --watch
-  node scripts/dashboard.js --watch  (no epic, just PRs & commits)
+  npm run dashboard
+  npm run dashboard -- --watch
     `);
     process.exit(0);
   }
 
-  const epicKey = args.epic;
   const watch = args.watch || false;
 
   try {
-    await renderDashboard(epicKey, watch);
+    await renderDashboard(watch);
   } catch (error) {
     console.error(colorize(`Fatal error: ${error.message}`, 'red'));
     process.exit(1);

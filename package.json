@@ -2,6 +2,7 @@
   "name": "finance-tracker",
   "version": "0.10.5",
   "private": true,
+  "license": "UNLICENSED",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -15,7 +16,6 @@
     "prepare": "husky install",
     "auto-commit": "node scripts/auto-commit.js",
     "auto-pr": "node scripts/auto-pr.js",
-    "auto-jira": "node scripts/auto-jira.js",
     "dashboard": "node scripts/dashboard.js",
     "rules:sync": "node scripts/sync-cursor-rules.js",
     "rules:check": "node scripts/sync-cursor-rules.js --check",
@@ -24,7 +24,8 @@
   "devDependencies": {
     "turbo": "^2.10.11",
     "typescript": "^5.7.3",
-    "husky": "^9.1.7"
+    "husky": "^9.1.7",
+    "minimist": "^1.2.8"
   },
   "engines": {
     "node": ">=20"
