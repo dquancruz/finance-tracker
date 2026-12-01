@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.14] - 2026-12-01
+
+- chore: authorize npm install scripts explicitly (#65)
+
+
 ## [0.10.13] - 2026-12-01
 
 - chore(deps): upgrade vite and vitest and drop plugin-react (#63)
