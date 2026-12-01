@@ -25,7 +25,7 @@ budgets and real-time analytics.
 - Categories with monthly or yearly budgets.
 - Dashboard with monthly trend, category breakdown, budget status and upcoming payments.
 - Multiple currencies, converted using fetched exchange rates.
-- Live updates over WebSockets, in-app notifications and opt-in browser notifications while the app is open in a background tab.
+- Live updates over WebSockets, in-app notifications and opt-in browser notifications while the app is open but not focused.
 - Installable PWA with an offline fallback page.
 
 ---
@@ -116,7 +116,8 @@ At minimum set `MONGODB_URI` and `JWT_SECRET` (32+ characters) for the API, and
 when set, the API creates that admin on startup.
 
 Google sign-in needs `GOOGLE_CLIENT_ID` in both files and `GOOGLE_CLIENT_SECRET`
-in the web one. Remove those placeholder lines if you do not use it.
+in the web one. Remove those placeholder lines if you do not use it (the button
+stays visible but will not work).
 
 ### Running Locally
 
@@ -168,7 +169,8 @@ npm run test:e2e
 
 ## Roadmap
 
-v0 is complete. Next up, per [docs/PLAN.md](./docs/PLAN.md): money as integers,
+v0 is complete. Next up, per [docs/PLAN.md](./docs/PLAN.md): a Node 24 and
+dependency upgrade with the fixes found in Phase 0, then money as integers,
 accounts, income and debts, goals and projections, mobile-ready auth, the Rumbo
 rebrand, an iOS app and, later, investments. Details in [PHASES.md](./PHASES.md).
 

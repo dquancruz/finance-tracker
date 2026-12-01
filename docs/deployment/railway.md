@@ -119,7 +119,7 @@ containers can get a different egress IP per deploy/restart. Two options:
   `finance-tracker` database only, not an Atlas admin user) for security.
   This is the standard guidance for PaaS platforms without static egress
   (Railway, most of Render's free tiers, etc.).
-- **Hardened (v0.5 candidate, still open):** Railway's "TCP Proxy" /
+- **Hardened (not done yet):** Railway's "TCP Proxy" /
   static outbound IP add-on (Pro plan) gives a fixed egress IP that can be
   allowlisted explicitly in Atlas Network Access instead of `0.0.0.0/0`.
   Requires a paid Railway plan change + Atlas dashboard config — infra work,
