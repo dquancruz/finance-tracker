@@ -7,10 +7,8 @@
 
 - Trabaja **una fase a la vez** y **un PR por cada ítem `PR-x`**. No adelantes fases.
 - Sigue las reglas del repo (`AGENTS.md`): nunca push a `main`, Conventional Commits, `npm run lint`, `npm test`, `npm run type-check` y `npm run build` en verde antes de cada PR, y pasa por `pr-review-gate`.
-- Pipeline por PR: solutions-expert (solo si hay diseño abierto) → backend-expert / frontend-expert → test-engineer → code-reviewer-pro → pr-manager. Escala a **security-expert** en todo lo de la Fase 4 y en cualquier cambio de auth.
-- Convenciones que se mantienen: soft deletes (`deletedAt`), `createdAt`/`updatedAt` en todos los modelos, sin `any`, TypeScript strict, Server Components por defecto.
-- Paginación por cursor en los endpoints nuevos. Hoy `GET /expenses` pagina por offset (`page`, `limit`).
-- **Alternativa si los subagentes especializados o `pr-review-gate` no están instalados:** implementa en la sesión principal y usa subagentes genéricos con contexto limpio como revisores (tests, código y, cuando toque, seguridad), con el criterio de `AGENTS.md`: cero hallazgos BLOCKER y cero cobertura faltante del camino crítico antes de abrir el PR. Anota en cada PR que no se usaron los agentes especializados ni `pr-review-gate`.
+- Pipeline por PR (si los agentes de `~/.claude/agents/` o la skill `pr-review-gate` no existen en el entorno, implementa tú y usa subagentes genéricos con contexto limpio como revisores de tests, código y seguridad; anótalo en el PR): solutions-expert (solo si hay diseño abierto) → backend-expert / frontend-expert → test-engineer → code-reviewer-pro → pr-manager. Escala a **security-expert** en todo lo de la Fase 4 y en cualquier cambio de auth.
+- Convenciones que se mantienen: soft deletes (`deletedAt`), `createdAt`/`updatedAt` en todos los modelos, sin `any`, TypeScript strict, paginación por cursor, Server Components por defecto.
 - Si algo del plan choca con el código real, **para y pregunta**; no improvises un cambio de alcance.
 - Los puntos marcados **🛑 DECISIÓN** requieren confirmación de Daniel antes de empezar.
 
@@ -25,10 +23,6 @@
 | Modo oscuro | Paleta **Índigo y lima** |
 | Tipografía | Space Grotesk (montos y títulos) + Inter (UI). En iOS nativo: SF Pro para la UI. |
 | Moneda por defecto | GTQ (`Q`) |
-| Despliegue | Hoy **no hay nada desplegado** (estuvo en Railway y se bajó al quedar parado el proyecto). Destino: Railway (web y API) + MongoDB Atlas. Sin link de demo por ahora. |
-| Licencia | **All rights reserved**: sin archivo `LICENSE` y `"license": "UNLICENSED"` en todos los `package.json`. |
-| `packages/ui` | Se elimina en la Fase 0; se recrea solo si la app móvil lo necesita. |
-| Jira | Se quita por completo (script, MCP, CI, hooks y opciones `--jira`). |
 | Referencia visual | Canvas "Propuesta de marca y pantallas — app de finanzas" (hoja de marca + 5 pantallas) |
 
 ### Tokens de diseño
@@ -79,20 +73,32 @@ Logo (SVG, viewBox 0 0 64 64). Las variables de color cambian por modo:
 
 **PR-0.1 · docs: poner al día los archivos de contexto**
 - `CLAUDE.md` todavía es la **plantilla genérica** (`<Project Name>`, `<Next.js 15 / FastAPI>`…). Reemplázalo con el contenido real del proyecto.
-- Usa `AGENTS.md` como fuente única. `CLAUDE.md`, `GEMINI.md` y `.github/copilot-instructions.md` quedan como symlinks a `AGENTS.md`.
-- `.claude/rules/*` es la fuente de las reglas; `.cursor/rules/*` se genera con `npm run rules:sync` y el CI lo verifica con `npm run rules:check`. Las rutas apuntan a `apps/*/src/**`.
+- Usa `AGENTS.md` como fuente única. `CLAUDE.md`, `GEMINI.md` y `.github/copilot-instructions.md` quedan como symlinks o como un archivo de una línea que apunte a `AGENTS.md`. Unifica también `.claude/rules/*` con `.cursor/rules/*` para que no se desincronicen.
 - Corrige las versiones: el repo usa Next.js **16**, aunque los docs dicen 15 en varios lugares.
 - Saca `GIT_AUTHOR_EMAIL` y los datos personales de `AGENTS.md`.
 
 **PR-0.2 · chore: limpieza**
-- Quita Jira de todos lados: `scripts/auto-jira.js`, el servidor `jira` de `.mcp.json` y `.cursor/mcp.json`, el paso de `on-merge.yml`, el hook `prepare-commit-msg`, las opciones `--jira` de `auto-commit` y `auto-pr`, la sección de `dashboard`, el hook de secretos y la documentación. Verifica que `auto-commit`, `auto-pr` y el workflow sigan funcionando.
+- Elimina `scripts/auto-jira.js`, el servidor `jira` de `.mcp.json` y las referencias a Jira en el CI (`on-merge.yml`) si no se usan.
 - Elimina los SVG de plantilla en `apps/web/public/` (`next.svg`, `vercel.svg`, `globe.svg`, `window.svg`, `file.svg`) si no se usan.
-- Elimina `packages/ui` (estaba vacío) y limpia sus referencias.
-- Licencia: sin archivo `LICENSE`; deja README y `package.json` coherentes con "All rights reserved" / `UNLICENSED`.
+- `packages/ui` está vacío (`export {}`). **🛑 DECISIÓN:** llenarlo con los componentes base de Rumbo en la Fase 5, o eliminarlo. Recomendación: eliminarlo ahora y recrearlo solo si la app móvil lo necesita.
+- Agrega un `LICENSE` (MIT, salvo que Daniel diga otra cosa).
 
 **PR-0.3 · docs: README y roadmap**
-- README con nombre, logo, stack real (destino Railway + Atlas, sin nada desplegado hoy; sin "AWS + CDK") y la estructura real de `apps/api/src`. Las capturas van después del rebrand (Fase 5) y el link al demo cuando exista.
+- README con nombre, logo, capturas o GIF, link al demo, stack real (Railway + Vercel + Atlas; quitar "AWS + CDK planned" si no aplica) y la estructura real de `apps/api/src`.
 - Reescribe `PHASES.md`: lo que hoy dice "Complete" pasa a "v0 (completado)", y las fases nuevas son las de este plan.
+
+**PR-0.4 · chore: runtime y dependencias antes de la Fase 1**
+- **Node 24 LTS:** Node 20 llegó a fin de vida el 30/04/2026. Actualiza `engines`, `.nvmrc`, `actions/setup-node`, los Dockerfiles y Railway.
+- Después de Node 24, rehaz `google-auth-library` 11 (el antiguo #44, que exige Node 22 o superior).
+- `mongoose` 9 en su propio PR (cambiar `FilterQuery` por `QueryFilter`), **antes** de los scripts de migración de las Fases 1–2.
+- `vite`, `vitest` y `@vitejs/plugin-react` se actualizan juntos, o se elimina `@vitejs/plugin-react` si no se usa.
+- Habilitar protección de rama en `main`: CI obligatorio y nada de push directo.
+
+**PR-0.5 · fix: bugs encontrados en la Fase 0**
+- `PATCH` parcial de categoría devuelve 500; cambiar solo el presupuesto de una categoría del sistema devuelve 403.
+- `.claude/hooks/pre-tool-use/block-secrets.sh` no bloquea nada.
+- `npm run lint` falla en un checkout limpio.
+- Scripts: `dashboard` reporta tests en verde aunque fallen, `auto-pr` pide un revisor inexistente y `auto-commit` usa `agent@company.com` como autor por defecto (debe usar `git config`).
 
 ---
 
@@ -101,17 +107,13 @@ Logo (SVG, viewBox 0 0 64 64). Las variables de color cambian por modo:
 Hoy los montos son `number` en coma flotante (`amount`, `totalAmount`, `principal`, `interest`, `totalDue`, `paidAmount`…). Eso causa errores de redondeo.
 
 **PR-1.1 · feat(finance-utils): utilidades de dinero**
-- Tipo `Money = { amountMinor: number; currency: string }`, donde `amountMinor` es un entero en centavos. Funciones `toMinor`, `fromMinor`, `addMoney`, `formatMoney(locale = 'es-GT')` y división de un total en cuotas que cuadre al centavo (el residuo va en la última cuota).
-- Adapta `interest`, `amortization` y `recurrence` para trabajar en minor units. Los tests existentes deben seguir pasando y hay que agregar casos de redondeo.
-- Adapta `currency.ts`: `convertCurrency` y `sumConvertedAmounts` reciben y devuelven minor units. Las tasas de cambio siguen siendo decimales; se redondea una vez a entero después de convertir cada monto, y las sumas se hacen sobre enteros.
-- Revisa los consumidores de los tipos de cambio (`apps/api/src/exchange-rates/` y `apps/web/src/lib/exchange-rates.ts`).
-- **🛑 DECISIÓN:** la app admite JPY, que no tiene centavos. Definir si cada moneda tiene su propio exponente (JPY = 0, resto = 2) o si todo se guarda ×100. Afecta a `toMinor`, `formatMoney`, la conversión entre monedas y la migración.
+- Tipo `Money = { amountMinor: number; currency: string }`, donde `amountMinor` es un entero en la **unidad mínima de la moneda según ISO 4217**: centavos para GTQ y USD, unidades enteras para JPY (exponente 0), milésimas para KWD (exponente 3). Una tabla de exponentes por moneda vive en `finance-utils`. Funciones `toMinor`, `fromMinor`, `addMoney`, `formatMoney(locale = 'es-GT')` y división de un total en cuotas que cuadre al centavo (el residuo va en la última cuota).
+- Adapta `interest`, `amortization`, `recurrence` **y `currency.ts`** para trabajar en minor units. Incluye también la conversión con tipos de cambio (`apps/api/src/exchange-rates`, `apps/web/src/lib/exchange-rates.ts`): la tasa puede ser decimal, pero el resultado se redondea a un entero en minor units. Los tests existentes deben seguir pasando y hay que agregar casos de redondeo.
 
 **PR-1.2 · refactor(api,web): migrar montos a minor units**
-- Renombra en schemas y DTOs `amount` → `amountMinor` (y lo análogo en los demás campos, incluidos `Category.budgetLimit` y `CategoryBudgetOverride.budgetLimit`, que vive en su propia colección). Valida que sean enteros con `@IsInt()`.
-- Ajusta analytics, notificaciones y los totales multimoneda de la web para usar `currency.ts` en minor units.
+- Renombra en schemas y DTOs `amount` → `amountMinor` (y lo análogo en los demás campos). Valida que sean enteros con `@IsInt()`.
 - Default de moneda `GTQ` en `User.defaultCurrency` y en los nuevos documentos.
-- Script `apps/api/src/scripts/migrate-money-to-minor.ts`: **idempotente**, con flag `--dry-run`, que multiplique por 100 (o por el exponente de cada moneda, según la decisión de PR-1.1) y redondee. Documenta en el PR que se debe hacer `mongodump` antes de correrlo.
+- Script `apps/api/src/scripts/migrate-money-to-minor.ts`: **idempotente**, con flag `--dry-run`, que multiplique por 100 y redondee. Documenta en el PR que se debe hacer `mongodump` antes de correrlo.
 
 ---
 
@@ -266,4 +268,3 @@ Alcance del MVP en cualquiera de los dos casos:
 - Si el PR toca un modelo: script de migración idempotente con `--dry-run`, documentado en el PR.
 - Si toca UI: probado en modo claro y oscuro y en ancho de móvil.
 - Si cambia el contrato o la arquitectura: `AGENTS.md` y el README actualizados.
-- Si cambian las reglas de `.claude/rules`: `npm run rules:sync` ejecutado.
