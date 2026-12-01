@@ -11,5 +11,6 @@ comments, so the reason and the exit condition for each one live here.
   updating the lockfile alone.
 - **Remove when:** a release of `engine.io-client` accepts `ws` 8.23 or newer
   (check `npm view engine.io-client dependencies.ws`). Then delete the override,
-  run `npm install`, and confirm `npm ls ws` shows only 8.23 or newer.
+  run `npm install`, confirm `npm ls ws` shows only 8.23 or newer and that
+  `npm audit --omit=dev --audit-level=high` passes.
 - **Tracking:** https://github.com/dquancruz/finance-tracker/issues/67

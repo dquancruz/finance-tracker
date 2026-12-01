@@ -9,11 +9,13 @@ on:
 jobs:
   # Separate from `validate` on purpose: a new advisory for a dependency fails
   # only this check, while tests, lint and build keep reporting. It stays a
-  # required check (see docs/deployment/releases.md). It reads the lockfile, so
+  # required check: list it in the required status checks of the protection of
+  # `main`. It reads the lockfile, so
   # nothing is installed.
   audit:
     name: Audit production dependencies
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Checkout code
