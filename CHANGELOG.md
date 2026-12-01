@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.5] - 2026-12-01
+
+- Merge pull request #53 from dquancruz/docs/rumbo-context
+- Merge remote-tracking branch 'origin/main' into docs/rumbo-context
+- Merge remote-tracking branch 'origin/main' into docs/rumbo-context
+- docs: replace plan with the updated version adding PR-0.4 and PR-0.5
+- fix: address review findings on rules sync and context docs
+- chore: generate cursor rules from claude rules
+- docs: make AGENTS.md the single source of agent context
+- docs: update plan with phase 0 decisions and money conversion scope
+- docs: add Rumbo work plan
+
+
 ## [0.10.4] - 2026-12-01
 
 - Merge pull request #57 from dquancruz/dependabot/npm_and_yarn/production-patches-caf4bed8c9
