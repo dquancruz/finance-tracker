@@ -37,10 +37,11 @@ function fixture(t, { branch = 'feature', failing } = {}) {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), content);
   };
-  const run = (...args) =>
-    spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, env: ENV, encoding: 'utf-8' });
+  const runWith = ({ cwd = dir, env = ENV }, ...args) =>
+    spawnSync(process.execPath, [SCRIPT, ...args], { cwd, env, encoding: 'utf-8' });
+  const run = (...args) => runWith({}, ...args);
   const commits = () => Number(git('rev-list', '--count', 'HEAD'));
-  return { dir, git, write, run, commits };
+  return { dir, git, write, run, runWith, commits };
 }
 
 test('commits the files after running test, lint and type-check', (t) => {
@@ -71,6 +72,8 @@ const secrets = {
   'AWS key id': `AKIA${'ABCD1234'.repeat(2)}`,
   'Mongo URI with credentials': `mongodb+srv://${'user'}:${'pass'}@cluster.example.net/db`,
   'private key': `-----BEGIN ${'PRIVATE'} KEY-----`,
+  'quoted JSON secret': `"clientSecret": "${'abc'}-defghij"`,
+  'line that looks like a diff header': `++ API_KEY=${digits}`,
 };
 
 for (const [name, content] of Object.entries(secrets)) {
@@ -111,11 +114,50 @@ test('rejects a message that is not a Conventional Commit', (t) => {
   assert.equal(repo.commits(), 1);
 });
 
-test('refuses to push main, without committing', (t) => {
-  const repo = fixture(t, { branch: 'main' });
+test('blocks an already staged secret that is outside --files and the cwd', (t) => {
+  const repo = fixture(t);
+  repo.write('leak.txt', `API_KEY=${digits}\n`);
+  repo.git('add', 'leak.txt');
+  repo.write('sub/a.txt', 'hello\n');
+  const result = repo.runWith({ cwd: path.join(repo.dir, 'sub') }, '-m', 'feat: add a', '-f', 'a.txt');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Potential secret found in leak\.txt/);
+  assert.equal(repo.commits(), 1);
+});
+
+test('does not commit when the secret scan itself fails', (t) => {
+  const repo = fixture(t);
+  repo.write('a.txt', 'hello\n');
+  // A git wrapper on PATH that fails only for "git diff"
+  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf-8' }).trim();
+  repo.write('bin/git', `#!/bin/sh\n[ "$1" = diff ] && exit 2\nexec "${realGit}" "$@"\n`);
+  fs.chmodSync(path.join(repo.dir, 'bin/git'), 0o755);
+  const env = { ...ENV, PATH: `${path.join(repo.dir, 'bin')}${path.delimiter}${ENV.PATH}` };
+  const result = repo.runWith({ env }, '-m', 'feat: add a', '-f', 'a.txt');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Secret validation failed/);
+  assert.equal(repo.commits(), 1);
+});
+
+for (const branch of ['main', 'master']) {
+  test(`refuses to push ${branch}, without committing`, (t) => {
+    const repo = fixture(t, { branch });
+    repo.write('a.txt', 'hello\n');
+    const result = repo.run('-m', 'feat: add a', '-f', 'a.txt', '--push');
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /Cannot push to main/);
+    assert.equal(repo.commits(), 1);
+  });
+}
+
+test('pushes a feature branch when asked', (t) => {
+  const repo = fixture(t);
+  const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-commit-remote-'));
+  t.after(() => fs.rmSync(remote, { recursive: true, force: true }));
+  repo.git('init', '-q', '--bare', remote);
+  repo.git('remote', 'add', 'origin', remote);
   repo.write('a.txt', 'hello\n');
   const result = repo.run('-m', 'feat: add a', '-f', 'a.txt', '--push');
-  assert.equal(result.status, 1);
-  assert.match(result.stdout, /Cannot push to main/);
-  assert.equal(repo.commits(), 1);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(repo.git('--git-dir', remote, 'rev-parse', 'feature'), repo.git('rev-parse', 'HEAD'));
 });
