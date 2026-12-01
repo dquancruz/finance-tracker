@@ -125,6 +125,34 @@ test('blocks an already staged secret that is outside --files and the cwd', (t) 
   assert.equal(repo.commits(), 1);
 });
 
+test('scans the whole repository even with diff.relative enabled', (t) => {
+  const repo = fixture(t);
+  repo.git('config', 'diff.relative', 'true');
+  repo.write('leak.txt', `API_KEY=${digits}\n`);
+  repo.git('add', 'leak.txt');
+  repo.write('sub/a.txt', 'hello\n');
+  const result = repo.runWith({ cwd: path.join(repo.dir, 'sub') }, '-m', 'feat: add a', '-f', 'a.txt');
+  assert.equal(result.status, 1);
+  assert.equal(repo.commits(), 1);
+});
+
+test('allows fake credentials in test files, plus paths and version ranges', (t) => {
+  const repo = fixture(t);
+  const fake = `const dto = { password: '${'password'}12' };\n`;
+  repo.write('src/auth.spec.ts', fake);
+  repo.write('src/a b.test.tsx', fake);
+  repo.write('config.json', '{ "jsonwebtoken": "^10.0.10", "tokenUrl": "/api/auth/token" }\n');
+  const result = repo.run('-m', 'test: add fixtures', '-f', 'src/auth.spec.ts,src/a b.test.tsx,config.json');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test('still blocks high-confidence secrets in test files', (t) => {
+  const repo = fixture(t);
+  repo.write('auth.spec.ts', `const t = 'ghp_${'a1'.repeat(18)}';\n`);
+  assert.equal(repo.run('-m', 'test: add fixture', '-f', 'auth.spec.ts').status, 1);
+  assert.equal(repo.commits(), 1);
+});
+
 test('does not commit when the secret scan itself fails', (t) => {
   const repo = fixture(t);
   repo.write('a.txt', 'hello\n');

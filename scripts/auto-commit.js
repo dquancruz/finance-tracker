@@ -113,10 +113,15 @@ const SECRET_PATTERNS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /mongodb(\+srv)?:\/\/[^\s:\/<>$]+:[^\s@<>$]+@/,
   // NAME=value / name: "value", where the value is long and contains a digit.
-  /(api[_-]?key|secret|password|token)\w*["']?\s*[:=]\s*["']?(?=[A-Za-z0-9+\/_-]*\d)[A-Za-z0-9+\/_-]{16,}/i,
-  // Any quoted literal assigned to such a name (code, JSON or YAML).
-  /(api[_-]?key|secret|password|token)\w*["']?\s*[:=]\s*["'][^"'\s$<{]{8,}["']/i
+  /(api[_-]?key|secret|password|token)\w*["']?\s*[:=]\s*["']?(?=[A-Za-z0-9+\/_-]*\d)[A-Za-z0-9+\/_-]{16,}/i
 ];
+
+// Any quoted literal assigned to such a name (code, JSON or YAML). Values that
+// start like a path or a version range are not secrets. Test files are exempt
+// because they are full of fake credentials; the patterns above still apply.
+const QUOTED_LITERAL =
+  /(api[_-]?key|secret|password|token)\w*["']?\s*[:=]\s*["'](?![\/^~])[^"'\s$<{]{8,}["']/i;
+const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?\t?$/;
 
 /** Scans the lines added by the staged changes. Blocks if it cannot scan. */
 function validateSecrets() {
@@ -126,6 +131,7 @@ function validateSecrets() {
     const diff = execFileSync(
       'git',
       ['diff', '--cached', '--unified=0', '--no-color', '--no-ext-diff', '--no-textconv',
+        '--no-relative',
         '--text', '--', ':(top)', ':(top,exclude)*.example'],
       { encoding: 'utf-8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 }
     );
@@ -140,7 +146,9 @@ function validateSecrets() {
         inHeader = false;
       } else if (inHeader) {
         if (line.startsWith('+++ ')) file = line.slice(4).replace(/^b\//, '');
-      } else if (line.startsWith('+') && SECRET_PATTERNS.some((p) => p.test(line))) {
+      } else if (line.startsWith('+') &&
+        (SECRET_PATTERNS.some((p) => p.test(line)) ||
+          (!TEST_FILE.test(file) && QUOTED_LITERAL.test(line)))) {
         log(`Potential secret found in ${file}`, 'error');
         return false;
       }
