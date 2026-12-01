@@ -25,7 +25,8 @@ still uses the `finance-tracker` name until that plan says otherwise.
 - Test:        `npm test`             → `turbo run test`
 - Lint:        `npm run lint`         → `turbo run lint`
 - Type check:  `npm run type-check`   → `turbo run type-check`
-- Dev:         `npm run dev`          → `turbo run dev`
+- Dev:         `npm run dev`          → `turbo run dev` (starts only the web app; for the API use
+  `npm run start:dev --workspace=@finance-tracker/api`, after `npm run build`)
 - Web E2E:     `npm run test:e2e --workspace=@finance-tracker/web`
 - Cursor rules: `npm run rules:sync` (generate) / `npm run rules:check` (verify) / `npm run test:scripts`
   (sync overwrites every `.mdc` and deletes those without a source; subfolders of `.claude/rules/` are not supported)
@@ -43,7 +44,7 @@ finance-tracker/
 ├── packages/
 │   ├── shared/           → TypeScript types (user, category, expense, analytics, notification)
 │   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency
-├── docs/                 → PLAN.md, deployment notes
+├── docs/                 → PLAN.md, deployment notes, assets
 └── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js
 ```
 
