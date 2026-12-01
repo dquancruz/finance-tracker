@@ -27,6 +27,12 @@
     "husky": "^9.1.7",
     "minimist": "^1.2.8"
   },
+  "allowScripts": {
+    "argon2@0.45.2": true,
+    "@parcel/watcher": false,
+    "fsevents": false,
+    "unrs-resolver": false
+  },
   "engines": {
     "node": ">=24"
   },
