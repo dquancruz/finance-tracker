@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.6] - 2026-12-01
+
+- Merge pull request #54 from dquancruz/chore/phase-0-cleanup
+- fix(ci): scan with diff.relative set and ease test-file false positives
+- fix(ci): close gaps in the auto-commit secret scan
+- fix(ci): scan staged secrets and test automation scripts
+- fix(ci): make auto-commit use the workspace checks
+- chore: remove jira integration
+- chore: remove empty ui package and declare the code unlicensed
+- chore(web): remove unused template svg files
+
+
 ## [0.10.5] - 2026-12-01
 
 - Merge pull request #53 from dquancruz/docs/rumbo-context
