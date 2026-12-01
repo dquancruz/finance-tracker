@@ -139,6 +139,7 @@ Typical pipeline: solutions-expert → (backend|frontend) → test-engineer → 
 
 ## Critical Rules
 - NEVER push directly to `main`.
+- Releases are cut by merging the release-please PR (see `docs/deployment/releases.md`); never edit versions by hand.
 - NEVER commit `.env.local` or secrets.
 - ALWAYS run lint + tests before opening a PR.
 - Keep scope tight: investigations spanning >50 files → spawn a subagent, not the main context.
