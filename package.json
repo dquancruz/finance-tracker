@@ -16,7 +16,10 @@
     "auto-commit": "node scripts/auto-commit.js",
     "auto-pr": "node scripts/auto-pr.js",
     "auto-jira": "node scripts/auto-jira.js",
-    "dashboard": "node scripts/dashboard.js"
+    "dashboard": "node scripts/dashboard.js",
+    "rules:sync": "node scripts/sync-cursor-rules.js",
+    "rules:check": "node scripts/sync-cursor-rules.js --check",
+    "test:scripts": "node --test scripts/sync-cursor-rules.test.js"
   },
   "devDependencies": {
     "turbo": "^2.10.11",

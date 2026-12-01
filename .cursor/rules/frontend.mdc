@@ -1,10 +1,13 @@
 ---
-description: Frontend conventions for React/Next.js/Astro
-globs: ["src/components/**", "src/pages/**", "src/app/**", "src/ui/**"]
+description: Frontend conventions for the Next.js web app
+globs: ["apps/web/src/**"]
 alwaysApply: false
 ---
-- Server Components by default; 'use client' only when necessary.
-- WCAG AA minimum, semantic HTML, keyboard navigation.
-- No `any` in TypeScript.
-- No `console.log` in committed code.
-- Mobile-first responsive.
+<!-- Generated from .claude/rules/frontend.md. Do not edit; run: npm run rules:sync -->
+# Frontend Conventions
+
+- Server Components by default; `'use client'` only when necessary.
+- Accessibility is not optional: WCAG AA minimum, semantic HTML, keyboard navigation.
+- No `any` in TypeScript — if something requires `any`, use `unknown` with explicit narrowing.
+- Responsive from mobile-first.
+- See the `design-system` skill for active design presets.

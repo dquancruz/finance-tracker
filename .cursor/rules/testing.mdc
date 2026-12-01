@@ -1,9 +1,13 @@
 ---
 description: Testing conventions
-globs: ["src/**/*.test.*", "src/**/*.spec.*", "tests/**"]
+globs: ["apps/*/src/**/*.test.*","apps/*/src/**/*.spec.*","packages/*/src/**/*.test.*","apps/api/test/**","apps/web/e2e/**"]
 alwaysApply: false
 ---
-- No .only() or .skip() in committed tests.
-- Minimum coverage 80%.
-- Integration tests with a real DB instance.
-- Names: describe("what") → it("does what when condition").
+<!-- Generated from .claude/rules/testing.md. Do not edit; run: npm run rules:sync -->
+# Testing Conventions
+
+- No `.only()` or `.skip()` in committed tests.
+- Minimum coverage: 80% (target: 90%).
+- Integration tests must NOT mock the database — use a real or test instance.
+- One test per business case, not per line of code.
+- Test names in the format: `describe("what") → it("does what when condition")`.

@@ -1,5 +1,6 @@
 ---
-paths: ["src/**/*.test.*", "src/**/*.spec.*", "tests/**", "__tests__/**"]
+description: Testing conventions
+paths: ["apps/*/src/**/*.test.*", "apps/*/src/**/*.spec.*", "packages/*/src/**/*.test.*", "apps/api/test/**", "apps/web/e2e/**"]
 ---
 # Testing Conventions
 
