@@ -56,7 +56,8 @@ updating after a merge to `main`.
 Apply it after release-please is on `main`; the previous release workflow pushed
 to `main` and would fail.
 
-The rules require a PR with the three CI checks, apply to administrators and
+The rules require a PR with the four CI checks (the audit is its own job so a new
+advisory does not hide the test results, but it stays mandatory), apply to administrators and
 block force pushes and branch deletion:
 
 ```bash
@@ -64,7 +65,7 @@ gh api -X PUT repos/dquancruz/finance-tracker/branches/main/protection --input -
 {
   "required_status_checks": {
     "strict": false,
-    "contexts": ["Validate PR", "E2E Tests (web)", "Automated Code Review"]
+    "contexts": ["Validate PR", "Audit production dependencies", "E2E Tests (web)", "Automated Code Review"]
   },
   "enforce_admins": true,
   "required_pull_request_reviews": { "required_approving_review_count": 0 },
