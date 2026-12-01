@@ -20,7 +20,7 @@ to a working deployment.
 ### Option A — Nixpacks, repo root, custom commands (fastest to set up)
 
 Railway's Nixpacks builder auto-detects Node from the root `package.json`
-(`"packageManager": "npm@10.9.2"`, `"engines": { "node": ">=20" }`). Keep the
+(`"packageManager": "npm@11.21.3"`, `"engines": { "node": ">=24" }`). Keep the
 service's **Root Directory at the repo root** (do not point it at `apps/api`
 — that breaks npm workspace resolution for `@finance-tracker/shared` /
 `@finance-tracker/finance-utils`), and override:
@@ -46,24 +46,24 @@ This is the approach used by `apps/api/Dockerfile`, which `railway.json` points
 at. Original sketch (the real file is authoritative):
 
 ```dockerfile
-FROM node:20-slim AS pruner
+FROM node:24-slim AS pruner
 WORKDIR /app
 RUN npm install -g turbo
 COPY . .
 RUN turbo prune --scope=@finance-tracker/api --docker
 
-FROM node:20-slim AS installer
+FROM node:24-slim AS installer
 WORKDIR /app
 COPY --from=pruner /app/out/json/ .
 RUN npm ci
 
-FROM node:20-slim AS builder
+FROM node:24-slim AS builder
 WORKDIR /app
 COPY --from=installer /app/ .
 COPY --from=pruner /app/out/full/ .
 RUN npx turbo run build --filter=@finance-tracker/api...
 
-FROM node:20-slim AS runner
+FROM node:24-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app .

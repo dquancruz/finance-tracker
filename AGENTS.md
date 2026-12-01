@@ -8,7 +8,7 @@ The work plan, including the rename to Rumbo, lives in `docs/PLAN.md`; the code
 still uses the `finance-tracker` name until that plan says otherwise.
 
 ## Tech Stack
-- Runtime: Node.js 20 (CI and Docker images)
+- Runtime: Node.js 24 LTS (`.nvmrc`; CI and Docker images)
 - Monorepo: Turborepo + npm workspaces (`apps/web`, `apps/api`, `packages/shared`, `packages/finance-utils`)
 - Web: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, TanStack Query
 - API: NestJS 11, TypeScript, Socket.io (WebSockets)
