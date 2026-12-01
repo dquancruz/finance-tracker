@@ -134,8 +134,14 @@ export class CategoriesService implements OnModuleInit {
   ): Promise<CategoryDocument> {
     const category = await this.findRawForUser(id, userId);
 
+    // A ValidationPipe-transformed DTO carries every declared field as an own
+    // property (undefined when absent), so only the provided ones count.
+    const changes = Object.fromEntries(
+      Object.entries(dto).filter(([, value]) => value !== undefined),
+    ) as UpdateCategoryDto;
+
     if (category.isSystem) {
-      const hasNonBudgetField = Object.keys(dto).some(
+      const hasNonBudgetField = Object.keys(changes).some(
         (key) => !(BUDGET_FIELDS as readonly string[]).includes(key),
       );
       if (hasNonBudgetField) {
@@ -146,9 +152,13 @@ export class CategoriesService implements OnModuleInit {
           { userId, categoryId: id },
           {
             $set: {
-              budgetLimit: dto.budgetLimit,
-              budgetPeriod: dto.budgetLimit ? dto.budgetPeriod : undefined,
-              budgetCurrency: dto.budgetLimit ? dto.budgetCurrency : undefined,
+              budgetLimit: changes.budgetLimit,
+              budgetPeriod: changes.budgetLimit
+                ? changes.budgetPeriod
+                : undefined,
+              budgetCurrency: changes.budgetLimit
+                ? changes.budgetCurrency
+                : undefined,
             },
           },
           { upsert: true, returnDocument: 'after' },
@@ -160,7 +170,7 @@ export class CategoriesService implements OnModuleInit {
     if (category.userId !== userId) {
       throw new ForbiddenException('Cannot modify a system category');
     }
-    Object.assign(category, dto);
+    Object.assign(category, changes);
     return category.save();
   }
 

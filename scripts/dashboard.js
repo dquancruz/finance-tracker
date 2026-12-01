@@ -5,7 +5,7 @@
  * 
  * Muestra progreso en tiempo real del agente-orchestrator
  * Estado de GitHub PRs y commits
- * Información de tests y coverage
+ * Resultado de los tests
  * 
  * Usage:
  *   node scripts/dashboard.js --watch
@@ -135,15 +135,12 @@ function getRecentCommits(branch = 'HEAD', count = 5) {
 }
 
 function getTestResults() {
+  // execSync throws on a non-zero exit code, which means failing tests
   try {
-    const coverage = execSync('npm test -- --coverage --silent 2>/dev/null || echo "N/A"', {
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'ignore']
-    }).trim();
-
-    return { status: 'passing', coverage: coverage.includes('100') ? '100%' : 'N/A' };
+    execSync('npm test --silent', { stdio: 'ignore' });
+    return { status: 'passing' };
   } catch {
-    return { status: 'unknown', coverage: 'N/A' };
+    return { status: 'failing' };
   }
 }
 
@@ -177,15 +174,14 @@ function renderCommitsSection(commits = []) {
 }
 
 function renderTestsSection(testResults = {}) {
-  console.log(colorize(`${icons.test} TESTS & COVERAGE`, 'blue'));
+  console.log(colorize(`${icons.test} TESTS`, 'blue'));
   console.log(colorize('─'.repeat(60), 'dim'));
 
   const statusColor = testResults.status === 'passing' ? 'green' : 'red';
   const statusIcon = testResults.status === 'passing' ? icons.success : icons.error;
 
   console.log(
-    `  ${statusIcon} Status: ${colorize(testResults.status, statusColor)}\n` +
-    `  ${icons.clock} Coverage: ${testResults.coverage}`
+    `  ${statusIcon} Status: ${colorize(testResults.status, statusColor)}`
   );
   console.log();
 }
@@ -312,4 +308,8 @@ Examples:
 // ENTRY POINT
 // ============================================================================
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = { getTestResults };
