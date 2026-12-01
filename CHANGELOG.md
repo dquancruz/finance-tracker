@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.11] - 2026-12-01
+
+- chore(deps): upgrade google-auth-library to 11 (#61)
+
+
 ## [0.10.10] - 2026-12-01
 
 - chore(deps): align @types/node with Node 24 in every workspace (#64)
