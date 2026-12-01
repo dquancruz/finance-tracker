@@ -12,10 +12,18 @@ Nothing is pushed to `main` directly. Only `feat`, `fix`, `deps` and breaking
 changes (`!` or `BREAKING CHANGE`) open a release; `chore`, `docs`, `ci` and
 similar commits wait for the next one. A breaking change bumps the major version.
 
+Merge PRs with **squash and merge**, using the PR title (a Conventional Commit)
+as the commit subject. release-please reads the commits on `main`; a plain merge
+commit ("Merge pull request #1 ...") is not a Conventional Commit. `perf` and
+`revert` also open a release.
+
 Do not edit the version by hand: `npm run test:scripts` fails if the manifest,
 `package.json` and the lockfile disagree.
 
 ## One-time setup: `RELEASE_PLEASE_TOKEN`
+
+Create the secret **before merging the release-please PR**: the workflow fails on
+every push to `main` while it is missing.
 
 PRs opened with the workflow's own `GITHUB_TOKEN` do not trigger other
 workflows, so the required checks would never run on the release PR.
@@ -24,7 +32,7 @@ workflows, so the required checks would never run on the release PR.
 2. Repository access: only `finance-tracker`.
 3. Repository permissions: **Contents** read and write, **Pull requests** read
    and write.
-4. Set an expiration date and note it; releases stop when the token expires.
+4. Set an expiration date and put a reminder in your calendar: when the token expires, the release PR silently stops updating.
 5. In the repository: Settings → Secrets and variables → Actions → new secret
    `RELEASE_PLEASE_TOKEN`. Or run `gh secret set RELEASE_PLEASE_TOKEN`, which
    prompts for the value.
@@ -52,6 +60,10 @@ gh api -X PUT repos/dquancruz/finance-tracker/branches/main/protection --input -
 }
 JSON
 ```
+
+`strict` is `false` on purpose: a release PR opened against an older `main` can
+merge without re-running the checks. With `enforce_admins` on, a release PR whose
+checks fail cannot be bypassed; fix the cause or close and recreate the PR.
 
 Renaming a job in `pr-validation.yml` requires updating the check names here and
 in the repository settings, or every PR stays blocked.

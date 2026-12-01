@@ -16,3 +16,11 @@ test('release manifest, package.json and lockfile agree on the version', () => {
   assert.equal(lock.version, version);
   assert.equal(lock.packages[''].version, version);
 });
+
+// Without the "v" prefix new tags would not match the existing vX.Y.Z ones
+test('release-please keeps the node release type and v-prefixed tags', () => {
+  const config = readJson('release-please-config.json');
+  assert.equal(config['include-v-in-tag'], true);
+  assert.equal(config['include-component-in-tag'], false);
+  assert.equal(config.packages['.']['release-type'], 'node');
+});
