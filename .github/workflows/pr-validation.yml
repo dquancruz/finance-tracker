@@ -29,6 +29,9 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Check Cursor rules are in sync
+        run: npm run rules:check && npm run test:scripts
+
       # ----------------------------------------------------------------
       # Tests
       # ----------------------------------------------------------------

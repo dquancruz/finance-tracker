@@ -1,5 +1,6 @@
 ---
-paths: ["src/components/**", "src/pages/**", "src/app/**", "src/ui/**"]
+description: Frontend conventions for the Next.js web app
+paths: ["apps/web/src/**"]
 ---
 # Frontend Conventions
 

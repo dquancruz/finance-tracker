@@ -15,7 +15,7 @@
 
 ### Frontend
 
-- Next.js 15 App Router with route groups `(auth)` and `(dashboard)`
+- Next.js App Router (now on 16) with route groups `(auth)` and `(dashboard)`
 - Login page — credentials sign-in and Google OAuth
 - Registration page with client-side validation
 - Route protection via NextAuth v5 middleware (`src/middleware.ts`)

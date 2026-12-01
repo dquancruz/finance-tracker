@@ -1,9 +1,10 @@
 # Deploying `apps/api` to Railway
 
-Status: **planning document — nothing in this file has been deployed or provisioned.**
-This describes how the NestJS backend (`apps/api`) will be deployed to Railway,
-and how that fits with the already-decided Vercel (web) + MongoDB Atlas pieces
-(see `AGENTS.md` → "Deploy: Vercel (web) + Railway (API) + MongoDB Atlas").
+Status: **nothing is deployed right now.** The project ran on Railway and was
+taken down while it was on hold. The target setup is Railway for both
+`apps/api` (`railway.json`) and `apps/web` (`railway.web.json`), plus MongoDB
+Atlas. Sections 1–5 were written as the original plan for the API; the configured
+builder is the Dockerfile (Option B), and Option A is background only.
 
 ## 1. Monorepo build strategy (Turborepo)
 
@@ -41,7 +42,8 @@ larger image), even though only `apps/api`'s output is actually run.
 Turborepo's `turbo prune --scope=@finance-tracker/api` generates a minimal
 sub-monorepo (just `apps/api` + its workspace deps' `package.json`s and
 source) into `out/`, which keeps the image small and the build reproducible.
-Sketch of `apps/api/Dockerfile` (not yet created — this is the plan):
+This is the approach used by `apps/api/Dockerfile`, which `railway.json` points
+at. Original sketch (the real file is authoritative):
 
 ```dockerfile
 FROM node:20-slim AS pruner
@@ -75,7 +77,7 @@ graph; the Dockerfile itself lives at `apps/api/Dockerfile` and Railway is
 pointed at that path with build context = repo root).
 
 Either option, Railway's own `PORT` env var must be respected —
-`apps/api/src/main.ts` already does this: `await app.listen(process.env.PORT ?? 3000)`.
+`apps/api/src/main.ts` already does this: `config.get('PORT') ?? 3001`.
 
 ## 2. Environment variables
 
@@ -87,11 +89,8 @@ anywhere:
 |---|---|---|
 | `MONGODB_URI` | Atlas SRV connection string | See §4 for network-access considerations |
 | `JWT_SECRET` | Signs/verifies API JWTs (`auth`, `realtime` gateway handshake) | Same secret already used by `AuthModule` and the new `RealtimeModule` (`apps/api/src/realtime/realtime.module.ts`) — Socket.io auth reuses it, no new secret needed |
-| `PORT` | HTTP port | Railway injects this automatically; do **not** hardcode it — `main.ts` already falls back to `process.env.PORT` |
-
-Not currently read by any `apps/api` code but reserved per `AGENTS.md`'s
-documented env var list (`JWT_REFRESH_SECRET`) — skip unless/until a refresh-token
-flow is implemented; don't set unused secrets in Railway.
+| `PORT` | HTTP port | Railway injects this automatically; do **not** hardcode it — `main.ts` reads it and falls back to 3001 |
+| `GOOGLE_CLIENT_ID` | Audience for verifying Google ID tokens | Required for Google sign-in; same client ID as the web service |
 
 **Implemented (Phase 5):** `CORS_ORIGIN` (comma-separated list) is now read
 in `main.ts` and passed to `enableCors({ origin: [...] })`. `env.validation.ts`
@@ -119,7 +118,7 @@ containers can get a different egress IP per deploy/restart. Two options:
   dedicated, least-privilege Atlas database user (read/write scoped to the
   `finance-tracker` database only, not an Atlas admin user) for security.
   This is the standard guidance for PaaS platforms without static egress
-  (Railway, most of Vercel/Render's free tiers, etc.).
+  (Railway, most of Render's free tiers, etc.).
 - **Hardened (Phase 5 candidate, still open):** Railway's "TCP Proxy" /
   static outbound IP add-on (Pro plan) gives a fixed egress IP that can be
   allowlisted explicitly in Atlas Network Access instead of `0.0.0.0/0`.
@@ -148,24 +147,28 @@ containers can get a different egress IP per deploy/restart. Two options:
 - Client-side `NEXT_PUBLIC_WS_URL` (see §6) should point at the same Railway
   domain as `NEXT_PUBLIC_API_URL` — one Nest HTTP server serves both.
 
-## 6. Wiring the deployed API URL into Vercel
+## 6. Wiring the web service to the API
 
-Once Railway assigns a domain (either the generated
-`*.up.railway.app` domain or a custom domain), set on the **Vercel** project
-(`apps/web`), scoped per environment (Production/Preview):
+Once Railway assigns the API a domain (either the generated
+`*.up.railway.app` domain or a custom domain), set on the Railway **web**
+service (config file `railway.web.json`):
 
-- `NEXT_PUBLIC_API_URL` → `https://<railway-domain>` (used by
+- `NEXT_PUBLIC_API_URL` → `https://<api-domain>` (used by
   `apps/web/src/lib/api-client.ts` and `apps/web/src/lib/auth.ts`'s
   credentials-login fetch to `${NEXT_PUBLIC_API_URL}/auth/login`)
-- `NEXT_PUBLIC_WS_URL` → same Railway domain (used by
+- `NEXT_PUBLIC_WS_URL` → same API domain (used by
   `apps/web/src/lib/socket.ts` for the Socket.io client connection)
-- `NEXTAUTH_URL` → the Vercel deployment's own URL (unchanged by this work,
-  listed here for completeness since it's in the same env var group)
+- `NEXTAUTH_URL` → the web service's own URL
+- `AUTH_TRUST_HOST` → `true` (without it NextAuth rejects requests with
+  `UntrustedHost` outside Vercel)
+- `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
-And on the **Railway** side, set `CORS_ORIGIN` (§2) to the Vercel production
-domain (and preview-deployment wildcard if previews need to hit the live
-API). Also update the Google OAuth "Authorized redirect URIs" if the Vercel
-domain changes from what's currently configured.
+The `NEXT_PUBLIC_*` values are inlined at build time, so changing them requires
+a rebuild (see the build `ARG`s in `apps/web/Dockerfile`).
+
+On the **API** service, set `CORS_ORIGIN` (§2) to the web service's domain.
+Also update the Google OAuth "Authorized redirect URIs" if that domain differs
+from what is configured.
 
 ## 8. Rate limiting
 
@@ -180,11 +183,10 @@ multiple Railway replicas, the in-memory throttler storage becomes
 per-instance (each replica gets its own 5-req budget); switch to
 `@nestjs/throttler`'s Redis storage adapter at that point.
 
-## 9. Open items / explicitly out of scope here
+## 9. Open items
 
-- No Railway project/service has been created — this is a plan only.
-- `apps/api/Dockerfile` (Option B) does not exist yet; Option A requires no
-  new files, just Railway dashboard settings.
+- No service is currently running; redeploying means recreating or resuming
+  both Railway services and their variables.
 - Redis-backed Socket.io adapter is not implemented — only relevant once
   scaling beyond one Railway replica.
 - Atlas static-IP allowlisting is deferred — infra/billing change, not code

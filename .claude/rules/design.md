@@ -1,5 +1,6 @@
 ---
-paths: ["src/components/**", "src/app/**", "src/ui/**", "src/styles/**"]
+description: Design direction and active project preset
+paths: ["apps/web/src/app/**", "apps/web/src/components/**"]
 ---
 # Design Direction
 
