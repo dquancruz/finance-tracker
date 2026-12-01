@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.10] - 2026-12-01
+
+- chore(deps): align @types/node with Node 24 in every workspace (#64)
+
+
 ## [0.10.9] - 2026-12-01
 
 - chore: upgrade the runtime to Node 24 LTS (#58)
