@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.4] - 2026-12-01
+
+- Merge pull request #57 from dquancruz/dependabot/npm_and_yarn/production-patches-caf4bed8c9
+- chore(deps): bump the production-patches group across 1 directory with 8 updates
+
+
 ## [0.10.3] - 2026-12-01
 
 - Merge pull request #56 from dquancruz/fix/audit-vulnerabilities
