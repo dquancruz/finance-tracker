@@ -37,6 +37,20 @@ workflows, so the required checks would never run on the release PR.
    `RELEASE_PLEASE_TOKEN`. Or run `gh secret set RELEASE_PLEASE_TOKEN`, which
    prompts for the value.
 
+### The token expires: how to renew it
+
+Symptoms: the "Release PR" workflow fails with a 401/403 or the release PR stops
+updating after a merge to `main`.
+
+1. Generate a new fine-grained token with the same settings as above (only this
+   repository; Contents and Pull requests read and write) and a new expiration date.
+2. Replace the secret: `gh secret set RELEASE_PLEASE_TOKEN` (paste the new value
+   when prompted).
+3. Re-run the failed "Release Please" run from the Actions tab, or push any
+   commit to `main`.
+4. Delete the old token under Settings → Developer settings.
+5. Update the calendar reminder to a few days before the new expiration.
+
 ## Protection of `main`
 
 Apply it after release-please is on `main`; the previous release workflow pushed
