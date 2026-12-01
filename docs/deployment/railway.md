@@ -12,7 +12,7 @@ builder is the Dockerfile (Option B), and Option A is background only.
 `@finance-tracker/shared` and `@finance-tracker/finance-utils` (both compiled
 with `tsc` to `dist/`, see `turbo.json`: `build` depends on `^build`).
 Railway needs to build **only** `apps/api` and its upstream workspace deps,
-not `apps/web` or `packages/ui`.
+not `apps/web`.
 
 Two viable approaches — recommend (B) for production, (A) is the fastest path
 to a working deployment.
@@ -28,7 +28,7 @@ service's **Root Directory at the repo root** (do not point it at `apps/api`
 - **Build command:** `npx turbo run build --filter=@finance-tracker/api...`
   (the trailing `...` means "this package + everything it depends on" —
   builds `packages/shared`, `packages/finance-utils`, then `apps/api`, and
-  skips `apps/web` / `packages/ui` entirely).
+  skips `apps/web` entirely).
 - **Start command:** `node apps/api/dist/main.js`
 - **Install command:** leave default (`npm ci`), which installs the full
   workspace — required since `apps/api`'s `node_modules` are hoisted/symlinked

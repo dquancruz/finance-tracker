@@ -28,14 +28,13 @@
 
 - `@finance-tracker/shared` — TypeScript types for User, Category, Expense, Analytics
 - `@finance-tracker/finance-utils` — interest, recurrence, and amortization calculators with tests
-- `@finance-tracker/ui` — shadcn/ui component library scaffold
 
 ### Infrastructure
 
 - Turborepo build pipeline with task dependency graph
 - GitHub Actions: PR validation (lint + tests + secrets scan)
-- GitHub Actions: on-merge release pipeline (semver bump, CHANGELOG, GitHub Release, Jira)
-- Automation scripts: auto-commit, auto-pr, auto-jira, dashboard
+- GitHub Actions: on-merge release pipeline (semver bump, CHANGELOG, GitHub Release)
+- Automation scripts: auto-commit, auto-pr, dashboard
 - Husky pre-commit hooks
 
 ---

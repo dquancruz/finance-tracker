@@ -10,7 +10,6 @@ A full-stack personal finance tracker with expense management, recurring payment
 | ---------------- | -------------------------------------------------- |
 | Monorepo         | Turborepo                                          |
 | Frontend         | Next.js 16 (App Router), React 19, Tailwind CSS v4 |
-| UI Components    | shadcn/ui (`@finance-tracker/ui`)                  |
 | Auth             | NextAuth.js v5 (credentials + Google OAuth)        |
 | State & Data     | TanStack Query v5, Zustand                         |
 | Backend          | NestJS 11                                          |
@@ -43,9 +42,8 @@ finance-tracker/
 │           └── lib/          # NextAuth config, API client
 ├── packages/
 │   ├── shared/               # @finance-tracker/shared — TypeScript types
-│   ├── finance-utils/        # @finance-tracker/finance-utils — financial logic
-│   └── ui/                   # @finance-tracker/ui — shadcn/ui component library
-└── scripts/                  # Automation: auto-commit, auto-pr, auto-jira, dashboard
+│   └── finance-utils/        # @finance-tracker/finance-utils — financial logic
+└── scripts/                  # Automation: auto-commit, auto-pr, dashboard
 ```
 
 ---
@@ -123,7 +121,6 @@ Run from the monorepo root:
 | `npm run type-check`  | TypeScript type-check all workspaces |
 | `npm run auto-commit` | Automated commit helper              |
 | `npm run auto-pr`     | Automated PR creation                |
-| `npm run auto-jira`   | Create Jira tickets from CLI         |
 | `npm run dashboard`   | Show project progress dashboard      |
 
 ---
@@ -145,13 +142,13 @@ See [PHASES.md](./PHASES.md) for a full breakdown of what is built in each phase
 ### Branch Naming
 
 ```
-feat/<ticket-id>-short-description
-fix/<ticket-id>-short-description
-chore/<ticket-id>-short-description
-docs/<ticket-id>-short-description
+feat/short-description
+fix/short-description
+chore/short-description
+docs/short-description
 ```
 
-Example: `feat/FT-42-expense-crud`
+Example: `feat/expense-crud`
 
 ### Commit Format
 
@@ -165,7 +162,7 @@ fix(web): correct pagination offset calculation
 chore: update turbo pipeline configuration
 ```
 
-Scopes: `api`, `web`, `shared`, `finance-utils`, `ui`, `ci`, `docs`.
+Scopes: `api`, `web`, `shared`, `finance-utils`, `ci`, `docs`.
 
 ### Pull Request Process
 
@@ -180,4 +177,4 @@ Never push directly to `main`.
 
 ## License
 
-Private — all rights reserved.
+All rights reserved.

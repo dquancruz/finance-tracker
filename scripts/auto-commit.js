@@ -6,14 +6,13 @@
  * Crea commits automáticamente siguiendo Conventional Commits format
  * Valida: tests, lint, types, secrets
  * Soporta GPG signing
- * Linkea automáticamente a Jira
  * 
  * Usage:
- *   node scripts/auto-commit.js --message "feat(reports): add filter" --files src/api.ts --jira PROJ-123
- *   npm run auto-commit -- --message "fix(api): null handling" --jira PROJ-124
+ *   node scripts/auto-commit.js --message "feat(reports): add filter" --files src/api.ts
+ *   npm run auto-commit -- --message "fix(api): null handling" --files src/api.ts
  */
 
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const minimist = require('minimist');
@@ -64,7 +63,7 @@ function log(message, type = 'info') {
 function validateTests() {
   log('Running tests...', 'info');
   try {
-    execSync('npm test -- --passWithNoTests', {
+    execSync('npm test', {
       stdio: 'inherit',
       cwd: process.cwd()
     });
@@ -79,19 +78,10 @@ function validateTests() {
 function validateLint() {
   log('Running linter...', 'info');
   try {
-    // Try eslint first
-    try {
-      execSync('npx eslint . --ext .ts,.tsx,.js,.jsx', {
-        stdio: 'pipe',
-        cwd: process.cwd()
-      });
-    } catch {
-      // Fall back to prettier check
-      execSync('npx prettier --check .', {
-        stdio: 'pipe',
-        cwd: process.cwd()
-      });
-    }
+    execSync('npm run lint', {
+      stdio: 'inherit',
+      cwd: process.cwd()
+    });
     log('Linting passed', 'success');
     return true;
   } catch (error) {
@@ -103,8 +93,8 @@ function validateLint() {
 function validateTypes() {
   log('Running type check...', 'info');
   try {
-    execSync('npx tsc --noEmit', {
-      stdio: 'pipe',
+    execSync('npm run type-check', {
+      stdio: 'inherit',
       cwd: process.cwd()
     });
     log('Type check passed', 'success');
@@ -115,41 +105,60 @@ function validateTypes() {
   }
 }
 
+// Match secret *values*, not mere mentions of variable names, so that code and
+// docs referring to e.g. MONGODB_URI can still be committed.
+const SECRET_PATTERNS = [
+  /gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}/,
+  /AKIA[0-9A-Z]{16}/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /mongodb(\+srv)?:\/\/[^\s:\/<>$]+:[^\s@<>$]+@/,
+  // NAME=value / name: "value", where the value is long and contains a digit.
+  /(api[_-]?key|secret|password|token)\w*["']?\s*[:=]\s*["']?(?=[A-Za-z0-9+\/_-]*\d)[A-Za-z0-9+\/_-]{16,}/i
+];
+
+// Any quoted literal assigned to such a name (code, JSON or YAML). Values that
+// start like a path or a version range are not secrets. Test files are exempt
+// because they are full of fake credentials; the patterns above still apply.
+const QUOTED_LITERAL =
+  /(api[_-]?key|secret|password|token)\w*["']?\s*[:=]\s*["'](?![\/^~])[^"'\s$<{]{8,}["']/i;
+const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?\t?$/;
+
+/** Scans the lines added by the staged changes. Blocks if it cannot scan. */
 function validateSecrets() {
   log('Checking for secrets...', 'info');
 
-  const secretPatterns = [
-    /GITHUB_TOKEN|github_token/i,
-    /JIRA_API_TOKEN|jira_token/i,
-    /AWS_SECRET|aws_access_key/i,
-    /MONGODB_URI|mongodb.*password/i,
-    /API_KEY|SECRET_KEY/i
-  ];
-
   try {
-    const stagedFiles = execSync('git diff --cached --name-only', {
-      encoding: 'utf-8',
-      stdio: 'pipe'
-    }).split('\n').filter(f => f);
+    const diff = execFileSync(
+      'git',
+      ['diff', '--cached', '--unified=0', '--no-color', '--no-ext-diff', '--no-textconv',
+        '--no-relative',
+        '--text', '--', ':(top)', ':(top,exclude)*.example'],
+      { encoding: 'utf-8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 }
+    );
 
-    for (const file of stagedFiles) {
-      if (!fs.existsSync(file)) continue;
-
-      const content = fs.readFileSync(file, 'utf-8');
-
-      for (const pattern of secretPatterns) {
-        if (pattern.test(content)) {
-          log(`Potential secret found in ${file}`, 'error');
-          return false;
-        }
+    let file = '';
+    let inHeader = false;
+    for (const line of diff.split('\n')) {
+      // "+++ " names a file only in the header; inside a hunk it is content
+      if (line.startsWith('diff --git ')) {
+        inHeader = true;
+      } else if (line.startsWith('@@')) {
+        inHeader = false;
+      } else if (inHeader) {
+        if (line.startsWith('+++ ')) file = line.slice(4).replace(/^b\//, '');
+      } else if (line.startsWith('+') &&
+        (SECRET_PATTERNS.some((p) => p.test(line)) ||
+          (!TEST_FILE.test(file) && QUOTED_LITERAL.test(line)))) {
+        log(`Potential secret found in ${file}`, 'error');
+        return false;
       }
     }
 
     log('No secrets found', 'success');
     return true;
   } catch (error) {
-    log('Secret validation failed', 'warning');
-    return true; // Don't block on this
+    log(`Secret validation failed: ${error.message}`, 'error');
+    return false;
   }
 }
 
@@ -204,8 +213,7 @@ function validateFiles(files) {
 function stageFiles(files) {
   log('Staging files...', 'info');
   try {
-    const fileArgs = files.join(' ');
-    execSync(`git add ${fileArgs}`, {
+    execFileSync('git', ['add', '--', ...files], {
       stdio: 'inherit',
       cwd: process.cwd()
     });
@@ -217,33 +225,29 @@ function stageFiles(files) {
   }
 }
 
-function createCommit(message, jiraRef) {
+function createCommit(message) {
   log('Creating commit...', 'info');
 
   try {
-    // Build full message
-    let fullMessage = message;
-    if (jiraRef) {
-      fullMessage += ` [${jiraRef}]`;
+    // Arguments are passed without a shell, so the message is never evaluated
+    const gitArgs = [
+      '-c', `user.name=${config.gitAuthorName}`,
+      '-c', `user.email=${config.gitAuthorEmail}`
+    ];
+
+    if (config.signCommits) {
+      gitArgs.push('-c', `user.signingkey=${process.env.GPG_KEY_ID}`);
     }
 
-    // Build git command
-    let cmd = `git -c user.name="${config.gitAuthorName}" -c user.email="${config.gitAuthorEmail}"`;
+    gitArgs.push('commit');
 
-    if (config.signCommits && process.env.GPG_KEY_ID) {
-      cmd += ` -c user.signingkey="${process.env.GPG_KEY_ID}"`;
+    if (config.signCommits) {
+      gitArgs.push('-S');
     }
 
-    cmd += ` commit`;
+    gitArgs.push('-m', message);
 
-    if (config.signCommits && process.env.GPG_KEY_ID) {
-      cmd += ` -S`;
-    }
-
-    cmd += ` -m "${fullMessage.replace(/"/g, '\\"')}"`;
-
-    // Execute
-    execSync(cmd, {
+    execFileSync('git', gitArgs, {
       stdio: 'inherit',
       cwd: process.cwd()
     });
@@ -255,7 +259,7 @@ function createCommit(message, jiraRef) {
     }).trim();
 
     log(`Commit created: ${sha.slice(0, 7)}`, 'success');
-    return { success: true, sha, message: fullMessage };
+    return { success: true, sha, message };
   } catch (error) {
     log(`Commit failed: ${error.message}`, 'error');
     return { success: false, error: error.message };
@@ -266,7 +270,7 @@ function pushBranch(branch) {
   log(`Pushing to origin/${branch}...`, 'info');
 
   try {
-    execSync(`git push origin ${branch}`, {
+    execFileSync('git', ['push', 'origin', branch], {
       stdio: 'inherit',
       cwd: process.cwd()
     });
@@ -287,7 +291,6 @@ async function main() {
     alias: {
       m: 'message',
       f: 'files',
-      j: 'jira',
       p: 'push',
       h: 'help'
     }
@@ -304,7 +307,6 @@ Usage:
 Options:
   --message, -m    Commit message (Conventional Commits format)
   --files, -f      Files to stage (comma-separated or multiple)
-  --jira, -j       Jira ticket reference (e.g., PROJ-123)
   --push, -p       Push to origin after commit (default: false)
   --help, -h       Show this help
 
@@ -312,13 +314,11 @@ Examples:
   node scripts/auto-commit.js \\
     --message "feat(reports): add date filter" \\
     --files src/api.ts,src/utils.ts \\
-    --jira PROJ-123 \\
     --push
 
   npm run auto-commit -- \\
     --message "fix(api): handle null dates" \\
-    --files "src/api.ts" \\
-    --jira PROJ-124
+    --files "src/api.ts"
     `);
     process.exit(0);
   }
@@ -335,6 +335,12 @@ Examples:
 
   log('Auto-Commit Script Starting...', 'info');
   log(`Branch: ${execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim()}`, 'info');
+
+  const currentBranch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim();
+  if (args.push && (currentBranch === 'main' || currentBranch === 'master')) {
+    log('Cannot push to main/master branch', 'error');
+    process.exit(1);
+  }
 
   // ========================================================================
   // VALIDATION PHASE
@@ -365,11 +371,6 @@ Examples:
     process.exit(1);
   }
 
-  if (config.validateSecrets && !validateSecrets()) {
-    log('Aborting: secrets detected', 'error');
-    process.exit(1);
-  }
-
   // ========================================================================
   // COMMIT PHASE
   // ========================================================================
@@ -380,7 +381,13 @@ Examples:
     process.exit(1);
   }
 
-  const commitResult = createCommit(args.message, args.jira);
+  // Runs after staging so that new files passed with --files are scanned too
+  if (config.validateSecrets && !validateSecrets()) {
+    log('Aborting: secrets detected (changes remain staged)', 'error');
+    process.exit(1);
+  }
+
+  const commitResult = createCommit(args.message);
   if (!commitResult.success) {
     process.exit(1);
   }
@@ -395,11 +402,6 @@ Examples:
       encoding: 'utf-8'
     }).trim();
 
-    if (branch === 'main' || branch === 'master') {
-      log('Cannot push to main/master branch', 'error');
-      process.exit(1);
-    }
-
     if (!pushBranch(branch)) {
       process.exit(1);
     }
@@ -412,9 +414,6 @@ Examples:
   log('\n=== SUCCESS ===', 'success');
   log(`Commit: ${commitResult.sha.slice(0, 7)}`, 'success');
   log(`Message: ${commitResult.message}`, 'success');
-  if (args.jira) {
-    log(`Jira: ${args.jira}`, 'success');
-  }
   if (args.push) {
     log('Pushed: Yes', 'success');
   }

@@ -8,15 +8,6 @@
     "git": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-git", "--repository", "."]
-    },
-    "jira": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-atlassian"],
-      "env": {
-        "JIRA_URL": "${JIRA_URL}",
-        "JIRA_TOKEN": "${JIRA_TOKEN}",
-        "JIRA_EMAIL": "${JIRA_EMAIL}"
-      }
     }
   }
 }

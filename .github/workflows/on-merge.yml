@@ -1,6 +1,6 @@
 name: On Merge to Main
 
-# Runs when a PR is merged into main — handles versioning, release, and Jira
+# Runs when a PR is merged into main — handles versioning and release
 on:
   pull_request:
     branches: [main, master]
@@ -9,7 +9,7 @@ on:
 # Only run if the PR was actually MERGED (not just closed)
 jobs:
   release:
-    name: Version, Release & Jira
+    name: Version & Release
     runs-on: ubuntu-latest
     if: github.event.pull_request.merged == true
 
@@ -175,73 +175,3 @@ jobs:
           tag_name: ${{ steps.version.outputs.new_tag }}
           name: ${{ steps.version.outputs.new_tag }}
           generate_release_notes: true
-
-      # ================================================================
-      # STEP 8: Update Jira — comment + close linked tickets
-      # ================================================================
-      - name: Update Jira tickets
-        env:
-          JIRA_HOST: ${{ secrets.JIRA_HOST }}
-          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
-          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-          JIRA_PROJECT_KEY: ${{ secrets.JIRA_PROJECT_KEY }}
-        run: |
-          if [ -z "$JIRA_HOST" ] || [ -z "$JIRA_EMAIL" ] || [ -z "$JIRA_API_TOKEN" ]; then
-            echo "Jira secrets (JIRA_HOST/JIRA_EMAIL/JIRA_API_TOKEN) are not configured for this repo. Skipping Jira update."
-            exit 0
-          fi
-
-          if [ -z "$JIRA_PROJECT_KEY" ]; then
-            echo "JIRA_PROJECT_KEY secret is not configured. Skipping Jira update."
-            exit 0
-          fi
-
-          NEW_TAG="${{ steps.version.outputs.new_tag }}"
-          PR_TITLE="${{ github.event.pull_request.title }}"
-          PR_NUMBER="${{ github.event.pull_request.number }}"
-
-          # Extract Jira keys from PR title and branch (e.g., PROJ-123).
-          # Scoped to JIRA_PROJECT_KEY so unrelated bracketed tags like "[PHASE-2]" in the
-          # PR title aren't mistaken for a Jira issue key.
-          BRANCH="${{ github.event.pull_request.head.ref }}"
-          KEYS=$(echo "$PR_TITLE $BRANCH" | grep -oE "${JIRA_PROJECT_KEY}-[0-9]+" | sort -u)
-
-          if [ -z "$KEYS" ]; then
-            echo "No Jira keys found in PR title or branch. Skipping Jira update."
-            exit 0
-          fi
-
-          AUTH=$(echo -n "$JIRA_EMAIL:$JIRA_API_TOKEN" | base64 -w 0)
-
-          for KEY in $KEYS; do
-            echo "Updating $KEY..."
-
-            # Add a comment (failures here shouldn't fail the whole release job)
-            COMMENT="Merged in PR #${PR_NUMBER} and released in ${NEW_TAG}."
-            curl -s -X POST \
-              -H "Authorization: Basic $AUTH" \
-              -H "Content-Type: application/json" \
-              "https://${JIRA_HOST}/rest/api/3/issue/${KEY}/comment" \
-              -d "{\"body\":{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"${COMMENT}\"}]}]}}" \
-              -o /dev/null -w "  comment request status: %{http_code}\n" \
-              || echo "  Failed to reach Jira to comment on $KEY (continuing)"
-
-            # Transition to Done — find the transition id for "Done"
-            TRANSITIONS=$(curl -s \
-              -H "Authorization: Basic $AUTH" \
-              "https://${JIRA_HOST}/rest/api/3/issue/${KEY}/transitions" || echo "{}")
-
-            DONE_ID=$(echo "$TRANSITIONS" | grep -oE '\{"id":"[0-9]+","name":"Done"' | grep -oE '"id":"[0-9]+"' | grep -oE '[0-9]+' | head -1)
-
-            if [ -n "$DONE_ID" ]; then
-              curl -s -X POST \
-                -H "Authorization: Basic $AUTH" \
-                -H "Content-Type: application/json" \
-                "https://${JIRA_HOST}/rest/api/3/issue/${KEY}/transitions" \
-                -d "{\"transition\":{\"id\":\"${DONE_ID}\"}}" \
-                -o /dev/null -w "  transition request status: %{http_code}\n" \
-                || echo "  Failed to transition $KEY (continuing)"
-            else
-              echo "  No 'Done' transition available for $KEY (skipped)"
-            fi
-          done

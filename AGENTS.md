@@ -9,7 +9,7 @@ still uses the `finance-tracker` name until that plan says otherwise.
 
 ## Tech Stack
 - Runtime: Node.js 20 (CI and Docker images)
-- Monorepo: Turborepo + npm workspaces (`apps/web`, `apps/api`, `packages/shared`, `packages/finance-utils`, `packages/ui`)
+- Monorepo: Turborepo + npm workspaces (`apps/web`, `apps/api`, `packages/shared`, `packages/finance-utils`)
 - Web: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, TanStack Query
 - API: NestJS 11, TypeScript, Socket.io (WebSockets)
 - Database: MongoDB Atlas + Mongoose 8
@@ -42,10 +42,9 @@ finance-tracker/
 │                             expenses, notifications, realtime, scripts, users)
 ├── packages/
 │   ├── shared/           → TypeScript types (user, category, expense, analytics, notification)
-│   ├── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency
-│   └── ui/               → empty placeholder package
+│   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency
 ├── docs/                 → PLAN.md, deployment notes
-└── scripts/              → auto-commit.js, auto-pr.js, auto-jira.js, dashboard.js, sync-cursor-rules.js
+└── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js
 ```
 
 API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analytics`,
@@ -118,7 +117,6 @@ described below. State in the PR that neither the specialized agents nor
 ```
 What do you need?
 - Design architecture / decide approach        → solutions-expert
-- Generate Jira ticket hierarchy               → ticket-orchestrator
 - Backend API (NestJS/MongoDB)                 → backend-expert
 - Frontend (Next.js + a11y + design)           → frontend-expert
 - AWS architecture                             → aws-architect
