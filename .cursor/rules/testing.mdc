@@ -1,6 +1,6 @@
 ---
 description: Testing conventions
-globs: ["apps/*/src/**/*.test.*","apps/*/src/**/*.spec.*","packages/*/src/**/*.test.*","apps/api/test/**","apps/web/e2e/**"]
+globs: apps/*/src/**/*.test.*, apps/*/src/**/*.spec.*, packages/*/src/**/*.test.*, apps/api/test/**, apps/web/e2e/**
 alwaysApply: false
 ---
 <!-- Generated from .claude/rules/testing.md. Do not edit; run: npm run rules:sync -->

@@ -1,6 +1,6 @@
 ---
 description: Backend conventions for the NestJS API and MongoDB
-globs: ["apps/api/src/**"]
+globs: apps/api/src/**
 alwaysApply: false
 ---
 <!-- Generated from .claude/rules/backend.md. Do not edit; run: npm run rules:sync -->

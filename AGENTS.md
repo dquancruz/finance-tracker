@@ -10,12 +10,12 @@ still uses the `finance-tracker` name until that plan says otherwise.
 ## Tech Stack
 - Runtime: Node.js 20 (CI and Docker images)
 - Monorepo: Turborepo + npm workspaces (`apps/web`, `apps/api`, `packages/shared`, `packages/finance-utils`, `packages/ui`)
-- Web: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, TanStack Query, Zustand
+- Web: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, TanStack Query
 - API: NestJS 11, TypeScript, Socket.io (WebSockets)
 - Database: MongoDB Atlas + Mongoose 8
 - Web auth: NextAuth.js v5 (credentials + Google OAuth)
 - API auth: Passport JWT + argon2id
-- Validation: class-validator (API DTOs and env), Zod available in `shared` and web
+- Validation: class-validator (API DTOs and env)
 - Charts: Recharts
 - Testing: Jest (API, finance-utils), Vitest (web), Playwright (web E2E)
 - Deploy: nothing is deployed right now. Target is Railway (web + API, see `railway.json`, `railway.web.json` and each app's `Dockerfile`) + MongoDB Atlas
@@ -27,7 +27,8 @@ still uses the `finance-tracker` name until that plan says otherwise.
 - Type check:  `npm run type-check`   → `turbo run type-check`
 - Dev:         `npm run dev`          → `turbo run dev`
 - Web E2E:     `npm run test:e2e --workspace=@finance-tracker/web`
-- Cursor rules: `npm run rules:sync` (generate) / `npm run rules:check` (verify)
+- Cursor rules: `npm run rules:sync` (generate) / `npm run rules:check` (verify) / `npm run test:scripts`
+  (sync overwrites every `.mdc` and deletes those without a source; subfolders of `.claude/rules/` are not supported)
 - Auto-commit: `npm run auto-commit -- --help`
 - Auto-PR:     `npm run auto-pr -- --help`
 
@@ -59,9 +60,9 @@ API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analyti
 - Path-scoped rules live in `.claude/rules/` (source); `.cursor/rules/` is generated from them
 - Server Components by default in Next.js; `'use client'` only when necessary
 - Soft deletes — never physically delete records (`deletedAt` instead of DELETE)
-- All models have `createdAt`, `updatedAt`, `deletedAt?`
+- Models have `createdAt`, `updatedAt`, `deletedAt?` (exception today: `CategoryBudgetOverride` has no `deletedAt`)
 - Mongoose discriminators (`discriminatorKey: 'type'`) for expense types in the single `expenses` collection
-- Cursor-based pagination (cursor = last `_id`) on `GET /expenses`
+- `GET /expenses` uses offset pagination (`page`, `limit`); cursor pagination is the target for new collection endpoints
 - Conventional Commits (see `semantic-versioning` skill)
 - Money is currently a floating-point `number`; Phase 1 of `docs/PLAN.md` moves it to integer minor units
 - No explicit `any` — TypeScript strict mode
@@ -82,17 +83,19 @@ GOOGLE_CLIENT_ID=
 PORT=3001
 NODE_ENV=development
 CORS_ORIGIN=
-THROTTLE_TTL_MS=
-THROTTLE_LIMIT=
-ADMIN_EMAIL=
-ADMIN_PASSWORD=
-ADMIN_NAME=
+# Optional: omit the line entirely if unused (empty values fail validation)
+# THROTTLE_TTL_MS=
+# THROTTLE_LIMIT=
+# ADMIN_EMAIL=
+# ADMIN_PASSWORD=
+# ADMIN_NAME=
 ```
 
 `apps/web/.env.local` (from `apps/web/.env.example`):
 ```
 NEXTAUTH_SECRET=        # AUTH_SECRET is also accepted
 NEXTAUTH_URL=http://localhost:3000
+# AUTH_TRUST_HOST=true  # required in production outside Vercel (e.g. Railway)
 NEXT_PUBLIC_API_URL=http://localhost:3001
 NEXT_PUBLIC_WS_URL=http://localhost:3001
 GOOGLE_CLIENT_ID=

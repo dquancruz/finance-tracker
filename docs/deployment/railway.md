@@ -3,7 +3,8 @@
 Status: **nothing is deployed right now.** The project ran on Railway and was
 taken down while it was on hold. The target setup is Railway for both
 `apps/api` (`railway.json`) and `apps/web` (`railway.web.json`), plus MongoDB
-Atlas. Sections below were written as the original plan for the API.
+Atlas. Sections 1–5 were written as the original plan for the API; the configured
+builder is the Dockerfile (Option B), and Option A is background only.
 
 ## 1. Monorepo build strategy (Turborepo)
 
@@ -41,7 +42,8 @@ larger image), even though only `apps/api`'s output is actually run.
 Turborepo's `turbo prune --scope=@finance-tracker/api` generates a minimal
 sub-monorepo (just `apps/api` + its workspace deps' `package.json`s and
 source) into `out/`, which keeps the image small and the build reproducible.
-Sketch of `apps/api/Dockerfile` (not yet created — this is the plan):
+This is the approach used by `apps/api/Dockerfile`, which `railway.json` points
+at. Original sketch (the real file is authoritative):
 
 ```dockerfile
 FROM node:20-slim AS pruner
@@ -75,7 +77,7 @@ graph; the Dockerfile itself lives at `apps/api/Dockerfile` and Railway is
 pointed at that path with build context = repo root).
 
 Either option, Railway's own `PORT` env var must be respected —
-`apps/api/src/main.ts` already does this: `await app.listen(process.env.PORT ?? 3000)`.
+`apps/api/src/main.ts` already does this: `config.get('PORT') ?? 3001`.
 
 ## 2. Environment variables
 
@@ -87,11 +89,8 @@ anywhere:
 |---|---|---|
 | `MONGODB_URI` | Atlas SRV connection string | See §4 for network-access considerations |
 | `JWT_SECRET` | Signs/verifies API JWTs (`auth`, `realtime` gateway handshake) | Same secret already used by `AuthModule` and the new `RealtimeModule` (`apps/api/src/realtime/realtime.module.ts`) — Socket.io auth reuses it, no new secret needed |
-| `PORT` | HTTP port | Railway injects this automatically; do **not** hardcode it — `main.ts` already falls back to `process.env.PORT` |
-
-Not currently read by any `apps/api` code but reserved per `AGENTS.md`'s
-documented env var list (`JWT_REFRESH_SECRET`) — skip unless/until a refresh-token
-flow is implemented; don't set unused secrets in Railway.
+| `PORT` | HTTP port | Railway injects this automatically; do **not** hardcode it — `main.ts` reads it and falls back to 3001 |
+| `GOOGLE_CLIENT_ID` | Audience for verifying Google ID tokens | Required for Google sign-in; same client ID as the web service |
 
 **Implemented (Phase 5):** `CORS_ORIGIN` (comma-separated list) is now read
 in `main.ts` and passed to `enableCors({ origin: [...] })`. `env.validation.ts`
@@ -160,6 +159,8 @@ service (config file `railway.web.json`):
 - `NEXT_PUBLIC_WS_URL` → same API domain (used by
   `apps/web/src/lib/socket.ts` for the Socket.io client connection)
 - `NEXTAUTH_URL` → the web service's own URL
+- `AUTH_TRUST_HOST` → `true` (without it NextAuth rejects requests with
+  `UntrustedHost` outside Vercel)
 - `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
 The `NEXT_PUBLIC_*` values are inlined at build time, so changing them requires

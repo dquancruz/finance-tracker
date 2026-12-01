@@ -7,6 +7,8 @@
  *   npm run rules:check   exit 1 if they are out of sync
  *
  * Source frontmatter: `description: <text>` and `paths: <JSON array>`.
+ * Cursor expects `globs` as a comma-separated, unquoted list.
+ * Subfolders of the source directory are not supported.
  */
 
 const fs = require('fs');
@@ -27,20 +29,25 @@ function convert(source, name) {
   };
 
   const description = field('description');
+  // Emitted as a plain YAML scalar, so reject anything YAML would reinterpret.
+  if (!/^[A-Za-z0-9]/.test(description) || /: | #|:$/.test(description)) {
+    throw new Error(`${name}: "description" must be plain text (no ": " or " #")`);
+  }
   let paths;
   try {
     paths = JSON.parse(field('paths'));
   } catch (error) {
     throw new Error(`${name}: "paths" must be a one-line JSON array (${error.message})`);
   }
-  if (!Array.isArray(paths) || paths.length === 0) {
-    throw new Error(`${name}: "paths" must be a non-empty array`);
+  const isGlob = (p) => typeof p === 'string' && p.length > 0 && !p.includes(',');
+  if (!Array.isArray(paths) || paths.length === 0 || !paths.every(isGlob)) {
+    throw new Error(`${name}: "paths" must be a non-empty array of globs without commas`);
   }
 
   return [
     '---',
     `description: ${description}`,
-    `globs: ${JSON.stringify(paths)}`,
+    `globs: ${paths.join(', ')}`,
     'alwaysApply: false',
     '---',
     `<!-- Generated from .claude/rules/${name}. Do not edit; run: npm run rules:sync -->`,
@@ -87,8 +94,11 @@ function sync(root, { check = false } = {}) {
 }
 
 if (require.main === module) {
-  const check = process.argv.includes('--check');
+  const args = process.argv.slice(2);
+  const check = args.includes('--check');
   try {
+    const unknown = args.filter((arg) => arg !== '--check');
+    if (unknown.length > 0) throw new Error(`Unknown argument: ${unknown.join(' ')}`);
     const stale = sync(path.resolve(__dirname, '..'), { check });
     if (check && stale.length > 0) {
       console.error(`Cursor rules out of sync: ${stale.join(', ')}\nRun: npm run rules:sync`);

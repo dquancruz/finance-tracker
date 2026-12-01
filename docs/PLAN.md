@@ -8,7 +8,8 @@
 - Trabaja **una fase a la vez** y **un PR por cada ítem `PR-x`**. No adelantes fases.
 - Sigue las reglas del repo (`AGENTS.md`): nunca push a `main`, Conventional Commits, `npm run lint`, `npm test`, `npm run type-check` y `npm run build` en verde antes de cada PR, y pasa por `pr-review-gate`.
 - Pipeline por PR: solutions-expert (solo si hay diseño abierto) → backend-expert / frontend-expert → test-engineer → code-reviewer-pro → pr-manager. Escala a **security-expert** en todo lo de la Fase 4 y en cualquier cambio de auth.
-- Convenciones que se mantienen: soft deletes (`deletedAt`), `createdAt`/`updatedAt` en todos los modelos, sin `any`, TypeScript strict, paginación por cursor, Server Components por defecto.
+- Convenciones que se mantienen: soft deletes (`deletedAt`), `createdAt`/`updatedAt` en todos los modelos, sin `any`, TypeScript strict, Server Components por defecto.
+- Paginación por cursor en los endpoints nuevos. Hoy `GET /expenses` pagina por offset (`page`, `limit`).
 - **Alternativa si los subagentes especializados o `pr-review-gate` no están instalados:** implementa en la sesión principal y usa subagentes genéricos con contexto limpio como revisores (tests, código y, cuando toque, seguridad), con el criterio de `AGENTS.md`: cero hallazgos BLOCKER y cero cobertura faltante del camino crítico antes de abrir el PR. Anota en cada PR que no se usaron los agentes especializados ni `pr-review-gate`.
 - Si algo del plan choca con el código real, **para y pregunta**; no improvises un cambio de alcance.
 - Los puntos marcados **🛑 DECISIÓN** requieren confirmación de Daniel antes de empezar.
@@ -107,7 +108,7 @@ Hoy los montos son `number` en coma flotante (`amount`, `totalAmount`, `principa
 - **🛑 DECISIÓN:** la app admite JPY, que no tiene centavos. Definir si cada moneda tiene su propio exponente (JPY = 0, resto = 2) o si todo se guarda ×100. Afecta a `toMinor`, `formatMoney`, la conversión entre monedas y la migración.
 
 **PR-1.2 · refactor(api,web): migrar montos a minor units**
-- Renombra en schemas y DTOs `amount` → `amountMinor` (y lo análogo en los demás campos, incluido `Category.budgetLimit`). Valida que sean enteros con `@IsInt()`.
+- Renombra en schemas y DTOs `amount` → `amountMinor` (y lo análogo en los demás campos, incluidos `Category.budgetLimit` y `CategoryBudgetOverride.budgetLimit`, que vive en su propia colección). Valida que sean enteros con `@IsInt()`.
 - Ajusta analytics, notificaciones y los totales multimoneda de la web para usar `currency.ts` en minor units.
 - Default de moneda `GTQ` en `User.defaultCurrency` y en los nuevos documentos.
 - Script `apps/api/src/scripts/migrate-money-to-minor.ts`: **idempotente**, con flag `--dry-run`, que multiplique por 100 (o por el exponente de cada moneda, según la decisión de PR-1.1) y redondee. Documenta en el PR que se debe hacer `mongodump` antes de correrlo.

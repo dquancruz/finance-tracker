@@ -1,6 +1,6 @@
 ---
 description: Security rules for sensitive areas
-paths: ["apps/api/src/auth/**", "apps/api/src/users/**", "apps/api/src/config/**", "apps/api/src/realtime/**", "apps/api/src/main.ts", "apps/web/src/lib/**", "apps/web/src/app/api/**", "apps/web/src/middleware.ts", "apps/web/next.config.ts"]
+paths: ["apps/api/src/**", "apps/web/src/lib/**", "apps/web/src/app/api/**", "apps/web/src/app/(auth)/**", "apps/web/src/middleware.ts", "apps/web/next.config.ts", "apps/web/public/sw.js", "apps/*/Dockerfile", "apps/*/.env.example", ".github/workflows/**"]
 ---
 # Security Rules
 

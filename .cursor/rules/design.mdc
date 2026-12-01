@@ -1,6 +1,6 @@
 ---
 description: Design direction and active project preset
-globs: ["apps/web/src/app/**","apps/web/src/components/**"]
+globs: apps/web/src/app/**, apps/web/src/components/**
 alwaysApply: false
 ---
 <!-- Generated from .claude/rules/design.md. Do not edit; run: npm run rules:sync -->
