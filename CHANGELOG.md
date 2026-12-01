@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.3] - 2026-12-01
+
+- Merge pull request #56 from dquancruz/fix/audit-vulnerabilities
+- fix(deps): resolve high and critical production advisories
+
+
 ## [0.10.2] - 2026-09-09
 
 - Merge pull request #46 from dquancruz/chore/document-pr-review-gate
