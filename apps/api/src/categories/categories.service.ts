@@ -151,7 +151,7 @@ export class CategoriesService implements OnModuleInit {
               budgetCurrency: dto.budgetLimit ? dto.budgetCurrency : undefined,
             },
           },
-          { upsert: true, new: true },
+          { upsert: true, returnDocument: 'after' },
         )
         .exec();
       return this.applyOverride(category, override);
