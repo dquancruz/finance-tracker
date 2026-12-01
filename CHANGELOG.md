@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.9] - 2026-12-01
+
+- fix(deps): resolve the ws advisory and run the audit as its own job (#68)
+
+
 ## [0.10.8] - 2026-12-01
 
 - Merge pull request #45 from dquancruz/dependabot/npm_and_yarn/nestjs/cli-12.0.0
