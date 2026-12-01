@@ -6,11 +6,10 @@
  * Crea commits automáticamente siguiendo Conventional Commits format
  * Valida: tests, lint, types, secrets
  * Soporta GPG signing
- * Linkea automáticamente a Jira
  * 
  * Usage:
- *   node scripts/auto-commit.js --message "feat(reports): add filter" --files src/api.ts --jira PROJ-123
- *   npm run auto-commit -- --message "fix(api): null handling" --jira PROJ-124
+ *   node scripts/auto-commit.js --message "feat(reports): add filter" --files src/api.ts
+ *   npm run auto-commit -- --message "fix(api): null handling" --files src/api.ts
  */
 
 const { execSync } = require('child_process');
@@ -64,7 +63,7 @@ function log(message, type = 'info') {
 function validateTests() {
   log('Running tests...', 'info');
   try {
-    execSync('npm test -- --passWithNoTests', {
+    execSync('npm test', {
       stdio: 'inherit',
       cwd: process.cwd()
     });
@@ -79,19 +78,10 @@ function validateTests() {
 function validateLint() {
   log('Running linter...', 'info');
   try {
-    // Try eslint first
-    try {
-      execSync('npx eslint . --ext .ts,.tsx,.js,.jsx', {
-        stdio: 'pipe',
-        cwd: process.cwd()
-      });
-    } catch {
-      // Fall back to prettier check
-      execSync('npx prettier --check .', {
-        stdio: 'pipe',
-        cwd: process.cwd()
-      });
-    }
+    execSync('npm run lint', {
+      stdio: 'inherit',
+      cwd: process.cwd()
+    });
     log('Linting passed', 'success');
     return true;
   } catch (error) {
@@ -103,8 +93,8 @@ function validateLint() {
 function validateTypes() {
   log('Running type check...', 'info');
   try {
-    execSync('npx tsc --noEmit', {
-      stdio: 'pipe',
+    execSync('npm run type-check', {
+      stdio: 'inherit',
       cwd: process.cwd()
     });
     log('Type check passed', 'success');
@@ -120,7 +110,6 @@ function validateSecrets() {
 
   const secretPatterns = [
     /GITHUB_TOKEN|github_token/i,
-    /JIRA_API_TOKEN|jira_token/i,
     /AWS_SECRET|aws_access_key/i,
     /MONGODB_URI|mongodb.*password/i,
     /API_KEY|SECRET_KEY/i
@@ -217,16 +206,10 @@ function stageFiles(files) {
   }
 }
 
-function createCommit(message, jiraRef) {
+function createCommit(message) {
   log('Creating commit...', 'info');
 
   try {
-    // Build full message
-    let fullMessage = message;
-    if (jiraRef) {
-      fullMessage += ` [${jiraRef}]`;
-    }
-
     // Build git command
     let cmd = `git -c user.name="${config.gitAuthorName}" -c user.email="${config.gitAuthorEmail}"`;
 
@@ -240,7 +223,7 @@ function createCommit(message, jiraRef) {
       cmd += ` -S`;
     }
 
-    cmd += ` -m "${fullMessage.replace(/"/g, '\\"')}"`;
+    cmd += ` -m "${message.replace(/"/g, '\\"')}"`;
 
     // Execute
     execSync(cmd, {
@@ -255,7 +238,7 @@ function createCommit(message, jiraRef) {
     }).trim();
 
     log(`Commit created: ${sha.slice(0, 7)}`, 'success');
-    return { success: true, sha, message: fullMessage };
+    return { success: true, sha, message };
   } catch (error) {
     log(`Commit failed: ${error.message}`, 'error');
     return { success: false, error: error.message };
@@ -287,7 +270,6 @@ async function main() {
     alias: {
       m: 'message',
       f: 'files',
-      j: 'jira',
       p: 'push',
       h: 'help'
     }
@@ -304,7 +286,6 @@ Usage:
 Options:
   --message, -m    Commit message (Conventional Commits format)
   --files, -f      Files to stage (comma-separated or multiple)
-  --jira, -j       Jira ticket reference (e.g., PROJ-123)
   --push, -p       Push to origin after commit (default: false)
   --help, -h       Show this help
 
@@ -312,13 +293,11 @@ Examples:
   node scripts/auto-commit.js \\
     --message "feat(reports): add date filter" \\
     --files src/api.ts,src/utils.ts \\
-    --jira PROJ-123 \\
     --push
 
   npm run auto-commit -- \\
     --message "fix(api): handle null dates" \\
-    --files "src/api.ts" \\
-    --jira PROJ-124
+    --files "src/api.ts"
     `);
     process.exit(0);
   }
@@ -380,7 +359,7 @@ Examples:
     process.exit(1);
   }
 
-  const commitResult = createCommit(args.message, args.jira);
+  const commitResult = createCommit(args.message);
   if (!commitResult.success) {
     process.exit(1);
   }
@@ -412,9 +391,6 @@ Examples:
   log('\n=== SUCCESS ===', 'success');
   log(`Commit: ${commitResult.sha.slice(0, 7)}`, 'success');
   log(`Message: ${commitResult.message}`, 'success');
-  if (args.jira) {
-    log(`Jira: ${args.jira}`, 'success');
-  }
   if (args.push) {
     log('Pushed: Yes', 'success');
   }
