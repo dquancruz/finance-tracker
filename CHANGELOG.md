@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.7] - 2026-12-01
+
+- Merge pull request #55 from dquancruz/docs/readme-roadmap
+- docs: align roadmap with the updated plan
+- docs: correct README and roadmap claims found in review
+- docs: rewrite README and roadmap for Rumbo
+
+
 ## [0.10.6] - 2026-12-01
 
 - Merge pull request #54 from dquancruz/chore/phase-0-cleanup
