@@ -22,10 +22,14 @@ const QUOTED_LITERAL =
 const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?\t?$/;
 
 /** Returns the first offending line of `text`, or null. */
-function findSecret(text, file = '') {
+function findSecret(text, file = '', { lenient = false } = {}) {
   for (const line of text.split('\n')) {
+    // lenient (used while editing): a quoted value without digits, such as
+    // 'confirmPassword', is an identifier or label rather than a credential
+    const literal = QUOTED_LITERAL.exec(line);
+    const isLiteral = literal && !(lenient && !/\d/.test(line.slice(literal.index)));
     if (SECRET_PATTERNS.some((p) => p.test(line)) ||
-      (!TEST_FILE.test(file) && QUOTED_LITERAL.test(line))) {
+      (!TEST_FILE.test(file) && isLiteral)) {
       return line;
     }
   }

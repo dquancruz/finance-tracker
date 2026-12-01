@@ -26,7 +26,7 @@ function check(payload) {
   if (file.endsWith('.example')) return null;
 
   for (const text of contentsOf(input)) {
-    if (findSecret(text, file)) {
+    if (findSecret(text, file, { lenient: true })) {
       return `Possible secret in the content for ${file || 'this file'}. Use an environment variable (.env.local) or a placeholder.`;
     }
   }

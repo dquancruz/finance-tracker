@@ -41,3 +41,8 @@ test('lets malformed or unrelated payloads through', () => {
   assert.equal(run('not json').status, 0);
   assert.equal(run({ tool_name: 'Bash', tool_input: { command: 'ls' } }).status, 0);
 });
+
+test('allows identifier-like quoted values but blocks ones with digits', () => {
+  assert.equal(run(write('a.tsx', "const passwordField = 'confirmPassword';\n")).status, 0);
+  assert.equal(run(write('a.ts', "const password = 'hunter22pass';\n")).status, 2);
+});

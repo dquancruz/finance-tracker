@@ -226,6 +226,8 @@ function renderFooter(lastUpdate) {
 // MAIN DASHBOARD
 // ============================================================================
 
+let cachedTestResults = null;
+
 async function renderDashboard(watch = false) {
   clearScreen();
   renderHeader();
@@ -236,7 +238,8 @@ async function renderDashboard(watch = false) {
   let prs = [];
 
   try {
-    testResults = getTestResults();
+    // The suite is slow: run it on the first render only, then reuse the result
+    testResults = cachedTestResults || (cachedTestResults = getTestResults());
     commits = getRecentCommits('HEAD', 5);
     prs = await getGitHubPRs();
   } catch (error) {
