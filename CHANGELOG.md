@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.12] - 2026-12-01
+
+- chore(deps): upgrade mongoose to 9 (#62)
+
+
 ## [0.10.11] - 2026-12-01
 
 - chore(deps): upgrade google-auth-library to 11 (#61)
