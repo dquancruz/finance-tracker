@@ -2,6 +2,13 @@
 
 ## [0.10.9] - 2026-12-01
 
+- chore: upgrade the runtime to Node 24 LTS (#58)
+- chore(release): v0.10.9 [skip ci]
+- fix(deps): resolve the ws advisory and run the audit as its own job (#68)
+
+
+## [0.10.9] - 2026-12-01
+
 - fix(deps): resolve the ws advisory and run the audit as its own job (#68)
 
 
