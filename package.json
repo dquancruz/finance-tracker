@@ -28,9 +28,9 @@
     "minimist": "^1.2.8"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
-  "packageManager": "npm@10.9.2",
+  "packageManager": "npm@11.21.3",
   "overrides": {
     "ws": "^8.23.0"
   }

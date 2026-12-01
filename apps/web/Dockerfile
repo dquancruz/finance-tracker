@@ -6,18 +6,18 @@
 # pointed at this file with Root Directory left at the repo root.
 # Mirrors apps/api/Dockerfile's approach — see docs/deployment/railway.md.
 
-FROM node:20-slim AS pruner
+FROM node:24-slim AS pruner
 WORKDIR /app
 RUN npm install -g turbo@^2.3.3
 COPY . .
 RUN turbo prune --scope=@finance-tracker/web --docker
 
-FROM node:20-slim AS installer
+FROM node:24-slim AS installer
 WORKDIR /app
 COPY --from=pruner /app/out/json/ .
 RUN npm ci
 
-FROM node:20-slim AS builder
+FROM node:24-slim AS builder
 WORKDIR /app
 COPY --from=installer /app/ .
 COPY --from=pruner /app/out/full/ .
@@ -34,7 +34,7 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
 RUN npx turbo run build --filter=@finance-tracker/web...
 
-FROM node:20-slim AS runner
+FROM node:24-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app .

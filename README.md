@@ -89,8 +89,8 @@ finance-tracker/
 
 ### Prerequisites
 
-- Node.js 20 (the version used by CI and Docker)
-- npm >= 10
+- Node.js 24 (see `.nvmrc`; used by CI and Docker)
+- npm >= 11
 - A MongoDB database (an Atlas free cluster works)
 - A Google OAuth app (optional, for Google sign-in)
 
