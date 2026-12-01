@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { FilterQuery, Model } from 'mongoose';
+import { Model, QueryFilter } from 'mongoose';
 import {
   buildAmortizationSchedule,
   computeNextDueDate,
@@ -128,7 +128,7 @@ export class ExpensesService {
     userId: string,
     query: QueryExpenseDto,
   ): Promise<PaginatedExpenses> {
-    const filter: FilterQuery<ExpenseDocument> = {
+    const filter: QueryFilter<ExpenseDocument> = {
       userId,
       deletedAt: { $exists: false },
     };

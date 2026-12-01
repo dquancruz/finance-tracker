@@ -170,7 +170,7 @@ describe('CategoriesService', () => {
       expect(overrideModelMock.findOneAndUpdate).toHaveBeenCalledWith(
         { userId: 'user-1', categoryId: 'cat-1' },
         { $set: { budgetLimit: 200, budgetPeriod: 'yearly' } },
-        { upsert: true, new: true },
+        { upsert: true, returnDocument: 'after' },
       );
       expect(systemDoc.save).not.toHaveBeenCalled();
       expect(result.budgetLimit).toBe(200);

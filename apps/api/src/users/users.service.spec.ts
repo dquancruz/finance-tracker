@@ -150,7 +150,7 @@ describe('UsersService Google identities', () => {
         },
         $unset: { passwordHash: 1 },
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
   });
 
