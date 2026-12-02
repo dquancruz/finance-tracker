@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.0] - 2026-12-02
+
+- feat(shared,api): transacciones y reglas recurrentes (PR-2.2) (#74)
+
+
 ## [0.12.0] - 2026-12-02
 
 - feat(shared,api): cuentas con saldo derivado (PR-2.1) (#73)
