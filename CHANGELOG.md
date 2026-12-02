@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.0] - 2026-12-02
+
+- feat(finance-utils): add money utilities in minor units (PR-1.1) (#69)
+
+
 ## [0.10.16] - 2026-12-02
 
 - docs: restore plan decisions reverted by the last plan update (#59)
