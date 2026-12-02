@@ -42,3 +42,6 @@ coverage/
 
 # Turbo cache
 .turbo/
+
+# Written by `next dev`; the project instructions live in the root AGENTS.md
+apps/web/AGENTS.md
