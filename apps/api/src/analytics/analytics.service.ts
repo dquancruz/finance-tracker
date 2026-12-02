@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
   convertCurrency,
+  calendarToday,
   daysUntilDue,
   DEFAULT_CURRENCY,
 } from '@finance-tracker/finance-utils';
@@ -43,7 +44,12 @@ function sum(values: Iterable<number>): number {
 }
 
 function monthLabel(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  return date.toISOString().slice(0, 7);
+}
+
+/** First instant of a month in the UTC calendar of stored dates. */
+function monthStartOf(year: number, monthIndex: number): Date {
+  return new Date(Date.UTC(year, monthIndex, 1));
 }
 
 @Injectable()
@@ -138,14 +144,11 @@ export class AnalyticsService {
   ): Promise<ICategoryBreakdown> {
     const currency = this.normalizeDisplayCurrency(options.displayCurrency);
     const rates = await this.exchangeRatesService.getRates();
-    const now = new Date();
-    const year = options.year ?? now.getFullYear();
-    const start = options.month
-      ? new Date(year, options.month - 1, 1)
-      : new Date(year, 0, 1);
+    const year = options.year ?? calendarToday().getUTCFullYear();
+    const start = monthStartOf(year, options.month ? options.month - 1 : 0);
     const end = options.month
-      ? new Date(year, options.month, 1)
-      : new Date(year + 1, 0, 1);
+      ? monthStartOf(year, options.month)
+      : monthStartOf(year + 1, 0);
 
     const [spend, categories] = await Promise.all([
       this.aggregateCategorySpend(userId, start, end, currency, rates),
@@ -170,16 +173,20 @@ export class AnalyticsService {
     const cats = categories ?? (await this.categoriesForUser(userId));
     const categoryMap = this.categoryMap(cats);
 
-    const now = new Date();
-    const monthStarts = Array.from(
-      { length: months },
-      (_, i) =>
-        new Date(now.getFullYear(), now.getMonth() - (months - 1 - i), 1),
+    const today = calendarToday();
+    const monthStarts = Array.from({ length: months }, (_, i) =>
+      monthStartOf(
+        today.getUTCFullYear(),
+        today.getUTCMonth() - (months - 1 - i),
+      ),
     );
 
     const spendByMonth = await Promise.all(
       monthStarts.map((start) => {
-        const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+        const end = monthStartOf(
+          start.getUTCFullYear(),
+          start.getUTCMonth() + 1,
+        );
         return this.aggregateCategorySpend(
           userId,
           start,
@@ -213,11 +220,12 @@ export class AnalyticsService {
     const budgeted = cats.filter((c) => c.budgetLimitMinor != null);
     if (budgeted.length === 0) return [];
 
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const yearStart = new Date(now.getFullYear(), 0, 1);
-    const yearEnd = new Date(now.getFullYear() + 1, 0, 1);
+    const today = calendarToday();
+    const year = today.getUTCFullYear();
+    const monthStart = monthStartOf(year, today.getUTCMonth());
+    const monthEnd = monthStartOf(year, today.getUTCMonth() + 1);
+    const yearStart = monthStartOf(year, 0);
+    const yearEnd = monthStartOf(year + 1, 0);
 
     const [monthly, yearly] = await Promise.all([
       this.aggregateCategorySpend(
@@ -269,8 +277,8 @@ export class AnalyticsService {
     displayCurrency = DEFAULT_CURRENCY as string,
   ): Promise<IUpcomingItem[]> {
     const rates = await this.exchangeRatesService.getRates();
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() + withinDays);
+    const cutoff = calendarToday();
+    cutoff.setUTCDate(cutoff.getUTCDate() + withinDays);
 
     const [recurring, installments] = await Promise.all([
       this.expenseModel
@@ -343,10 +351,11 @@ export class AnalyticsService {
   ): Promise<IDashboardSummary> {
     const targetCurrency = this.normalizeDisplayCurrency(displayCurrency);
     const rates = await this.exchangeRatesService.getRates();
-    const now = new Date();
-    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thisMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const today = calendarToday();
+    const year = today.getUTCFullYear();
+    const thisMonthStart = monthStartOf(year, today.getUTCMonth());
+    const thisMonthEnd = monthStartOf(year, today.getUTCMonth() + 1);
+    const lastMonthStart = monthStartOf(year, today.getUTCMonth() - 1);
     const lastMonthEnd = thisMonthStart;
 
     const categories = await this.categoriesForUser(userId);

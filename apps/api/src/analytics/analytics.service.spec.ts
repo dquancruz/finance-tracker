@@ -494,4 +494,82 @@ describe('AnalyticsService', () => {
       expect(result.monthOverMonthChange).toBe(100);
     });
   });
+  describe('calendar months on a server behind UTC', () => {
+    // Stored as UTC midnight, the way the API saves "2026-02-01"
+    const expense = (date: string, amountMinor: number) => ({
+      categoryId: 'cat-1',
+      amountMinor,
+      currency: 'USD',
+      date: new Date(date),
+    });
+    const stored = [
+      expense('2025-12-31', 1),
+      expense('2026-01-01', 20),
+      expense('2026-01-31', 300),
+      expense('2026-02-01', 4000),
+    ];
+
+    beforeEach(() => {
+      // Honour the date filter of the query
+      expenseModelMock.find.mockImplementation(
+        (filter: { date?: { $gte: Date; $lt: Date } }) => {
+          const found = stored.filter(
+            (e) =>
+              filter.date &&
+              e.date >= filter.date.$gte &&
+              e.date < filter.date.$lt,
+          );
+          return {
+            select: () => ({
+              lean: () => ({ exec: () => Promise.resolve(found) }),
+            }),
+            exec: () => Promise.resolve([]),
+          };
+        },
+      );
+    });
+
+    it('counts the 1st in its own month', async () => {
+      const result = await service.getSummary('user-1', 'USD');
+
+      expect(result.totalThisMonthMinor).toBe(320);
+      expect(result.totalLastMonthMinor).toBe(1);
+      expect(
+        result.monthlyTrends.slice(-2).map((t) => [t.month, t.totalMinor]),
+      ).toEqual([
+        ['2025-12', 1],
+        ['2026-01', 320],
+      ]);
+    });
+
+    it('does the same for a requested month and for budgets', async () => {
+      categoriesServiceMock.findAllForUser.mockResolvedValue([
+        buildCategory({ budgetLimitMinor: 1000, budgetCurrency: 'USD' }),
+      ]);
+
+      const breakdown = await service.getCategoryBreakdown('user-1', {
+        year: 2026,
+        month: 2,
+        displayCurrency: 'USD',
+      });
+      const [budget] = await service.getBudgetStatus(
+        'user-1',
+        undefined,
+        'USD',
+      );
+
+      expect(breakdown.items[0]?.amountMinor).toBe(4000);
+      expect(budget?.spentMinor).toBe(320);
+    });
+
+    it('stays in the month of the server clock on its last evening', async () => {
+      // 20:00 on Jan 31 in Guatemala, already February in UTC
+      jest.setSystemTime(new Date('2026-02-01T02:00:00Z'));
+
+      const result = await service.getSummary('user-1', 'USD');
+
+      expect(result.totalThisMonthMinor).toBe(320);
+      expect(result.monthlyTrends.at(-1)?.month).toBe('2026-01');
+    });
+  });
 });

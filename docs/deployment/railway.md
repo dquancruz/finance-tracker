@@ -91,6 +91,7 @@ anywhere:
 | `JWT_SECRET` | Signs/verifies API JWTs (`auth`, `realtime` gateway handshake) | Same secret already used by `AuthModule` and the new `RealtimeModule` (`apps/api/src/realtime/realtime.module.ts`) — Socket.io auth reuses it, no new secret needed |
 | `PORT` | HTTP port | Railway injects this automatically; do **not** hardcode it — `main.ts` reads it and falls back to 3001 |
 | `GOOGLE_CLIENT_ID` | Audience for verifying Google ID tokens | Required for Google sign-in; same client ID as the web service |
+| `TZ` | Whose calendar decides what "today" and "this month" are | Set `America/Guatemala`. Unset means UTC, where the month changes at 18:00 Guatemala time on its last day. Stored dates do not depend on it |
 
 **Implemented (v0.5):** `CORS_ORIGIN` (comma-separated list) is now read
 in `main.ts` and passed to `enableCors({ origin: [...] })`. `env.validation.ts`

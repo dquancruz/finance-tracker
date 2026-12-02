@@ -1,60 +1,69 @@
-import { addMonths, computeNextDueDate, daysUntilDue } from './recurrence';
+import {
+  addMonths,
+  calendarToday,
+  computeNextDueDate,
+  daysUntilDue,
+  isDueSoon,
+} from './recurrence';
 
-// Use Date constructor (year, month, day) to avoid UTC vs local-time parse ambiguity.
-// new Date('YYYY-MM-DD') is interpreted as UTC midnight; Date(y, m, d) uses local time.
+// Calendar dates are UTC midnight, as the API stores "YYYY-MM-DD"
+const day = (date: string) => new Date(date);
+const iso = (date: Date) => date.toISOString().slice(0, 10);
+
+it('runs behind UTC, where reading a calendar date locally gives the day before', () => {
+  expect(day('2026-12-01').getDate()).toBe(30);
+});
 
 describe('addMonths', () => {
-  it('adds months normally', () => {
-    const result = addMonths(new Date(2026, 0, 15), 1);
-    expect(result.getMonth()).toBe(1); // February
-    expect(result.getDate()).toBe(15);
-  });
-
-  it('handles Jan 31 + 1 month = Feb 28 (2026)', () => {
-    const result = addMonths(new Date(2026, 0, 31), 1);
-    expect(result.getMonth()).toBe(1); // February
-    expect(result.getDate()).toBe(28);
-  });
-
-  it('handles month-end edge case for multiple months', () => {
-    const result = addMonths(new Date(2026, 0, 31), 3); // April 30
-    expect(result.getMonth()).toBe(3); // April
-    expect(result.getDate()).toBe(30);
+  it.each([
+    ['2026-01-15', 1, '2026-02-15'],
+    ['2026-12-01', 1, '2027-01-01'],
+    ['2026-03-01', 1, '2026-04-01'],
+    ['2026-01-31', 1, '2026-02-28'],
+    ['2026-01-31', 3, '2026-04-30'],
+    ['2028-02-29', 12, '2029-02-28'],
+  ])('%s plus %i month(s) is %s', (from, months, expected) => {
+    expect(addMonths(day(from), months).toISOString()).toBe(
+      `${expected}T00:00:00.000Z`,
+    );
   });
 });
 
 describe('computeNextDueDate', () => {
-  it('daily adds one day', () => {
-    const base = new Date(2026, 5, 15); // June 15
-    const next = computeNextDueDate(base, 'daily');
-    expect(next.getDate()).toBe(16);
-  });
-
-  it('weekly adds 7 days', () => {
-    const base = new Date(2026, 5, 15); // June 15
-    const next = computeNextDueDate(base, 'weekly');
-    expect(next.getDate()).toBe(22);
-  });
-
-  it('monthly respects month-end', () => {
-    const base = new Date(2026, 0, 31); // Jan 31
-    const next = computeNextDueDate(base, 'monthly');
-    expect(next.getMonth()).toBe(1);
-    expect(next.getDate()).toBe(28);
-  });
-
-  it('yearly adds 12 months', () => {
-    const base = new Date(2026, 5, 15); // June 15
-    const next = computeNextDueDate(base, 'yearly');
-    expect(next.getFullYear()).toBe(2027);
-    expect(next.getMonth()).toBe(5);
+  it.each([
+    ['daily', '2026-11-30', '2026-12-01'],
+    ['weekly', '2026-12-01', '2026-12-08'],
+    ['monthly', '2026-12-01', '2027-01-01'],
+    ['yearly', '2026-12-01', '2027-12-01'],
+  ] as const)('%s from %s is %s', (frequency, from, expected) => {
+    expect(iso(computeNextDueDate(day(from), frequency))).toBe(expected);
   });
 });
 
-describe('daysUntilDue', () => {
-  it('returns positive number for future dates', () => {
-    const future = new Date();
-    future.setDate(future.getDate() + 5);
-    expect(daysUntilDue(future)).toBeGreaterThan(0);
+describe('relative to today', () => {
+  // 20:00 on Nov 30 in Guatemala, already Dec 1 in UTC
+  const evening = new Date('2026-12-01T02:00:00Z');
+
+  beforeEach(() => jest.useFakeTimers().setSystemTime(evening));
+  afterEach(() => jest.useRealTimers());
+
+  it('takes today from the clock of the machine', () => {
+    expect(calendarToday().toISOString()).toBe('2026-11-30T00:00:00.000Z');
+  });
+
+  it.each([
+    ['2026-11-29', -1],
+    ['2026-11-30', 0],
+    ['2026-12-01', 1],
+    ['2026-12-05', 5],
+  ])('%s is %i day(s) away', (due, days) => {
+    expect(daysUntilDue(day(due))).toBe(days);
+  });
+
+  it('counts today as due soon, but not yesterday', () => {
+    expect(isDueSoon(day('2026-11-30'))).toBe(true);
+    expect(isDueSoon(day('2026-12-03'))).toBe(true);
+    expect(isDueSoon(day('2026-12-04'))).toBe(false);
+    expect(isDueSoon(day('2026-11-29'))).toBe(false);
   });
 });

@@ -518,4 +518,41 @@ describe('ExpensesService', () => {
       expect(fine.save).toHaveBeenCalled();
     });
   });
+  describe('due dates on a server behind UTC', () => {
+    // 20:00 on Nov 30 in Guatemala, already Dec 1 in UTC
+    beforeEach(() =>
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-01T02:00:00Z')),
+    );
+    afterEach(() => jest.useRealTimers());
+
+    it('looks for recurring expenses due by today, not by tomorrow', async () => {
+      modelMock.find.mockReturnValue({
+        exec: jest.fn().mockResolvedValue([]),
+      });
+
+      await service.processDueRecurringExpenses();
+
+      expect(modelMock.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nextDueDate: { $lte: new Date('2026-11-30T00:00:00Z') },
+        }),
+      );
+    });
+
+    it('keeps a subscription on the 1st when it advances', async () => {
+      const doc = {
+        ...buildDoc({ type: 'recurring', frequency: 'monthly' }),
+        nextDueDate: new Date('2026-11-01'),
+        save: jest.fn(),
+      };
+      doc.save.mockResolvedValue(doc);
+      modelMock.find.mockReturnValue({
+        exec: jest.fn().mockResolvedValue([doc]),
+      });
+
+      await service.processDueRecurringExpenses();
+
+      expect(doc.nextDueDate).toEqual(new Date('2026-12-01'));
+    });
+  });
 });

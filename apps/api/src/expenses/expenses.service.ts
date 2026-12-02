@@ -8,6 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, QueryFilter } from 'mongoose';
 import {
   buildAmortizationSchedule,
+  calendarToday,
   computeNextDueDate,
   currencyExponent,
   daysUntilDue,
@@ -310,11 +311,11 @@ export class ExpensesService {
    * cycles have elapsed since the last run.
    */
   private advanceRecurringExpense(expense: AnyExpenseDocument): void {
-    const now = new Date();
+    const today = calendarToday();
     let nextDueDate = expense.nextDueDate!;
     let iterations = 0;
 
-    while (nextDueDate.getTime() <= now.getTime() && iterations < 1000) {
+    while (nextDueDate.getTime() <= today.getTime() && iterations < 1000) {
       expense.lastPaidDate = nextDueDate;
       nextDueDate = computeNextDueDate(nextDueDate, expense.frequency!);
       iterations += 1;
@@ -354,7 +355,7 @@ export class ExpensesService {
         type: 'recurring',
         isActive: true,
         deletedAt: { $exists: false },
-        nextDueDate: { $lte: new Date() },
+        nextDueDate: { $lte: calendarToday() },
       })
       .exec();
 
@@ -382,8 +383,8 @@ export class ExpensesService {
     userId: string,
     withinDays = 7,
   ): Promise<Array<AnyExpenseDocument & { daysUntilDue: number }>> {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() + withinDays);
+    const cutoff = calendarToday();
+    cutoff.setUTCDate(cutoff.getUTCDate() + withinDays);
 
     const upcoming = await this.expenseModel
       .find({
