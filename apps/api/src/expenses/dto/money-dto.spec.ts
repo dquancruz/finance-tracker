@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { CreateCategoryDto } from '../../categories/dto/create-category.dto';
+import { UpdateCategoryDto } from '../../categories/dto/update-category.dto';
 import { PayInstallmentDto } from './pay-installment.dto';
 import {
   validateCreateExpenseDto,
@@ -63,12 +64,22 @@ describe('money DTO limits', () => {
     ).toThrow(BadRequestException);
   });
 
+  it('rejects an explicit null currency on an expense', () => {
+    expect(() =>
+      validateUpdateExpenseDto({ currency: null }, 'simple'),
+    ).toThrow(BadRequestException);
+  });
+
   it.each([
     [PayInstallmentDto, { paidAmountMinor: 1.5 }],
     [PayInstallmentDto, { paidAmountMinor: 1e12 + 1 }],
     [CreateCategoryDto, { budgetLimitMinor: 1.5 }],
     [CreateCategoryDto, { budgetLimitMinor: 1e12 + 1 }],
     [CreateCategoryDto, { budgetLimitMinor: -1 }],
+    [UpdateCategoryDto, { budgetLimitMinor: 12.5 }],
+    [UpdateCategoryDto, { budgetLimitMinor: 1e15 }],
+    [UpdateCategoryDto, { budgetLimitMinor: -1 }],
+    [UpdateCategoryDto, { budgetCurrency: null }],
   ])('%p rejects %j', (dto, body) => {
     const errors = validateSync(plainToInstance(dto as new () => object, body));
     expect(errors.map((e) => e.property)).toContain(Object.keys(body)[0]);

@@ -282,4 +282,26 @@ describe('CategoriesService', () => {
       expect(doc).toMatchObject({ budgetCurrency: 'GTQ' });
     });
   });
+  describe('create', () => {
+    it('stores GTQ for a budget without a currency', async () => {
+      const built = jest.fn();
+      Object.assign(service, {
+        categoryModel: function (data: object) {
+          built(data);
+          return { save: jest.fn().mockResolvedValue(data) };
+        },
+      });
+
+      await service.create('user-1', {
+        name: 'Pets',
+        icon: 'paw',
+        color: '#000000',
+        budgetLimitMinor: 500,
+      });
+
+      expect(built).toHaveBeenCalledWith(
+        expect.objectContaining({ budgetCurrency: 'GTQ' }),
+      );
+    });
+  });
 });

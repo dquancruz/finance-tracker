@@ -19,6 +19,12 @@ import { createConnection, mongo } from 'mongoose';
 /** What the app assumed for documents without a currency before this change. */
 const LEGACY_CURRENCY = 'USD';
 const MAX_LINES = 50;
+const REQUIRED_FIELDS = new Set([
+  'amount',
+  'totalAmount',
+  'principal',
+  'totalDue',
+]);
 
 type Doc = Record<string, unknown>;
 
@@ -54,6 +60,10 @@ function convertField(
   delete target[field];
 
   if (value === null || value === undefined) {
+    if (REQUIRED_FIELDS.has(field)) {
+      change.errors.push(`${label}: is empty`);
+      return true;
+    }
     change.summary.push(`${label} (empty) removed`);
     return true;
   }

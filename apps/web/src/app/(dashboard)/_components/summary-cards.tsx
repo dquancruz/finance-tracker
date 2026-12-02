@@ -40,6 +40,7 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
   const comparable = summary.budgetStatus.filter((b) => b.percentage !== null);
   const overBudgetCount = comparable.filter((b) => (b.percentage ?? 0) >= 100).length;
   const notComparable = summary.budgetStatus.length - comparable.length;
+  const partial = comparable.filter((b) => b.unconvertedCount > 0).length;
   const changeIsIncrease = summary.monthOverMonthChange > 0;
 
   return (
@@ -82,7 +83,9 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
                 ? `${overBudgetCount} categor${overBudgetCount === 1 ? 'y' : 'ies'} over budget`
                 : notComparable > 0
                   ? `${notComparable} budget(s) could not be converted`
-                  : 'All budgeted categories on track'
+                  : partial > 0
+                    ? `${partial} budget(s) exclude expenses that could not be converted`
+                    : 'All budgeted categories on track'
           }
           value={
             summary.budgetStatus.length === 0

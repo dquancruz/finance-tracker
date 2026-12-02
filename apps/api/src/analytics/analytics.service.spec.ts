@@ -390,6 +390,63 @@ describe('AnalyticsService', () => {
     });
   });
 
+  describe('upcoming payments in another currency', () => {
+    it('converts recurring and installment amounts and keeps the originals', async () => {
+      exchangeRatesServiceMock.getRates.mockResolvedValue({
+        USD: 1,
+        JPY: 150,
+        KWD: 0.3,
+      });
+      const due = new Date(2026, 0, 20);
+      const row = { dueDate: due, totalDueMinor: 300 };
+      expenseModelMock.find
+        .mockReturnValueOnce({
+          exec: jest.fn().mockResolvedValue([
+            {
+              _id: { toString: () => 'jpy' },
+              amountMinor: 1500,
+              currency: 'JPY',
+              nextDueDate: due,
+            },
+          ]),
+        })
+        .mockReturnValueOnce({
+          exec: jest.fn().mockResolvedValue([
+            {
+              _id: { toString: () => 'kwd' },
+              currency: 'KWD',
+              paymentSchedule: [{ ...row, installmentNumber: 1 }],
+            },
+            {
+              _id: { toString: () => 'xyz' },
+              currency: 'XYZ',
+              paymentSchedule: [{ ...row, installmentNumber: 1 }],
+            },
+          ]),
+        });
+
+      const result = await service.getUpcomingPayments('user-1', 30, 'USD');
+      const byId = Object.fromEntries(result.map((i) => [i.expenseId, i]));
+
+      // ¥1500 at 150 per dollar is $10.00
+      expect(byId.jpy).toMatchObject({
+        amountMinor: 1000,
+        originalAmountMinor: 1500,
+        originalCurrency: 'JPY',
+      });
+      // KWD 0.300 at 0.3 per dollar is $1.00
+      expect(byId.kwd).toMatchObject({
+        amountMinor: 100,
+        originalAmountMinor: 300,
+        originalCurrency: 'KWD',
+      });
+      expect(byId.xyz).toMatchObject({
+        amountMinor: null,
+        originalAmountMinor: 300,
+      });
+    });
+  });
+
   describe('getSummary', () => {
     it('computes month-over-month change and assembles every widget', async () => {
       categoriesServiceMock.findAllForUser.mockResolvedValue([

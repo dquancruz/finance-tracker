@@ -7,11 +7,13 @@ import { formatCurrency } from '@/lib/format';
 interface CategoryBreakdownChartProps {
   breakdown: ICategorySpend[];
   currency: string;
+  unconvertedCount: number;
 }
 
 export function CategoryBreakdownChart({
   breakdown,
   currency,
+  unconvertedCount,
 }: CategoryBreakdownChartProps) {
   return (
     <article
@@ -19,11 +21,16 @@ export function CategoryBreakdownChart({
       className="rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm dark:border-zinc-800"
     >
       <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Category breakdown</p>
-      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">This month&apos;s spending by category</p>
+      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">This month&apos;s spending by category
+        {unconvertedCount > 0 &&
+          ` · excludes ${unconvertedCount} expense(s) that could not be converted`}
+      </p>
 
       {breakdown.length === 0 ? (
         <p className="mt-8 text-sm text-zinc-500 dark:text-zinc-400">
-          No expenses recorded this month yet.
+          {unconvertedCount > 0
+            ? 'None of this month’s expenses could be converted.'
+            : 'No expenses recorded this month yet.'}
         </p>
       ) : (
         <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">

@@ -70,7 +70,7 @@ describe('buildAmortizationSchedule — no interest', () => {
 
   it('sums principal across all rows to the original amount', () => {
     const totalPrincipal = schedule.reduce((sum, row) => sum + row.principalMinor, 0);
-    expect(totalPrincipal).toBeCloseTo(1200, 1);
+    expect(totalPrincipal).toBe(1200);
   });
 
   it('has zero interest on every row', () => {
@@ -95,7 +95,7 @@ describe('buildAmortizationSchedule — simple interest', () => {
 
   it('sums principal across all rows to the original amount', () => {
     const totalPrincipal = schedule.reduce((sum, row) => sum + row.principalMinor, 0);
-    expect(totalPrincipal).toBeCloseTo(1200, 1);
+    expect(totalPrincipal).toBe(1200);
   });
 
   it('has positive interest on every row', () => {
@@ -114,7 +114,7 @@ describe('buildAmortizationSchedule — compound interest', () => {
 
   it('sums principal across all rows to the original amount', () => {
     const totalPrincipal = schedule.reduce((sum, row) => sum + row.principalMinor, 0);
-    expect(totalPrincipal).toBeCloseTo(1200, 1);
+    expect(totalPrincipal).toBe(1200);
   });
 
   it('has positive interest on every row', () => {
@@ -128,7 +128,7 @@ describe('buildAmortizationSchedule — compound interest', () => {
       const current = schedule[i];
       const previous = schedule[i - 1];
       if (current && previous) {
-        expect(current.interestMinor).toBeLessThanOrEqual(previous.interestMinor + 0.01);
+        expect(current.interestMinor).toBeLessThanOrEqual(previous.interestMinor);
       }
     }
   });

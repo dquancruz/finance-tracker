@@ -167,7 +167,11 @@ export default function DashboardPage() {
 
       <section aria-label="Charts" className="mt-6 grid gap-6 lg:grid-cols-2">
         <MonthlyTrendChart trends={summary.monthlyTrends} currency={summary.currency} />
-        <CategoryBreakdownChart breakdown={summary.categoryBreakdown} currency={summary.currency} />
+        <CategoryBreakdownChart
+          breakdown={summary.categoryBreakdown}
+          currency={summary.currency}
+          unconvertedCount={summary.unconvertedThisMonth}
+        />
       </section>
 
       <section aria-label="Details" className="mt-6 grid gap-6 lg:grid-cols-2">

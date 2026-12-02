@@ -2,8 +2,11 @@
 
 La API guarda el dinero como enteros en la unidad mínima de cada moneda
 (`amount` → `amountMinor`, y lo análogo en cuotas y presupuestos). Los datos
-escritos antes de este cambio hay que migrarlos **antes de arrancar la API nueva**:
-sin migrar, sus montos se muestran como `—` y aparecen como "no convertidos".
+escritos antes de este cambio hay que migrarlos **antes de arrancar la API nueva**.
+Sin migrar, los gastos salen como `—` o "no convertidos", los presupuestos aparecen
+como inexistentes, y editar, pagar o borrar esos registros falla. Además, si alguien
+guarda un presupuesto o un monto antes de migrar, el documento queda con el campo
+viejo y el nuevo, y el script lo omite hasta que se corrija a mano.
 
 ## Pasos
 

@@ -133,7 +133,7 @@ describe('ExpensesService', () => {
       });
 
       expect(doc.paymentSchedule).toHaveLength(12);
-      expect(doc.installmentAmountMinor).toBeCloseTo(100);
+      expect(doc.installmentAmountMinor).toBe(100);
     });
 
     it.each([
@@ -157,6 +157,7 @@ describe('ExpensesService', () => {
           totals,
         );
         expect(doc.amountMinor).toBe(totalAmountMinor);
+        expect(doc.totalAmountMinor).toBe(totalAmountMinor);
       },
     );
 
@@ -464,6 +465,57 @@ describe('ExpensesService', () => {
       expect(count).toBe(2);
       expect(due[0].save).toHaveBeenCalled();
       expect(due[1].save).toHaveBeenCalled();
+    });
+  });
+  describe('money writes', () => {
+    const find = (doc: unknown) =>
+      modelMock.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(doc),
+      });
+
+    it('records the partial amount the client paid', async () => {
+      find(
+        buildDoc({
+          type: 'installment',
+          paymentSchedule: [{ installmentNumber: 1, totalDueMinor: 10000 }],
+        }),
+      );
+
+      const result = await service.payInstallment('exp-1', 'user-1', 1, {
+        paidAmountMinor: 2500,
+      });
+
+      expect(result.paymentSchedule![0].paidAmountMinor).toBe(2500);
+    });
+
+    it('saves a new recurring amount', async () => {
+      find(buildDoc({ type: 'recurring', currency: 'GTQ', amountMinor: 1000 }));
+
+      const result = await service.update('exp-1', 'user-1', {
+        amountMinor: 1750,
+      });
+
+      expect(result.amountMinor).toBe(1750);
+    });
+
+    it('keeps advancing the others when one recurring expense fails', async () => {
+      const make = (save: jest.Mock) => ({
+        ...buildDoc({
+          type: 'recurring',
+          frequency: 'monthly',
+          nextDueDate: new Date(2026, 0, 1),
+        }),
+        save,
+      });
+      const broken = make(jest.fn().mockRejectedValue(new Error('invalid')));
+      const fine = make(jest.fn());
+      fine.save.mockResolvedValue(fine);
+      modelMock.find.mockReturnValue({
+        exec: jest.fn().mockResolvedValue([broken, fine]),
+      });
+
+      await expect(service.processDueRecurringExpenses()).resolves.toBe(1);
+      expect(fine.save).toHaveBeenCalled();
     });
   });
 });

@@ -100,6 +100,7 @@ describe('planExpense', () => {
 
   it.each([
     [{ amount: 'ten' }],
+    [{ amount: null }],
     [{ amount: Number.NaN }],
     [{ amount: 1e15 }],
     [{ amount: 10, amountMinor: 1000 }],
@@ -131,45 +132,131 @@ describe('planBudget', () => {
   });
 });
 
+type Row = Record<string, unknown>;
+
+/** Enough of MongoDB for the script: $exists (dotted), $or, $set and $unset. */
+function fakeDb(data: Record<string, Row[]>) {
+  const exists = (doc: unknown, path: string[]): boolean => {
+    if (Array.isArray(doc)) return doc.some((item) => exists(item, path));
+    if (typeof doc !== 'object' || doc === null) return false;
+    const [head, ...rest] = path;
+    if (!(head in doc)) return false;
+    return rest.length === 0 || exists((doc as Row)[head], rest);
+  };
+  const matches = (doc: Row, filter: Row): boolean =>
+    Object.entries(filter).every(([key, value]) => {
+      if (key === '$or') {
+        return (value as Row[]).some((option) => matches(doc, option));
+      }
+      if (typeof value === 'object' && value && '$exists' in value) {
+        return exists(doc, key.split('.'));
+      }
+      return doc[key] === value;
+    });
+  const updateOne = jest.fn();
+  const db = {
+    collection: (name: string) => {
+      const docs = data[name] ?? [];
+      const select = (filter: Row = {}) =>
+        docs.filter((doc) => matches(doc, filter));
+      return {
+        countDocuments: (filter?: Row) =>
+          Promise.resolve(select(filter).length),
+        // copies, like a real read
+        find: (filter: Row) => select(filter).map((doc) => ({ ...doc })),
+        updateOne: (filter: Row, update: { $set?: Row; $unset?: Row }) => {
+          updateOne(filter, update);
+          const doc = select(filter)[0];
+          if (doc) {
+            Object.assign(doc, update.$set);
+            for (const key of Object.keys(update.$unset ?? {})) delete doc[key];
+          }
+          return Promise.resolve({ matchedCount: doc ? 1 : 0 });
+        },
+      };
+    },
+  } as unknown as mongo.Db;
+  return { db, updateOne };
+}
+
 describe('runMigration', () => {
-  function fakeDb(expenses: Array<Record<string, unknown>>) {
-    const updateOne = jest.fn().mockResolvedValue({ matchedCount: 1 });
-    const db = {
-      collection: (name: string) => {
-        const docs = name === 'expenses' ? expenses : [];
-        return {
-          countDocuments: () => Promise.resolve(docs.length),
-          find: () => docs,
-          updateOne,
-        };
+  const log = () => {};
+  const seed = () => ({
+    expenses: [
+      { _id: '1', currency: 'GTQ', amount: 10 },
+      // only the schedule is still legacy
+      {
+        _id: '2',
+        currency: 'GTQ',
+        paymentSchedule: [{ principal: 5, totalDue: 5 }],
       },
-    } as unknown as mongo.Db;
-    return { db, updateOne };
-  }
-  const docs = [
-    { _id: '1', currency: 'GTQ', amount: 10 },
-    { _id: '2', currency: 'GTQ', amount: 'broken' },
-  ];
-
-  it('writes nothing on a dry run', async () => {
-    const { db, updateOne } = fakeDb(docs);
-
-    const totals = await runMigration(db, { dryRun: true, log: () => {} });
-
-    expect(updateOne).not.toHaveBeenCalled();
-    expect(totals).toMatchObject({ migrated: 1, skipped: 1 });
+      { _id: '3', currency: 'GTQ', amount: 'broken' },
+    ] as Row[],
+    categories: [{ _id: '4', budgetLimit: 3 }] as Row[],
+    category_budget_overrides: [
+      { _id: '5', budgetLimit: 1.5, budgetCurrency: 'KWD' },
+    ] as Row[],
   });
 
-  it('renames the field in one update and leaves broken documents alone', async () => {
-    const { db, updateOne } = fakeDb(docs);
+  it('writes nothing on a dry run', async () => {
+    const data = seed();
+    const { db, updateOne } = fakeDb(data);
 
-    await runMigration(db, { dryRun: false, log: () => {} });
+    const totals = await runMigration(db, { dryRun: true, log });
 
-    expect(updateOne).toHaveBeenCalledTimes(1);
+    expect(updateOne).not.toHaveBeenCalled();
+    expect(data).toEqual(seed());
+    expect(totals).toMatchObject({ migrated: 4, skipped: 1 });
+  });
+
+  it('migrates all three collections once, however often it runs', async () => {
+    const data = seed();
+    const { db } = fakeDb(data);
+
+    await runMigration(db, { dryRun: false, log });
+
+    expect(data.expenses).toEqual([
+      { _id: '1', currency: 'GTQ', amountMinor: 1000 },
+      {
+        _id: '2',
+        currency: 'GTQ',
+        paymentSchedule: [{ principalMinor: 500, totalDueMinor: 500 }],
+      },
+      { _id: '3', currency: 'GTQ', amount: 'broken' },
+    ]);
+    expect(data.categories).toEqual([
+      { _id: '4', budgetCurrency: 'USD', budgetLimitMinor: 300 },
+    ]);
+    expect(data.category_budget_overrides).toEqual([
+      { _id: '5', budgetCurrency: 'KWD', budgetLimitMinor: 1500 },
+    ]);
+
+    const after = structuredClone(data);
+    const rerun = await runMigration(db, { dryRun: false, log });
+
+    expect(rerun).toMatchObject({ migrated: 0, skipped: 1 });
+    expect(data).toEqual(after);
+  });
+
+  it('skips a document that changed while it was migrating', async () => {
+    const updatedAt = new Date(2026, 0, 1);
+    const doc: Row = { _id: '1', currency: 'GTQ', amount: 10, updatedAt };
+    const { db, updateOne } = fakeDb({ expenses: [doc] });
+
+    const totals = await runMigration(db, {
+      dryRun: false,
+      // someone saves the document between the read and the write
+      log: (line) => {
+        if (line.startsWith('  1 ')) doc.updatedAt = new Date(2026, 0, 2);
+      },
+    });
+
     expect(updateOne).toHaveBeenCalledWith(
-      { _id: '1' },
-      { $set: { amountMinor: 1000 }, $unset: { amount: '' } },
+      { _id: '1', updatedAt },
+      expect.anything(),
     );
+    expect(totals).toMatchObject({ migrated: 0, skipped: 1 });
+    expect(doc.amount).toBe(10);
   });
 });
 

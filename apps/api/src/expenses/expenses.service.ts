@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -41,6 +42,8 @@ function sameDecimals(a: string, b: string): boolean {
 
 @Injectable()
 export class ExpensesService {
+  private readonly logger = new Logger(ExpensesService.name);
+
   constructor(
     @InjectModel(Expense.name)
     private readonly expenseModel: Model<ExpenseDocument>,
@@ -355,13 +358,24 @@ export class ExpensesService {
       })
       .exec();
 
+    let processed = 0;
     for (const expense of due as AnyExpenseDocument[]) {
-      this.advanceRecurringExpense(expense);
-      const saved = await expense.save();
-      this.realtimeGateway.emitExpenseUpdated(saved.userId, saved);
+      // One invalid document must not hold back everyone else's
+      try {
+        this.advanceRecurringExpense(expense);
+        const saved = await expense.save();
+        this.realtimeGateway.emitExpenseUpdated(saved.userId, saved);
+        processed += 1;
+      } catch (error) {
+        this.logger.error(
+          `Could not advance recurring expense ${String(expense._id)}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
     }
 
-    return due.length;
+    return processed;
   }
 
   async findUpcomingRecurring(

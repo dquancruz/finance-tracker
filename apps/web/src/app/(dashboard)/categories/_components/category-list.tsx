@@ -65,8 +65,10 @@ function CategoryRow({
   const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
   const [editing, setEditing] = useState(false);
+  // An existing budget keeps its currency: editing it must not relabel the amount
+  const editCurrency = category.budgetCurrency ?? currency;
   const [budgetLimit, setBudgetLimit] = useState(
-    toAmountInput(category.budgetLimitMinor, category.budgetCurrency ?? currency),
+    toAmountInput(category.budgetLimitMinor, editCurrency),
   );
   const [error, setError] = useState<string | null>(null);
   const [budgetPeriod, setBudgetPeriod] = useState<'monthly' | 'yearly'>(
@@ -74,7 +76,7 @@ function CategoryRow({
   );
 
   async function handleSaveBudget() {
-    const parsed = budgetLimit ? parseAmount(budgetLimit, currency) : undefined;
+    const parsed = budgetLimit ? parseAmount(budgetLimit, editCurrency) : undefined;
     if (parsed && 'error' in parsed) {
       setError(parsed.error);
       return;
@@ -85,7 +87,7 @@ function CategoryRow({
       input: {
         budgetLimitMinor: parsed?.amountMinor,
         budgetPeriod: budgetLimit ? budgetPeriod : undefined,
-        budgetCurrency: budgetLimit ? currency : undefined,
+        budgetCurrency: budgetLimit ? editCurrency : undefined,
       },
     });
     setEditing(false);
@@ -110,13 +112,14 @@ function CategoryRow({
             <input
               type="number"
               min={0}
-              step={amountStep(currency)}
+              step={amountStep(editCurrency)}
               value={budgetLimit}
               onChange={(e) => setBudgetLimit(e.target.value)}
               placeholder="No limit"
               aria-label={`Budget limit for ${category.name}`}
               className="w-28 rounded-md border border-zinc-300 px-2 py-1 text-xs tabular-nums focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-zinc-700"
             />
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">{editCurrency}</span>
             <select
               value={budgetPeriod}
               disabled={!budgetLimit}

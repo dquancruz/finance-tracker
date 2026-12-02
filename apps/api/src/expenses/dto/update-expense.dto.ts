@@ -11,6 +11,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import {
   MAX_AMOUNT_MINOR,
@@ -27,7 +28,8 @@ export class UpdateCommonExpenseDto {
   @MinLength(1)
   categoryId?: string;
 
-  @IsOptional()
+  // Not @IsOptional: an explicit null must be rejected
+  @ValidateIf((_, value) => value !== undefined)
   @Matches(/^[A-Z]{3}$/, { message: 'currency must be a 3-letter ISO code' })
   currency?: string;
 
