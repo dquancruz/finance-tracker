@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.1] - 2026-12-02
+
+- refactor(api,web): migrar montos a minor units (PR-1.2) (#70)
+
+
 ## [0.11.0] - 2026-12-02
 
 - feat(finance-utils): add money utilities in minor units (PR-1.1) (#69)
