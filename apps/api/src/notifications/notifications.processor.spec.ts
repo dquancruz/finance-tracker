@@ -58,9 +58,11 @@ describe('NotificationsProcessor', () => {
       {
         categoryId: 'cat-1',
         categoryName: 'Groceries',
-        budgetLimit: 100,
-        spent: 120,
-        remaining: -20,
+        currency: 'GTQ',
+        budgetLimitMinor: 10000,
+        spentMinor: 12000,
+        remainingMinor: -2000,
+        unconvertedCount: 0,
         percentage: 120,
       },
     ]);
@@ -82,9 +84,11 @@ describe('NotificationsProcessor', () => {
       {
         categoryId: 'cat-1',
         categoryName: 'Groceries',
-        budgetLimit: 100,
-        spent: 50,
-        remaining: 50,
+        currency: 'GTQ',
+        budgetLimitMinor: 10000,
+        spentMinor: 5000,
+        remainingMinor: 5000,
+        unconvertedCount: 0,
         percentage: 50,
       },
     ]);
@@ -99,9 +103,11 @@ describe('NotificationsProcessor', () => {
       {
         categoryId: 'cat-1',
         categoryName: 'Groceries',
-        budgetLimit: 100,
-        spent: 120,
-        remaining: -20,
+        currency: 'GTQ',
+        budgetLimitMinor: 10000,
+        spentMinor: 12000,
+        remainingMinor: -2000,
+        unconvertedCount: 0,
         percentage: 120,
       },
     ]);
@@ -121,7 +127,10 @@ describe('NotificationsProcessor', () => {
       {
         expenseId: 'exp-1',
         description: 'Netflix',
-        amount: 15,
+        amountMinor: 1500,
+        currency: 'GTQ',
+        originalAmountMinor: 1500,
+        originalCurrency: 'GTQ',
         dueDate: new Date(),
         daysUntilDue: 1,
         type: 'recurring',
@@ -146,7 +155,10 @@ describe('NotificationsProcessor', () => {
       {
         expenseId: 'exp-1',
         description: 'Netflix',
-        amount: 15,
+        amountMinor: 1500,
+        currency: 'GTQ',
+        originalAmountMinor: 1500,
+        originalCurrency: 'GTQ',
         dueDate: new Date(),
         daysUntilDue: 10,
         type: 'recurring',
@@ -156,6 +168,82 @@ describe('NotificationsProcessor', () => {
     await processor.handleChecks();
 
     expect(notificationsService.createDeduped).not.toHaveBeenCalled();
+  });
+
+  const message = () =>
+    (
+      notificationsService.createDeduped.mock.calls[0] as [
+        string,
+        { message: string },
+      ]
+    )[1].message.replace(/\s/g, ' ');
+
+  it('asks for amounts in the currency of the user', async () => {
+    usersService.findAllActive.mockResolvedValue([
+      { _id: { toString: () => 'user-1' }, defaultCurrency: 'JPY' },
+    ]);
+
+    await processor.handleChecks();
+
+    expect(analyticsService.getBudgetStatus).toHaveBeenCalledWith(
+      'user-1',
+      undefined,
+      'JPY',
+    );
+    expect(analyticsService.getUpcomingPayments).toHaveBeenCalledWith(
+      'user-1',
+      3,
+      'JPY',
+    );
+  });
+
+  it('shows the original amount of a payment it cannot convert', async () => {
+    analyticsService.getUpcomingPayments.mockResolvedValue([
+      {
+        expenseId: 'exp-1',
+        description: 'Netflix',
+        amountMinor: null,
+        currency: 'GTQ',
+        originalAmountMinor: 1234,
+        originalCurrency: 'KWD',
+        dueDate: new Date(),
+        daysUntilDue: 1,
+        type: 'recurring',
+      },
+    ]);
+
+    await processor.handleChecks();
+
+    expect(message()).toContain('KWD 1.234');
+  });
+
+  it('does not alert on a budget it cannot compare', async () => {
+    analyticsService.getBudgetStatus.mockResolvedValue([
+      { categoryId: 'cat-1', percentage: null, budgetLimitMinor: null },
+    ]);
+
+    await processor.handleChecks();
+
+    expect(notificationsService.createDeduped).not.toHaveBeenCalled();
+  });
+
+  it('says so when an overrun leaves expenses out', async () => {
+    analyticsService.getBudgetStatus.mockResolvedValue([
+      {
+        categoryId: 'cat-1',
+        categoryName: 'Groceries',
+        currency: 'USD',
+        budgetLimitMinor: 10000,
+        spentMinor: 12000,
+        percentage: 120,
+        unconvertedCount: 2,
+      },
+    ]);
+
+    await processor.handleChecks();
+
+    expect(message()).toContain('$120.00 of your $100.00');
+    expect(message()).toContain('2 expense(s) could not be converted');
   });
 
   it('skips a run entirely if the previous one is still in progress (overlap guard)', async () => {

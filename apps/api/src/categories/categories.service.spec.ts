@@ -1,7 +1,11 @@
 import { plainToInstance } from 'class-transformer';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { Category } from './schemas/category.schema';
@@ -106,7 +110,7 @@ describe('CategoriesService', () => {
         exec: jest.fn().mockResolvedValue([
           {
             categoryId: 'cat-sys',
-            budgetLimit: 300,
+            budgetLimitMinor: 300,
             budgetPeriod: 'monthly',
           },
         ]),
@@ -114,7 +118,7 @@ describe('CategoriesService', () => {
 
       const [result] = await service.findAllForUser('user-1');
 
-      expect(result.budgetLimit).toBe(300);
+      expect(result.budgetLimitMinor).toBe(300);
       expect(result.budgetPeriod).toBe('monthly');
     });
   });
@@ -147,11 +151,11 @@ describe('CategoriesService', () => {
       modelMock.findOne.mockReturnValue({ exec });
 
       const result = await service.update('cat-1', 'user-1', {
-        budgetLimit: 500,
+        budgetLimitMinor: 500,
       });
 
       expect(owned.save).toHaveBeenCalled();
-      expect(result.budgetLimit).toBe(500);
+      expect(result.budgetLimitMinor).toBe(500);
     });
 
     it('upserts a per-user override for a budget-only update on a system category', async () => {
@@ -161,21 +165,27 @@ describe('CategoriesService', () => {
       overrideModelMock.findOneAndUpdate.mockReturnValue({
         exec: jest
           .fn()
-          .mockResolvedValue({ budgetLimit: 200, budgetPeriod: 'yearly' }),
+          .mockResolvedValue({ budgetLimitMinor: 200, budgetPeriod: 'yearly' }),
       });
 
       const result = await service.update('cat-1', 'user-1', {
-        budgetLimit: 200,
+        budgetLimitMinor: 200,
         budgetPeriod: 'yearly',
       });
 
       expect(overrideModelMock.findOneAndUpdate).toHaveBeenCalledWith(
         { userId: 'user-1', categoryId: 'cat-1' },
-        { $set: { budgetLimit: 200, budgetPeriod: 'yearly' } },
+        {
+          $set: {
+            budgetLimitMinor: 200,
+            budgetPeriod: 'yearly',
+            budgetCurrency: 'GTQ',
+          },
+        },
         { upsert: true, returnDocument: 'after' },
       );
       expect(systemDoc.save).not.toHaveBeenCalled();
-      expect(result.budgetLimit).toBe(200);
+      expect(result.budgetLimitMinor).toBe(200);
       expect(result.budgetPeriod).toBe('yearly');
     });
   });
@@ -192,9 +202,9 @@ describe('CategoriesService', () => {
         exec: jest.fn().mockResolvedValue(owned),
       });
 
-      await service.update('cat-1', 'user-1', dtoOf({ budgetLimit: 50 }));
+      await service.update('cat-1', 'user-1', dtoOf({ budgetLimitMinor: 50 }));
 
-      expect(owned).toMatchObject({ name: 'Groceries', budgetLimit: 50 });
+      expect(owned).toMatchObject({ name: 'Groceries', budgetLimitMinor: 50 });
       expect(owned.save).toHaveBeenCalled();
     });
 
@@ -204,16 +214,16 @@ describe('CategoriesService', () => {
         exec: jest.fn().mockResolvedValue(systemDoc),
       });
       overrideModelMock.findOneAndUpdate.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({ budgetLimit: 20 }),
+        exec: jest.fn().mockResolvedValue({ budgetLimitMinor: 20 }),
       });
 
       const result = await service.update(
         'cat-1',
         'user-1',
-        dtoOf({ budgetLimit: 20 }),
+        dtoOf({ budgetLimitMinor: 20 }),
       );
 
-      expect(result.budgetLimit).toBe(20);
+      expect(result.budgetLimitMinor).toBe(20);
     });
 
     it('still forbids renaming a system category', async () => {
@@ -237,6 +247,61 @@ describe('CategoriesService', () => {
       const result = await service.softDelete('cat-1', 'user-1');
 
       expect(result.deletedAt).toBeInstanceOf(Date);
+    });
+  });
+  describe('budget currency', () => {
+    const owned = (data: object) => {
+      const doc = buildDoc(data);
+      modelMock.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(doc),
+      });
+      return doc;
+    };
+
+    it('stores GTQ when a budget comes without a currency', async () => {
+      const doc = owned({});
+
+      await service.update('cat-1', 'user-1', { budgetLimitMinor: 500 });
+
+      expect(doc).toMatchObject({ budgetCurrency: 'GTQ' });
+    });
+
+    it('refuses to reinterpret the integer in other decimals', async () => {
+      owned({ budgetLimitMinor: 500, budgetCurrency: 'USD' });
+
+      await expect(
+        service.update('cat-1', 'user-1', { budgetCurrency: 'JPY' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('allows a currency change between equal decimals', async () => {
+      const doc = owned({ budgetLimitMinor: 500, budgetCurrency: 'USD' });
+
+      await service.update('cat-1', 'user-1', { budgetCurrency: 'GTQ' });
+
+      expect(doc).toMatchObject({ budgetCurrency: 'GTQ' });
+    });
+  });
+  describe('create', () => {
+    it('stores GTQ for a budget without a currency', async () => {
+      const built = jest.fn();
+      Object.assign(service, {
+        categoryModel: function (data: object) {
+          built(data);
+          return { save: jest.fn().mockResolvedValue(data) };
+        },
+      });
+
+      await service.create('user-1', {
+        name: 'Pets',
+        icon: 'paw',
+        color: '#000000',
+        budgetLimitMinor: 500,
+      });
+
+      expect(built).toHaveBeenCalledWith(
+        expect.objectContaining({ budgetCurrency: 'GTQ' }),
+      );
     });
   });
 });

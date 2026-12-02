@@ -1,3 +1,5 @@
+import { DEFAULT_CURRENCY } from '@finance-tracker/finance-utils';
+
 export interface CurrencyOption {
   code: string;
   label: string;
@@ -19,7 +21,7 @@ export const SUPPORTED_CURRENCIES: CurrencyOption[] = [
   { code: 'BRL', label: 'Brazilian Real', symbol: 'R$' },
 ];
 
-export const DEFAULT_CURRENCY = 'USD';
+export { DEFAULT_CURRENCY };
 
 export function getCurrencyOption(code: string): CurrencyOption | undefined {
   const normalized = code.trim().toUpperCase();

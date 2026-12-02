@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
+import { DEFAULT_CURRENCY } from '@finance-tracker/finance-utils';
 
 export type UserDocument = HydratedDocument<User>;
 
@@ -50,7 +51,7 @@ export class User {
   })
   role: UserRole;
 
-  @Prop({ default: 'USD' })
+  @Prop({ default: DEFAULT_CURRENCY })
   defaultCurrency: string;
 
   @Prop({ default: 'UTC' })

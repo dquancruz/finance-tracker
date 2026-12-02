@@ -10,7 +10,7 @@ import {
 } from 'class-validator';
 import type { ExpenseType } from '@finance-tracker/shared';
 
-export type ExpenseSortBy = 'date' | 'amount' | 'createdAt';
+export type ExpenseSortBy = 'date' | 'amountMinor' | 'createdAt';
 export type SortOrder = 'asc' | 'desc';
 
 export class UpcomingRecurringQueryDto {
@@ -40,7 +40,7 @@ export class QueryExpenseDto {
   dateTo?: string;
 
   @IsOptional()
-  @IsIn(['date', 'amount', 'createdAt'])
+  @IsIn(['date', 'amountMinor', 'createdAt'])
   sortBy?: ExpenseSortBy = 'date';
 
   @IsOptional()

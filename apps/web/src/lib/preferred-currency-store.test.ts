@@ -10,8 +10,8 @@ describe('normalizePreferredCurrency', () => {
     expect(normalizePreferredCurrency('GTQ')).toBe('GTQ');
   });
 
-  it('falls back to USD for unknown codes', () => {
-    expect(normalizePreferredCurrency('NOTREAL')).toBe('USD');
+  it('falls back to GTQ for unknown codes', () => {
+    expect(normalizePreferredCurrency('NOTREAL')).toBe('GTQ');
   });
 });
 
@@ -23,11 +23,11 @@ describe('preferred currency storage', () => {
     expect(readPreferredCurrencyFromStorage(storage)).toBe('GTQ');
   });
 
-  it('normalizes invalid stored values to USD on read', () => {
+  it('normalizes invalid stored values to GTQ on read', () => {
     const storage = {
       getItem: vi.fn().mockReturnValue('INVALID'),
     };
-    expect(readPreferredCurrencyFromStorage(storage)).toBe('USD');
+    expect(readPreferredCurrencyFromStorage(storage)).toBe('GTQ');
   });
 
   it('normalizes values on write', () => {
@@ -41,14 +41,14 @@ describe('preferred currency storage', () => {
     );
   });
 
-  it('writes USD when an unsupported code is provided', () => {
+  it('writes GTQ when an unsupported code is provided', () => {
     const storage = {
       setItem: vi.fn(),
     };
-    expect(writePreferredCurrencyToStorage(storage, 'XYZ')).toBe('USD');
+    expect(writePreferredCurrencyToStorage(storage, 'XYZ')).toBe('GTQ');
     expect(storage.setItem).toHaveBeenCalledWith(
       'finance-tracker:preferred-currency',
-      'USD',
+      'GTQ',
     );
   });
 });

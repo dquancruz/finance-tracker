@@ -5,16 +5,16 @@ function row(
   overrides: Partial<{
     installmentNumber: number;
     dueDate: Date;
-    totalDue: number;
+    totalDueMinor: number;
     paidAt?: Date;
   }> = {},
 ) {
   return {
     installmentNumber: 1,
     dueDate: new Date('2026-01-01'),
-    principal: 90,
-    interest: 10,
-    totalDue: 100,
+    principalMinor: 90,
+    interestMinor: 10,
+    totalDueMinor: 100,
     ...overrides,
   };
 }
@@ -30,7 +30,7 @@ describe('summarizeInstallment', () => {
 
     expect(summary.paidCount).toBe(0);
     expect(summary.remainingCount).toBe(2);
-    expect(summary.remainingBalance).toBe(200);
+    expect(summary.remainingBalanceMinor).toBe(200);
     expect(summary.progressPercentage).toBe(0);
     expect(summary.isComplete).toBe(false);
   });
@@ -56,7 +56,7 @@ describe('summarizeInstallment', () => {
 
     expect(summary.paidCount).toBe(1);
     expect(summary.remainingCount).toBe(1);
-    expect(summary.remainingBalance).toBe(100);
+    expect(summary.remainingBalanceMinor).toBe(100);
     expect(summary.progressPercentage).toBe(50);
   });
 
@@ -69,19 +69,9 @@ describe('summarizeInstallment', () => {
     });
 
     expect(summary.isComplete).toBe(true);
-    expect(summary.remainingBalance).toBe(0);
+    expect(summary.remainingBalanceMinor).toBe(0);
     expect(summary.nextDueDate).toBeNull();
     expect(summary.progressPercentage).toBe(100);
-  });
-
-  it.each([
-    ['KWD', 3.334, 3.334],
-    ['JPY', 334, 334],
-    ['GTQ', 0.1 + 0.2, 0.3],
-  ])('rounds the balance to the decimals of %s', (currency, totalDue, expected) => {
-    const summary = summarizeInstallment({ currency, paymentSchedule: [row({ totalDue })] });
-
-    expect(summary.remainingBalance).toBe(expected);
   });
 
   it('handles an empty schedule without dividing by zero', () => {

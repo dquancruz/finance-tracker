@@ -18,14 +18,14 @@ describe('buildExpenseQueryString', () => {
       categoryId: 'cat-1',
       dateFrom: '2026-01-01',
       dateTo: '2026-01-31',
-      sortBy: 'amount',
+      sortBy: 'amountMinor',
       sortOrder: 'asc',
       page: 2,
       limit: 10,
     });
 
     expect(query).toBe(
-      '?type=simple&categoryId=cat-1&dateFrom=2026-01-01&dateTo=2026-01-31&sortBy=amount&sortOrder=asc&page=2&limit=10',
+      '?type=simple&categoryId=cat-1&dateFrom=2026-01-01&dateTo=2026-01-31&sortBy=amountMinor&sortOrder=asc&page=2&limit=10',
     );
   });
 });

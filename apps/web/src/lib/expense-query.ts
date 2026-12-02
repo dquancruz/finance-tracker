@@ -5,7 +5,7 @@ export interface ExpenseFilters {
   categoryId?: string;
   dateFrom?: string;
   dateTo?: string;
-  sortBy?: 'date' | 'amount' | 'createdAt';
+  sortBy?: 'date' | 'amountMinor' | 'createdAt';
   sortOrder?: 'asc' | 'desc';
   page?: number;
   limit?: number;

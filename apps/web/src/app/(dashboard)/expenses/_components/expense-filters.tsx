@@ -107,7 +107,7 @@ export function ExpenseFiltersBar({
           className="mt-1 rounded-lg border border-zinc-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-zinc-700"
         >
           <option value="date">Date</option>
-          <option value="amount">Amount</option>
+          <option value="amountMinor">Amount</option>
           <option value="createdAt">Created</option>
         </select>
       </div>

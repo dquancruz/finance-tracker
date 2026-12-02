@@ -52,9 +52,9 @@ API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analyti
 `/notifications`, `/exchange-rates`, `/health`.
 
 ## Expense Types (Core Model)
-- **Simple**: one-time payment (amount, date, category)
-- **Recurring**: subscription (amount, frequency, nextDueDate, isActive)
-- **Installment**: installment/loan (totalAmount, numInstallments, interestRate, interestType: none|simple|compound, paymentSchedule[])
+- **Simple**: one-time payment (amountMinor, date, category)
+- **Recurring**: subscription (amountMinor, frequency, nextDueDate, isActive)
+- **Installment**: installment/loan (totalAmountMinor, numInstallments, interestRate, interestType: none|simple|compound, paymentSchedule[])
 
 ## Conventions
 - Path-scoped rules live in `.claude/rules/` (source); `.cursor/rules/` is generated from them
@@ -64,7 +64,8 @@ API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analyti
 - Mongoose discriminators (`discriminatorKey: 'type'`) for expense types in the single `expenses` collection
 - `GET /expenses` uses offset pagination (`page`, `limit`); cursor pagination is the target for new collection endpoints
 - Conventional Commits (see `semantic-versioning` skill)
-- Money is currently a floating-point `number`; Phase 1 of `docs/PLAN.md` moves it to integer minor units
+- Money is stored and sent as integers in the currency's ISO 4217 minor unit, in `*Minor` fields (`amountMinor`, `budgetLimitMinor`, …). Use `packages/finance-utils` to convert and format; an amount that cannot be converted is excluded visibly, never counted as zero
+- Default currency for new users and documents is `GTQ`
 - No explicit `any` — TypeScript strict mode
 
 ## Real-time (Socket.io)

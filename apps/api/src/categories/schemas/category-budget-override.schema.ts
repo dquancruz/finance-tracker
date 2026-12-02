@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 import type { BudgetPeriod } from '@finance-tracker/shared';
+import { MINOR_UNITS } from '../../common/minor-units';
 
 export type CategoryBudgetOverrideDocument =
   HydratedDocument<CategoryBudgetOverride>;
@@ -22,8 +23,8 @@ export class CategoryBudgetOverride {
   @Prop({ required: true })
   categoryId: string;
 
-  @Prop({ min: 0 })
-  budgetLimit?: number;
+  @Prop({ min: 0, validate: MINOR_UNITS })
+  budgetLimitMinor?: number;
 
   @Prop({ type: String, enum: ['monthly', 'yearly'] })
   budgetPeriod?: BudgetPeriod;

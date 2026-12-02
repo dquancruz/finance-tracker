@@ -6,9 +6,9 @@ export interface ICategory {
   name: string;
   icon: string;
   color: string;
-  budgetLimit?: number;
+  budgetLimitMinor?: number;
   budgetPeriod?: BudgetPeriod;
-  /** ISO 4217 code the budget was entered in (defaults to USD for legacy rows). */
+  /** ISO 4217 code the budget was entered in (the unit of `budgetLimitMinor`). */
   budgetCurrency?: string;
   isSystem: boolean;
   createdAt: Date;
@@ -17,7 +17,7 @@ export interface ICategory {
 }
 
 export interface ICategoryWithBudgetStatus extends ICategory {
-  spent: number;
+  spentMinor: number;
   percentage: number;
 }
 

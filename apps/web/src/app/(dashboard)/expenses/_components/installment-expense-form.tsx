@@ -1,10 +1,12 @@
 'use client';
 
 import type { InterestType } from '@finance-tracker/shared';
+import { MAX_INSTALLMENTS, MAX_INTEREST_RATE } from '@finance-tracker/finance-utils';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { CurrencySelect } from '@/components/currency-select';
 import { toDateInputValue } from '@/lib/format';
+import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { CategorySelect } from './category-select';
 
@@ -13,7 +15,7 @@ const INTEREST_TYPES: InterestType[] = ['none', 'simple', 'compound'];
 export interface InstallmentCreateValues {
   categoryId: string;
   description: string;
-  totalAmount: number;
+  totalAmountMinor: number;
   numInstallments: number;
   currency?: string;
   interestRate?: number;
@@ -49,7 +51,7 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
   const [currency, setCurrency] = useState(initial?.currency ?? preferredCurrency);
   const [description, setDescription] = useState(initial?.description ?? '');
   const [totalAmount, setTotalAmount] = useState(
-    initial?.totalAmount?.toString() ?? '',
+    toAmountInput(initial?.totalAmountMinor, initial?.currency ?? preferredCurrency),
   );
   const [numInstallments, setNumInstallments] = useState(
     initial?.numInstallments?.toString() ?? '12',
@@ -71,13 +73,17 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
     setError(null);
 
     if (props.mode === 'create') {
-      const total = Number(totalAmount);
+      const total = parseAmount(totalAmount, currency);
       const installments = Number(numInstallments);
       if (!categoryId) return setError('Please select a category.');
       if (!description.trim()) return setError('Description is required.');
-      if (!total || total <= 0) return setError('Total amount must be positive.');
-      if (!installments || installments < 1) {
-        return setError('Number of installments must be at least 1.');
+      if ('error' in total) return setError(total.error);
+      if (total.amountMinor === 0) return setError('Total amount must be positive.');
+      if (!Number.isInteger(installments) || installments < 1 || installments > MAX_INSTALLMENTS) {
+        return setError(`Number of installments must be a whole number from 1 to ${MAX_INSTALLMENTS}.`);
+      }
+      if (interestRate && Number(interestRate) > MAX_INTEREST_RATE) {
+        return setError(`The annual interest rate cannot exceed ${MAX_INTEREST_RATE}.`);
       }
 
       setPending(true);
@@ -85,7 +91,7 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
         await props.onSubmit({
           categoryId,
           description: description.trim(),
-          totalAmount: total,
+          totalAmountMinor: total.amountMinor,
           numInstallments: installments,
           currency,
           interestRate: interestRate ? Number(interestRate) : undefined,
@@ -103,6 +109,9 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
     }
 
     if (!description.trim()) return setError('Description is required.');
+    if (interestRate && Number(interestRate) > MAX_INTEREST_RATE) {
+      return setError(`The annual interest rate cannot exceed ${MAX_INTEREST_RATE}.`);
+    }
 
     setPending(true);
     try {
@@ -161,7 +170,7 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
               id="inst-total"
               type="number"
               min={0}
-              step="0.01"
+              step={amountStep(currency)}
               required
               value={totalAmount}
               onChange={(e) => setTotalAmount(e.target.value)}
@@ -245,8 +254,8 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
 
       {props.mode === 'edit' && (
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Changing the interest type/rate rebuilds the schedule for
-          installments that haven&apos;t been paid yet.
+          Changing the interest type/rate recalculates the installments that
+          haven&apos;t been paid yet on the outstanding balance.
         </p>
       )}
 

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -8,10 +9,10 @@ import { Model, QueryFilter } from 'mongoose';
 import {
   buildAmortizationSchedule,
   computeNextDueDate,
+  currencyExponent,
   daysUntilDue,
-  fitsMinor,
-  fromMinor,
-  toMinor,
+  DEFAULT_CURRENCY,
+  rescheduleRemaining,
 } from '@finance-tracker/finance-utils';
 import type { ExpenseType } from '@finance-tracker/shared';
 import { CategoriesService } from '../categories/categories.service';
@@ -20,7 +21,6 @@ import {
   AnyExpenseDocument,
   Expense,
   ExpenseDocument,
-  InstallmentPayment,
 } from './schemas/expense.schema';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
@@ -35,88 +35,15 @@ export interface PaginatedExpenses {
   totalPages: number;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
-/**
- * Amounts are still stored as decimals (until PR-1.2 of docs/PLAN.md), while
- * the schedule engine works in minor units: convert on the way in and out.
- */
-function buildStoredSchedule(
-  totalAmount: number,
-  currency: string,
-  numInstallments: number,
-  annualRate: number,
-  interestType: 'none' | 'simple' | 'compound',
-  startDate: Date,
-): InstallmentPayment[] {
-  if (!Number.isInteger(numInstallments)) {
-    throw new BadRequestException('numInstallments must be an integer');
-  }
-  if (!fitsMinor(totalAmount, currency)) {
-    throw new BadRequestException('totalAmount is too large');
-  }
-  try {
-    return buildAmortizationSchedule(
-      toMinor(totalAmount, currency),
-      numInstallments,
-      annualRate,
-      interestType,
-      startDate,
-    ).map((row) => ({
-      ...row,
-      principal: fromMinor(row.principal, currency),
-      interest: fromMinor(row.interest, currency),
-      totalDue: fromMinor(row.totalDue, currency),
-    }));
-  } catch (error) {
-    // The interest alone can overflow, even when the total fits
-    if (error instanceof RangeError) {
-      throw new BadRequestException('Installment amounts are out of range');
-    }
-    throw error;
-  }
-}
-
-/**
- * Paid rows may come from an earlier split, so the regenerated rows can leave
- * the plan above or below its total. Settles the difference on the unpaid rows,
- * from the last one backwards, without taking any principal below zero.
- */
-function settlePrincipal(
-  rows: InstallmentPayment[],
-  totalAmount: number,
-  currency: string,
-): void {
-  // Paid rows may carry more decimals than the currency has (old JPY plans):
-  // add them as they are and round once, not row by row
-  const paid = rows.reduce(
-    (sum, row) => (row.paidAt ? sum + row.principal : sum),
-    0,
-  );
-  let difference = rows.reduce(
-    (left, row) =>
-      row.paidAt ? left : left - toMinor(row.principal, currency),
-    toMinor(totalAmount - paid, currency),
-  );
-
-  for (const row of [...rows].reverse()) {
-    if (difference === 0) break;
-    if (row.paidAt) continue;
-    const current = toMinor(row.principal, currency);
-    const principal = Math.max(0, current + difference);
-    difference -= principal - current;
-    row.principal = fromMinor(principal, currency);
-    row.totalDue = fromMinor(
-      principal + toMinor(row.interest, currency),
-      currency,
-    );
-  }
+/** Changing between currencies with different decimals rescales the integers. */
+function sameDecimals(a: string, b: string): boolean {
+  return currencyExponent(a) === currencyExponent(b);
 }
 
 @Injectable()
 export class ExpensesService {
+  private readonly logger = new Logger(ExpensesService.name);
+
   constructor(
     @InjectModel(Expense.name)
     private readonly expenseModel: Model<ExpenseDocument>,
@@ -142,7 +69,7 @@ export class ExpensesService {
     const common = {
       userId,
       categoryId: dto.categoryId,
-      currency: dto.currency ?? 'USD',
+      currency: dto.currency ?? DEFAULT_CURRENCY,
       notes: dto.notes,
     };
 
@@ -152,7 +79,7 @@ export class ExpensesService {
       const date = new Date(dto.date);
       const doc = new (this.discriminatorModel('simple'))({
         ...common,
-        amount: dto.amount,
+        amountMinor: dto.amountMinor,
         date,
       });
       saved = await doc.save();
@@ -161,7 +88,7 @@ export class ExpensesService {
       const doc = new (this.discriminatorModel('recurring'))({
         ...common,
         description: dto.description,
-        amount: dto.amount,
+        amountMinor: dto.amountMinor,
         date: startDate,
         frequency: dto.frequency,
         startDate,
@@ -174,9 +101,8 @@ export class ExpensesService {
       // installment
       const startDate = new Date(dto.startDate);
       const interestType = dto.interestType ?? 'none';
-      const schedule = buildStoredSchedule(
-        dto.totalAmount,
-        common.currency,
+      const schedule = buildAmortizationSchedule(
+        dto.totalAmountMinor,
         dto.numInstallments,
         dto.interestRate ?? 0,
         interestType,
@@ -185,13 +111,11 @@ export class ExpensesService {
       const doc = new (this.discriminatorModel('installment'))({
         ...common,
         description: dto.description,
-        amount: dto.totalAmount,
+        amountMinor: dto.totalAmountMinor,
         date: startDate,
-        totalAmount: dto.totalAmount,
+        totalAmountMinor: dto.totalAmountMinor,
         numInstallments: dto.numInstallments,
-        installmentAmount:
-          schedule[0]?.totalDue ??
-          round2(dto.totalAmount / dto.numInstallments),
+        installmentAmountMinor: schedule[0].totalDueMinor,
         interestRate: dto.interestRate,
         interestType,
         startDate,
@@ -267,12 +191,27 @@ export class ExpensesService {
       await this.categoriesService.findOneForUser(dto.categoryId, userId);
       expense.categoryId = dto.categoryId;
     }
+    if (
+      dto.currency !== undefined &&
+      !sameDecimals(dto.currency, expense.currency)
+    ) {
+      if (expense.type === 'installment') {
+        throw new BadRequestException(
+          'A plan cannot change to a currency with different decimals',
+        );
+      }
+      if (!('amountMinor' in dto) || dto.amountMinor === undefined) {
+        throw new BadRequestException(
+          'Send amountMinor when changing to a currency with different decimals',
+        );
+      }
+    }
     if (dto.currency !== undefined) expense.currency = dto.currency;
     if (dto.notes !== undefined) expense.notes = dto.notes;
 
     if (expense.type === 'simple') {
-      if ('amount' in dto && dto.amount !== undefined) {
-        expense.amount = dto.amount;
+      if ('amountMinor' in dto && dto.amountMinor !== undefined) {
+        expense.amountMinor = dto.amountMinor;
       }
       if ('date' in dto && dto.date !== undefined) {
         expense.date = new Date(dto.date);
@@ -283,8 +222,8 @@ export class ExpensesService {
       if ('description' in dto && dto.description !== undefined) {
         expense.description = dto.description;
       }
-      if ('amount' in dto && dto.amount !== undefined) {
-        expense.amount = dto.amount;
+      if ('amountMinor' in dto && dto.amountMinor !== undefined) {
+        expense.amountMinor = dto.amountMinor;
       }
       if ('frequency' in dto && dto.frequency !== undefined) {
         expense.frequency = dto.frequency;
@@ -317,45 +256,22 @@ export class ExpensesService {
         expense.interestType = dto.interestType;
       }
 
-      if (changingInterest && expense.totalAmount && expense.numInstallments) {
-        expense.paymentSchedule = this.rebuildInstallmentSchedule(expense);
-        expense.installmentAmount =
-          expense.paymentSchedule[0]?.totalDue ?? expense.installmentAmount;
+      if (changingInterest && expense.paymentSchedule?.length) {
+        expense.paymentSchedule = rescheduleRemaining(
+          expense.paymentSchedule,
+          expense.totalAmountMinor!,
+          expense.interestRate ?? 0,
+          expense.interestType ?? 'none',
+        );
+        expense.installmentAmountMinor =
+          expense.paymentSchedule.find((row) => !row.paidAt)?.totalDueMinor ??
+          expense.installmentAmountMinor;
       }
     }
 
     const saved = await expense.save();
     this.realtimeGateway.emitExpenseUpdated(userId, saved);
     return saved;
-  }
-
-  /** Rebuilds the schedule for not-yet-paid installments, preserving paid ones. */
-  private rebuildInstallmentSchedule(
-    expense: AnyExpenseDocument,
-  ): InstallmentPayment[] {
-    const newSchedule = buildStoredSchedule(
-      expense.totalAmount!,
-      expense.currency ?? 'USD',
-      expense.numInstallments!,
-      expense.interestRate ?? 0,
-      expense.interestType ?? 'none',
-      expense.startDate!,
-    );
-    const existingByNumber = new Map(
-      (expense.paymentSchedule ?? []).map((row) => [
-        row.installmentNumber,
-        row,
-      ]),
-    );
-
-    const rows = newSchedule.map((row) => {
-      const existing = existingByNumber.get(row.installmentNumber);
-      return existing?.paidAt ? existing : row;
-    });
-    if (rows.some((row) => row.paidAt)) {
-      settlePrincipal(rows, expense.totalAmount!, expense.currency ?? 'USD');
-    }
-    return rows;
   }
 
   async softDelete(id: string, userId: string): Promise<AnyExpenseDocument> {
@@ -382,7 +298,7 @@ export class ExpensesService {
     if (!row) throw new NotFoundException('Installment not found');
 
     row.paidAt = new Date();
-    row.paidAmount = dto.paidAmount ?? row.totalDue;
+    row.paidAmountMinor = dto.paidAmountMinor ?? row.totalDueMinor;
     const saved = await expense.save();
     this.realtimeGateway.emitInstallmentPaid(userId, saved);
     return saved;
@@ -442,13 +358,24 @@ export class ExpensesService {
       })
       .exec();
 
+    let processed = 0;
     for (const expense of due as AnyExpenseDocument[]) {
-      this.advanceRecurringExpense(expense);
-      const saved = await expense.save();
-      this.realtimeGateway.emitExpenseUpdated(saved.userId, saved);
+      // One invalid document must not hold back everyone else's
+      try {
+        this.advanceRecurringExpense(expense);
+        const saved = await expense.save();
+        this.realtimeGateway.emitExpenseUpdated(saved.userId, saved);
+        processed += 1;
+      } catch (error) {
+        this.logger.error(
+          `Could not advance recurring expense ${String(expense._id)}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
     }
 
-    return due.length;
+    return processed;
   }
 
   async findUpcomingRecurring(

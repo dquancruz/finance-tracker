@@ -6,7 +6,7 @@ import type { IInstallmentExpense } from '@finance-tracker/shared';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { useExpenses } from '@/lib/hooks/use-expenses';
 import { formatCurrency } from '@/lib/format';
-import { sumConvertedDecimals } from '@finance-tracker/finance-utils';
+import { sumConvertedAmounts } from '@finance-tracker/finance-utils';
 import { useExchangeRates } from '@/lib/hooks/use-exchange-rates';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { summarizeInstallment } from '@/lib/installment-summary';
@@ -36,11 +36,11 @@ export default function InstallmentsPage() {
       expense,
       summary: summarizeInstallment(expense),
     }));
-    const currencies = new Set(plans.map((plan) => plan.currency ?? 'USD'));
-    const converted = sumConvertedDecimals(
+    const currencies = new Set(plans.map((plan) => plan.currency));
+    const converted = sumConvertedAmounts(
       withSummary.map(({ expense, summary }) => ({
-        amount: summary.remainingBalance,
-        currency: expense.currency ?? 'USD',
+        amount: summary.remainingBalanceMinor,
+        currency: expense.currency,
       })),
       preferredCurrency,
       rates,
@@ -126,7 +126,7 @@ export default function InstallmentsPage() {
               </p>
               <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
                 {unconvertedCount > 0
-                  ? `Some plan balances could not be converted to ${preferredCurrency}`
+                  ? `Not included: ${unconvertedCount} plan(s) that could not be converted to ${preferredCurrency}`
                   : hasMixedCurrencies
                     ? `Converted to ${preferredCurrency} across all plans`
                     : 'Across all installment plans'}

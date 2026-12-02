@@ -4,6 +4,15 @@
  */
 export type Money = { amountMinor: number; currency: string };
 
+/** Currency of new users and documents. */
+export const DEFAULT_CURRENCY = 'GTQ';
+
+/** Largest amount accepted from a client: 10^12 minor units. */
+export const MAX_AMOUNT_MINOR = 1_000_000_000_000;
+export const MAX_INSTALLMENTS = 600;
+/** Annual rate as a fraction: 10 means 1000 %. */
+export const MAX_INTEREST_RATE = 10;
+
 /** ISO 4217 currencies whose minor unit exponent is not 2. */
 const NON_DEFAULT_EXPONENTS: Readonly<Record<string, number>> = {
   BIF: 0, CLP: 0, DJF: 0, GNF: 0, ISK: 0, JPY: 0, KMF: 0, KRW: 0, PYG: 0,

@@ -1,20 +1,17 @@
-import { DEFAULT_CURRENCY, getCurrencyOption } from './currencies';
+import { DEFAULT_CURRENCY, formatMoney, fromMinor } from '@finance-tracker/finance-utils';
 
-/** Formats a number as currency using the given ISO 4217 currency code. */
-export function formatCurrency(amount: number, currency = 'USD'): string {
-  const code = getCurrencyOption(currency)?.code ?? DEFAULT_CURRENCY;
+/**
+ * Formats an amount in minor units, with the decimals of its currency.
+ * Anything that is not an exact amount shows as a dash, never as zero.
+ */
+export function formatCurrency(amountMinor: number, currency = DEFAULT_CURRENCY): string {
+  if (!Number.isSafeInteger(amountMinor)) return '—';
+  const code = currency.toUpperCase();
   try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: code,
-      maximumFractionDigits: 2,
-    }).format(amount);
+    // es-GT writes quetzales as "Q"
+    return formatMoney({ amountMinor, currency: code }, code === 'GTQ' ? 'es-GT' : 'en-US');
   } catch {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: DEFAULT_CURRENCY,
-      maximumFractionDigits: 2,
-    }).format(amount);
+    return `${fromMinor(amountMinor, code)} ${code}`;
   }
 }
 

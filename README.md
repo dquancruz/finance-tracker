@@ -30,6 +30,11 @@ budgets and real-time analytics.
 
 ---
 
+Amounts are stored and sent as integers in each currency's ISO 4217 minor unit
+(`amountMinor`, `budgetLimitMinor`, …), and new users default to `GTQ`. If your
+database has older decimal amounts, run the
+[money migration](docs/deployment/money-migration.md) before starting the API.
+
 ## Tech Stack
 
 | Layer            | Technology                                              |
