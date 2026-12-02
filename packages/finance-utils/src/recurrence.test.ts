@@ -1,5 +1,6 @@
 import {
   addMonths,
+  calendarDayEnd,
   calendarToday,
   computeNextDueDate,
   daysUntilDue,
@@ -49,6 +50,11 @@ describe('relative to today', () => {
 
   it('takes today from the clock of the machine', () => {
     expect(calendarToday().toISOString()).toBe('2026-11-30T00:00:00.000Z');
+  });
+
+  it('ends a day at its last instant', () => {
+    expect(calendarDayEnd().toISOString()).toBe('2026-11-30T23:59:59.999Z');
+    expect(calendarDayEnd(3).toISOString()).toBe('2026-12-03T23:59:59.999Z');
   });
 
   it.each([

@@ -15,6 +15,15 @@ export function calendarToday(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 }
 
+/**
+ * Last instant of the day `daysAhead` from today. Due dates are compared with
+ * this and not with midnight, so that one stored with a time of day still counts
+ * on its own day.
+ */
+export function calendarDayEnd(daysAhead = 0): Date {
+  return new Date(calendarToday().getTime() + (daysAhead + 1) * DAY_MS - 1);
+}
+
 export function addMonths(date: Date, months: number): Date {
   const d = new Date(date);
   const originalDay = d.getUTCDate();

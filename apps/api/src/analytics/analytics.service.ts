@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
   convertCurrency,
+  calendarDayEnd,
   calendarToday,
   daysUntilDue,
   DEFAULT_CURRENCY,
@@ -277,8 +278,7 @@ export class AnalyticsService {
     displayCurrency = DEFAULT_CURRENCY as string,
   ): Promise<IUpcomingItem[]> {
     const rates = await this.exchangeRatesService.getRates();
-    const cutoff = calendarToday();
-    cutoff.setUTCDate(cutoff.getUTCDate() + withinDays);
+    const cutoff = calendarDayEnd(withinDays);
 
     const [recurring, installments] = await Promise.all([
       this.expenseModel

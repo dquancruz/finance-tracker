@@ -534,7 +534,42 @@ describe('ExpensesService', () => {
 
       expect(modelMock.find).toHaveBeenCalledWith(
         expect.objectContaining({
-          nextDueDate: { $lte: new Date('2026-11-30T00:00:00Z') },
+          nextDueDate: { $lte: new Date('2026-11-30T23:59:59.999Z') },
+        }),
+      );
+    });
+
+    it.each(['2026-11-30', '2026-11-30T06:00:00Z'])(
+      'advances a charge due today (%s)',
+      async (due) => {
+        const doc = {
+          ...buildDoc({ type: 'recurring', frequency: 'monthly' }),
+          nextDueDate: new Date(due),
+          save: jest.fn(),
+        };
+        doc.save.mockResolvedValue(doc);
+        modelMock.find.mockReturnValue({
+          exec: jest.fn().mockResolvedValue([doc]),
+        });
+
+        await service.processDueRecurringExpenses();
+
+        expect(doc.nextDueDate.toISOString().slice(0, 10)).toBe('2026-12-30');
+      },
+    );
+
+    it('bounds upcoming recurring charges by calendar days', async () => {
+      modelMock.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([]),
+        }),
+      });
+
+      await service.findUpcomingRecurring('user-1', 3);
+
+      expect(modelMock.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nextDueDate: { $lte: new Date('2026-12-03T23:59:59.999Z') },
         }),
       );
     });

@@ -91,6 +91,7 @@ CORS_ORIGIN=
 # ADMIN_EMAIL=
 # ADMIN_PASSWORD=
 # ADMIN_NAME=
+# TZ=America/Guatemala   (whose calendar decides "today")
 ```
 
 `apps/web/.env.local` (from `apps/web/.env.example`):

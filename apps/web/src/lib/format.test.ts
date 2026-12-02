@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatCurrency,
   formatDate,
+  formatInstantDate,
   toDateInputValue,
   todayInputValue,
 } from './format';
@@ -58,5 +59,12 @@ describe('todayInputValue', () => {
 
   it('pads month and day', () => {
     expect(todayInputValue(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+});
+
+describe('formatInstantDate', () => {
+  it('shows the day on the clock of the person', () => {
+    // paid at 19:30 on Dec 1 in Guatemala
+    expect(formatInstantDate('2026-12-02T01:30:00.000Z')).toBe('Dec 1, 2026');
   });
 });

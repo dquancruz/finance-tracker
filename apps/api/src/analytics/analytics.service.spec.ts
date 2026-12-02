@@ -562,14 +562,73 @@ describe('AnalyticsService', () => {
       expect(budget?.spentMinor).toBe(320);
     });
 
+    it('bounds a yearly budget by the 1st of January', async () => {
+      stored.push(expense('2027-01-01', 50000));
+      categoriesServiceMock.findAllForUser.mockResolvedValue([
+        buildCategory({
+          budgetLimitMinor: 100000,
+          budgetCurrency: 'USD',
+          budgetPeriod: 'yearly',
+        }),
+      ]);
+
+      const [budget] = await service.getBudgetStatus(
+        'user-1',
+        undefined,
+        'USD',
+      );
+      stored.pop();
+
+      // 2026 only: neither 2025-12-31 nor 2027-01-01
+      expect(budget?.spentMinor).toBe(4320);
+    });
+
+    it('keeps the upcoming window to whole calendar days', async () => {
+      // 20:00 on Nov 30 in Guatemala
+      jest.setSystemTime(new Date('2026-12-01T02:00:00Z'));
+      const row = (n: number, date: string) => ({
+        installmentNumber: n,
+        dueDate: new Date(date),
+        totalDueMinor: 100,
+      });
+      expenseModelMock.find
+        .mockReset()
+        .mockReturnValueOnce({ exec: () => Promise.resolve([]) })
+        .mockReturnValueOnce({
+          exec: () =>
+            Promise.resolve([
+              {
+                _id: { toString: () => 'plan' },
+                currency: 'USD',
+                paymentSchedule: [row(1, '2026-12-03'), row(2, '2026-12-04')],
+              },
+            ]),
+        });
+
+      const result = await service.getUpcomingPayments('user-1', 3, 'USD');
+
+      expect(result.map((i) => i.daysUntilDue)).toEqual([3]);
+      expect(expenseModelMock.find).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          nextDueDate: { $lte: new Date('2026-12-03T23:59:59.999Z') },
+        }),
+      );
+    });
+
     it('stays in the month of the server clock on its last evening', async () => {
       // 20:00 on Jan 31 in Guatemala, already February in UTC
       jest.setSystemTime(new Date('2026-02-01T02:00:00Z'));
+
+      categoriesServiceMock.findAllForUser.mockResolvedValue([
+        buildCategory({ budgetLimitMinor: 1000, budgetCurrency: 'USD' }),
+      ]);
 
       const result = await service.getSummary('user-1', 'USD');
 
       expect(result.totalThisMonthMinor).toBe(320);
       expect(result.monthlyTrends.at(-1)?.month).toBe('2026-01');
+      expect(result.budgetStatus[0]?.spentMinor).toBe(320);
     });
   });
 });
