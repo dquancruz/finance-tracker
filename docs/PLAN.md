@@ -265,6 +265,11 @@ Alcance del MVP en cualquiera de los dos casos:
 - Inicio, nuevo movimiento, deudas y metas.
 - Notificaciones de próximos pagos vía APNs (agrega en la API el registro de device tokens).
 
+**Zona horaria por usuario** (la necesita la app, que no puede depender del reloj del servidor):
+- `User.timezone` (IANA, por defecto `America/Guatemala`).
+- "Hoy", "este mes", los vencimientos y las alertas se calculan con la zona del usuario. Las fechas siguen guardadas como días de calendario (medianoche UTC).
+- Hasta entonces decide el reloj del servidor (`TZ=America/Guatemala` en Railway).
+
 ---
 
 ## Fase 7 (futuro): Inversiones
