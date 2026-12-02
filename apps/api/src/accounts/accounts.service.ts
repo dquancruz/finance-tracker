@@ -89,30 +89,59 @@ export class AccountsService {
     return this.withBalance(await this.findOwned(id, userId));
   }
 
+  /**
+   * One atomic write, so that concurrent edits cannot leave a limit on an
+   * account that is not a credit card: setting a limit without a type only
+   * matches while the account is still a card, and changing to another type
+   * removes the limit in the same operation.
+   */
   async update(
     id: string,
     userId: string,
     dto: UpdateAccountDto,
   ): Promise<IAccountWithBalance> {
-    const account = await this.findOwned(id, userId);
     const { archived, ...fields } = dto;
-
-    const type = fields.type ?? account.type;
-    if (fields.creditLimitMinor != null && type !== 'credit_card') {
+    const settingLimit = fields.creditLimitMinor != null;
+    if (settingLimit && fields.type && fields.type !== 'credit_card') {
       throw new BadRequestException(CREDIT_LIMIT_ERROR);
     }
 
     // A transformed DTO has every declared field, undefined when not sent
+    const set: Record<string, unknown> = {};
+    const unset: Record<string, 1> = {};
     for (const [key, value] of Object.entries(fields)) {
-      if (value !== undefined) account.set(key, value ?? undefined);
+      if (value === null) unset[key] = 1;
+      else if (value !== undefined) set[key] = value;
     }
-    if (type !== 'credit_card') account.set('creditLimitMinor', undefined);
+    if (fields.type && fields.type !== 'credit_card')
+      unset.creditLimitMinor = 1;
+    if (archived === false) unset.archivedAt = 1;
 
-    // Archiving again keeps the original date
-    if (archived === true) account.archivedAt ??= new Date();
-    if (archived === false) account.set('archivedAt', undefined);
+    const filter: QueryFilter<AccountDocument> = {
+      _id: id,
+      userId,
+      deletedAt: { $exists: false },
+    };
+    if (settingLimit && !fields.type) filter.type = 'credit_card';
 
-    return this.withBalance(await account.save());
+    const account = await this.accountModel
+      .findOneAndUpdate(
+        filter,
+        {
+          $set: set,
+          $unset: unset,
+          // $min keeps the original date when archiving again
+          ...(archived === true && { $min: { archivedAt: new Date() } }),
+        },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+    if (!account) {
+      // Either there is no such account (404) or it is not a card
+      await this.findOwned(id, userId);
+      throw new BadRequestException(CREDIT_LIMIT_ERROR);
+    }
+    return this.withBalance(account);
   }
 
   async softDelete(id: string, userId: string): Promise<IAccountWithBalance> {

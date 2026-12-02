@@ -45,13 +45,17 @@ const update = (body: object) => plainToInstance(UpdateAccountDto, body);
 
 describe('AccountsService', () => {
   let service: AccountsService;
-  let model: jest.Mock & { find: jest.Mock; findOne: jest.Mock };
+  let model: jest.Mock & {
+    find: jest.Mock;
+    findOne: jest.Mock;
+    findOneAndUpdate: jest.Mock;
+  };
 
   beforeEach(async () => {
     // A new document gets only what the service gives it, plus the defaults
     model = Object.assign(
       jest.fn((fields: Record<string, unknown>) => saving(fields)),
-      { find: jest.fn(), findOne: jest.fn() },
+      { find: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn() },
     );
     const module = await Test.createTestingModule({
       providers: [
@@ -118,18 +122,34 @@ describe('AccountsService', () => {
   });
 
   describe('writes on an account that is not a live one of the caller', () => {
-    it.each([
-      ['update', () => service.update(ID.a, 'user-2', update({ name: 'x' }))],
-      ['softDelete', () => service.softDelete(ID.a, 'user-2')],
-    ])('%s looks it up by owner and answers 404', async (_, write) => {
+    const owned = {
+      _id: ID.a,
+      userId: 'user-2',
+      deletedAt: { $exists: false },
+    };
+
+    it('update only matches by owner and answers 404', async () => {
+      model.findOneAndUpdate.mockReturnValue(query(null));
       stored(null);
 
-      await expect(write()).rejects.toThrow(NotFoundException);
-      expect(model.findOne).toHaveBeenCalledWith({
-        _id: ID.a,
-        userId: 'user-2',
-        deletedAt: { $exists: false },
-      });
+      await expect(
+        service.update(ID.a, 'user-2', update({ name: 'x' })),
+      ).rejects.toThrow(NotFoundException);
+      expect(model.findOneAndUpdate).toHaveBeenCalledWith(
+        owned,
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(model.findOne).toHaveBeenCalledWith(owned);
+    });
+
+    it('softDelete looks it up by owner and answers 404', async () => {
+      stored(null);
+
+      await expect(service.softDelete(ID.a, 'user-2')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(model.findOne).toHaveBeenCalledWith(owned);
     });
   });
 
@@ -213,77 +233,99 @@ describe('AccountsService', () => {
   });
 
   describe('update', () => {
-    it("keeps a card's limit when something else changes", async () => {
-      const doc = buildDoc({ type: 'credit_card', creditLimitMinor: 900 });
-      stored(doc);
+    const owned = {
+      _id: ID.a,
+      userId: 'user-1',
+      deletedAt: { $exists: false },
+    };
 
-      await service.update(ID.a, 'user-1', update({ name: 'Visa Oro' }));
+    /** The filter and the changes of the single write. */
+    const write = async (body: object) => {
+      model.findOneAndUpdate.mockReturnValue(query(buildDoc()));
+      await service.update(ID.a, 'user-1', update(body));
+      const [filter, changes, options] = model.findOneAndUpdate.mock
+        .calls[0] as [object, Record<string, object>, object];
+      expect(options).toEqual({
+        returnDocument: 'after',
+        runValidators: true,
+      });
+      return { filter, changes };
+    };
 
-      expect(doc).toMatchObject({ name: 'Visa Oro', creditLimitMinor: 900 });
-    });
+    it('writes only what was sent and unsets what was sent as null', async () => {
+      const { filter, changes } = await write({
+        name: 'Visa Oro',
+        institution: null,
+      });
 
-    it("changes a card's limit", async () => {
-      const doc = buildDoc({ type: 'credit_card', creditLimitMinor: 900 });
-      stored(doc);
-
-      await service.update(ID.a, 'user-1', update({ creditLimitMinor: 1200 }));
-
-      expect(doc.creditLimitMinor).toBe(1200);
-    });
-
-    it('archives a live account', async () => {
-      const doc = buildDoc();
-      stored(doc);
-
-      await service.update(ID.a, 'user-1', update({ archived: true }));
-
-      expect(doc.archivedAt).toBeInstanceOf(Date);
-    });
-
-    it('changes only what was sent and clears what was sent as null', async () => {
-      const doc = buildDoc({ institution: 'BI', color: '#000000' });
-      stored(doc);
-
-      await service.update('acc-1', 'user-1', update({ institution: null }));
-
-      expect(doc).toMatchObject({
-        name: 'Wallet',
-        color: '#000000',
-        openingBalanceMinor: 500,
-        institution: undefined,
+      expect(filter).toEqual(owned);
+      // neither the type nor the limit is written from an earlier read
+      expect(changes).toEqual({
+        $set: { name: 'Visa Oro' },
+        $unset: { institution: 1 },
       });
     });
 
-    it('drops the credit limit when the account stops being a card', async () => {
-      const doc = buildDoc({ type: 'credit_card', creditLimitMinor: 900 });
-      stored(doc);
+    it('only sets a limit while the account is still a card', async () => {
+      const { filter, changes } = await write({ creditLimitMinor: 1200 });
 
-      await service.update('acc-1', 'user-1', update({ type: 'savings' }));
-
-      expect(doc.creditLimitMinor).toBeUndefined();
+      expect(filter).toEqual({ ...owned, type: 'credit_card' });
+      expect(changes.$set).toEqual({ creditLimitMinor: 1200 });
     });
 
-    it('rejects a credit limit on anything but a credit card', async () => {
-      const doc = buildDoc();
-      stored(doc);
+    it('can turn an account into a card with its limit', async () => {
+      const { filter, changes } = await write({
+        type: 'credit_card',
+        creditLimitMinor: 1200,
+      });
+
+      expect(filter).toEqual(owned);
+      expect(changes).toEqual({
+        $set: { type: 'credit_card', creditLimitMinor: 1200 },
+        $unset: {},
+      });
+    });
+
+    it('drops the limit in the same write that changes the type', async () => {
+      const { changes } = await write({ type: 'savings' });
+
+      expect(changes).toEqual({
+        $set: { type: 'savings' },
+        $unset: { creditLimitMinor: 1 },
+      });
+    });
+
+    it('archives keeping an earlier date', async () => {
+      const { changes } = await write({ archived: true });
+
+      const { archivedAt } = changes.$min as { archivedAt: Date };
+      expect(archivedAt).toBeInstanceOf(Date);
+    });
+
+    it('unarchives', async () => {
+      const { changes } = await write({ archived: false });
+
+      expect(changes).toEqual({ $set: {}, $unset: { archivedAt: 1 } });
+    });
+
+    it('rejects a limit sent along with another type without writing', async () => {
+      await expect(
+        service.update(
+          ID.a,
+          'user-1',
+          update({ type: 'savings', creditLimitMinor: 1 }),
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('answers 400 to a limit on an account that is not a card', async () => {
+      model.findOneAndUpdate.mockReturnValue(query(null));
+      stored(buildDoc());
 
       await expect(
-        service.update('acc-1', 'user-1', update({ creditLimitMinor: 1 })),
+        service.update(ID.a, 'user-1', update({ creditLimitMinor: 1 })),
       ).rejects.toThrow(BadRequestException);
-      // spying an existing spy returns it
-      expect(jest.spyOn(doc, 'save')).not.toHaveBeenCalled();
-    });
-
-    it('archives once, keeping the first date, and unarchives', async () => {
-      const first = new Date('2026-01-01');
-      const doc = buildDoc({ archivedAt: first });
-      stored(doc);
-
-      await service.update('acc-1', 'user-1', update({ archived: true }));
-      expect(doc.archivedAt).toEqual(first);
-
-      await service.update('acc-1', 'user-1', update({ archived: false }));
-      expect(doc.archivedAt).toBeUndefined();
     });
   });
 
