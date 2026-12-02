@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.0] - 2026-12-02
+
+- feat(shared,api): deudas con pagos y resumen (PR-2.3) (#75)
+
+
 ## [0.13.0] - 2026-12-02
 
 - feat(shared,api): transacciones y reglas recurrentes (PR-2.2) (#74)
