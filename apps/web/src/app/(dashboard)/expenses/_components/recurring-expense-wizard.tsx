@@ -5,7 +5,7 @@ import { computeNextDueDate } from '@finance-tracker/finance-utils';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CurrencySelect } from '@/components/currency-select';
-import { formatCurrency, formatDate, toDateInputValue } from '@/lib/format';
+import { formatCurrency, formatDate, todayInputValue } from '@/lib/format';
 import { amountStep, parseAmount } from '@/lib/money-input';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
@@ -60,7 +60,7 @@ export function RecurringExpenseWizard({ onSubmit }: RecurringExpenseWizardProps
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
-  const [startDate, setStartDate] = useState(toDateInputValue(new Date()));
+  const [startDate, setStartDate] = useState(todayInputValue());
   const [endDate, setEndDate] = useState('');
 
   const preview = useMemo(

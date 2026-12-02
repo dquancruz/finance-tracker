@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { CurrencySelect } from '@/components/currency-select';
-import { toDateInputValue } from '@/lib/format';
+import { toDateInputValue, todayInputValue } from '@/lib/format';
 import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { CategorySelect } from './category-select';
@@ -35,7 +35,7 @@ export function SimpleExpenseForm({
     toAmountInput(initial?.amountMinor, initial?.currency ?? preferredCurrency),
   );
   const [date, setDate] = useState(
-    initial?.date ? toDateInputValue(initial.date) : toDateInputValue(new Date()),
+    initial?.date ? toDateInputValue(initial.date) : todayInputValue(),
   );
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [error, setError] = useState<string | null>(null);

@@ -31,3 +31,25 @@ export function toDateInputValue(date: string | Date): string {
   const d = typeof date === 'string' ? new Date(date) : date;
   return d.toISOString().slice(0, 10);
 }
+
+/**
+ * The day of a moment in time (when something was paid), on the person's clock.
+ * `formatDate` is for calendar dates and would show the UTC day.
+ */
+export function formatInstantDate(instant: string | Date): string {
+  return new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(instant));
+}
+
+/**
+ * Today for a date input, on the person's own clock. `toDateInputValue` reads
+ * the UTC date, which is right for stored dates but is already tomorrow in the
+ * evening behind UTC.
+ */
+export function todayInputValue(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
