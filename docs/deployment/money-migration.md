@@ -55,6 +55,13 @@ las cuotas cuyo día del mes cambia entre fechas (por ejemplo, del 1 al 31), se�
 cálculos hechos con un servidor detrás de UTC. Solo lee: ni el dry-run ni `--apply`
 corrigen fechas. Los casos que probablemente sean solo fin de mes van marcados.
 
+## Aviso de tasas
+
+También se listan (`RATE`) los planes en cuotas con tasa de interés mayor que 1. La
+tasa se guarda como fracción (0.05 es 5 %), así que probablemente se escribió "5"
+queriendo decir 5 %. Solo lee: ni el dry-run ni `--apply` cambian la tasa ni
+recalculan las cuotas.
+
 ## Volver atrás
 
 `mongorestore --drop --uri="$MONGODB_URI" backup-antes-de-minor-units` y despliega
