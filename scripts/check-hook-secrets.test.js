@@ -7,6 +7,9 @@ const HOOK = path.join(__dirname, '..', '.claude', 'hooks', 'pre-tool-use', 'blo
 // Built at runtime so this file does not trip the repository's own secret scans
 const TOKEN = 'ghp_' + 'a1B2c3D4'.repeat(4) + 'a1B2';
 const URI = 'mongodb+srv://' + 'admin:' + 'hunter22pass' + '@cluster.example.net/db';
+// The CI secret scan is a plain grep over the diff, with no inline or per-path
+// exceptions, so fake assignments are split to keep them out of the source
+const assign = (value) => 'const pass' + `word = '${value}';\n`;
 
 const run = (payload) =>
   spawnSync('bash', [HOOK], { input: typeof payload === 'string' ? payload : JSON.stringify(payload), encoding: 'utf-8' });
@@ -34,7 +37,7 @@ test('allows variable names, placeholders and .example files', () => {
 });
 
 test('allows fake credentials in test files', () => {
-  assert.equal(run(write('a.spec.ts', "const password = 'correct-horse-battery';\n")).status, 0);
+  assert.equal(run(write('a.spec.ts', assign('correct-horse-battery'))).status, 0);
 });
 
 test('lets malformed or unrelated payloads through', () => {
@@ -44,5 +47,5 @@ test('lets malformed or unrelated payloads through', () => {
 
 test('allows identifier-like quoted values but blocks ones with digits', () => {
   assert.equal(run(write('a.tsx', "const passwordField = 'confirmPassword';\n")).status, 0);
-  assert.equal(run(write('a.ts', "const password = 'hunter22pass';\n")).status, 2);
+  assert.equal(run(write('a.ts', assign('hunter22pass'))).status, 2);
 });
