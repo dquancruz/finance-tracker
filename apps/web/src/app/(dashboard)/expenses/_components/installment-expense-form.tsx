@@ -6,7 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { CurrencySelect } from '@/components/currency-select';
 import { toDateInputValue, todayInputValue } from '@/lib/format';
-import { parsePercent, toPercentInput } from '@/lib/interest-input';
+import { rateToSubmit, toPercentInput } from '@/lib/interest-input';
 import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { CategorySelect } from './category-select';
@@ -84,8 +84,7 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
       if (!Number.isInteger(installments) || installments < 1 || installments > MAX_INSTALLMENTS) {
         return setError(`Number of installments must be a whole number from 1 to ${MAX_INSTALLMENTS}.`);
       }
-      // the rate is ignored, and its input disabled, without interest
-      const parsedRate = parsePercent(interestType === 'none' ? '' : interestRate);
+      const parsedRate = rateToSubmit(interestType, interestRate);
       if ('error' in parsedRate) return setError(parsedRate.error);
 
       setPending(true);
@@ -111,10 +110,7 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
     }
 
     if (!description.trim()) return setError('Description is required.');
-    const parsedRate = parsePercent(
-      interestType === 'none' ? '' : interestRate,
-      initial?.interestRate,
-    );
+    const parsedRate = rateToSubmit(interestType, interestRate, initial?.interestRate);
     if ('error' in parsedRate) return setError(parsedRate.error);
 
     setPending(true);
@@ -230,7 +226,7 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
             id="inst-interest-rate"
             type="number"
             min={0}
-            step="0.01"
+            step="any"
             disabled={interestType === 'none'}
             value={interestRate}
             onChange={(e) => setInterestRate(e.target.value)}

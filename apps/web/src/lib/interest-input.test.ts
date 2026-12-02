@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePercent, toPercentInput } from './interest-input';
+import { parsePercent, rateToSubmit, toPercentInput } from './interest-input';
 
 describe('parsePercent', () => {
   it.each([
@@ -50,5 +50,35 @@ describe('toPercentInput', () => {
 
   it('is empty without a rate', () => {
     expect(toPercentInput(undefined)).toBe('');
+  });
+});
+
+describe('rateToSubmit', () => {
+  it('sends a typed percentage as a fraction', () => {
+    expect(rateToSubmit('compound', '18')).toEqual({ rate: 0.18 });
+  });
+
+  it('sends no rate without interest, whatever is left in the input', () => {
+    expect(rateToSubmit('none', '18', 0.18)).toEqual({ rate: undefined });
+  });
+
+  it('asks for a rate instead of silently keeping the old one', () => {
+    expect(rateToSubmit('simple', '', 0.18)).toEqual({
+      error: expect.stringContaining('Enter the annual interest rate'),
+    });
+  });
+
+  it('keeps an untouched rate exact', () => {
+    const stored = 0.123456789012;
+
+    expect(rateToSubmit('simple', toPercentInput(stored), stored)).toEqual({
+      rate: stored,
+    });
+  });
+
+  it('reports a stored rate that is over the limit', () => {
+    expect(rateToSubmit('simple', '1800', 18)).toEqual({
+      error: expect.stringContaining('cannot exceed'),
+    });
   });
 });
