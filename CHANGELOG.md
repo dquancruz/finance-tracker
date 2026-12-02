@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.12.0] - 2026-12-02
+
+- feat(shared,api): cuentas con saldo derivado (PR-2.1) (#73)
+
+
 ## [0.11.3] - 2026-12-02
 
 - fix(web): pedir la tasa de interés en porcentaje (#72)
