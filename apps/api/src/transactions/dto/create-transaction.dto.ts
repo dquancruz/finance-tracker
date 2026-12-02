@@ -3,15 +3,8 @@ import {
   TRANSACTION_TYPES,
   type TransactionType,
 } from '@finance-tracker/shared';
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsIn, IsInt, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsObjectIdField } from '../../common/object-id-field';
 import { IsCalendarDate } from '../../common/calendar-date';
 import { IfSent } from '../../common/if-sent';
 
@@ -23,7 +16,7 @@ export class TransactionFieldsDto {
   @IsIn(TRANSACTION_TYPES)
   type: TransactionType;
 
-  @IsMongoId()
+  @IsObjectIdField()
   accountId: string;
 
   @IsInt()
@@ -32,11 +25,11 @@ export class TransactionFieldsDto {
   amountMinor: number;
 
   @IfSent()
-  @IsMongoId()
+  @IsObjectIdField()
   categoryId?: string;
 
   @IfSent()
-  @IsMongoId()
+  @IsObjectIdField()
   toAccountId?: string;
 
   @IfSent()

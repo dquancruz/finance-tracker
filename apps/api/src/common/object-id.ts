@@ -7,6 +7,7 @@ export class ObjectIdPipe implements PipeTransform<string, string> {
     if (!isObjectIdOrHexString(value)) {
       throw new NotFoundException('Resource not found');
     }
-    return value;
+    // references are matched as strings, always in lower case
+    return value.toLowerCase();
   }
 }

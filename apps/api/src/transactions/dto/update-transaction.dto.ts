@@ -1,20 +1,20 @@
 import { MAX_AMOUNT_MINOR } from '@finance-tracker/finance-utils';
 import {
   IsInt,
-  IsMongoId,
   IsOptional,
   IsString,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsObjectIdField } from '../../common/object-id-field';
 import { IsCalendarDate } from '../../common/calendar-date';
 import { IfSent } from '../../common/if-sent';
 
 /** The type cannot change. `categoryId` and `notes` are cleared with `null`. */
 export class UpdateTransactionDto {
   @IfSent()
-  @IsMongoId()
+  @IsObjectIdField()
   accountId?: string;
 
   @IfSent()
@@ -28,11 +28,11 @@ export class UpdateTransactionDto {
   date?: string;
 
   @IsOptional()
-  @IsMongoId()
+  @IsObjectIdField()
   categoryId?: string | null;
 
   @IfSent()
-  @IsMongoId()
+  @IsObjectIdField()
   toAccountId?: string;
 
   @IfSent()

@@ -1,3 +1,4 @@
+import { calendarDayEnd } from '@finance-tracker/finance-utils';
 import { Logger } from '@nestjs/common';
 import {
   MAX_CATCH_UP,
@@ -69,7 +70,8 @@ describe('RecurringRuleProcessor', () => {
     expect(ruleModel.find).toHaveBeenCalledWith({
       isActive: true,
       deletedAt: { $exists: false },
-      nextDueDate: { $lte: expect.any(Date) as Date },
+      // the end of today, on the faked clock
+      nextDueDate: { $lte: calendarDayEnd() },
     });
   });
 
@@ -153,5 +155,39 @@ describe('RecurringRuleProcessor', () => {
 
     await expect(run(rule())).resolves.toBe(0);
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('carries both sides of a transfer and keeps a deleted category', async () => {
+    const template = {
+      type: 'transfer',
+      accountId: 'gtq',
+      toAccountId: 'usd',
+      amountMinor: 780,
+      toAmountMinor: 100,
+      categoryId: 'gone',
+      notes: 'Savings',
+    };
+
+    await run(rule({ template, nextDueDate: day('2026-11-30') }));
+
+    expect(entries.resolve).toHaveBeenCalledWith('user-1', template, {
+      keptCategoryId: 'gone',
+    });
+    expect(saved).toEqual([expect.objectContaining(template)]);
+  });
+
+  it('counts repeated dates toward the cap', async () => {
+    save.mockRejectedValueOnce({ code: 11000 });
+
+    await expect(
+      run(
+        rule({
+          frequency: 'daily',
+          startDate: day('2026-01-01'),
+          nextDueDate: day('2026-01-01'),
+        }),
+      ),
+    ).resolves.toBe(MAX_CATCH_UP - 1);
+    expect(advancedTo()).toEqual({ nextDueDate: day('2026-04-11') });
   });
 });

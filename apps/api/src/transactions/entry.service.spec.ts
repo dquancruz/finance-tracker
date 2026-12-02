@@ -16,7 +16,9 @@ describe('EntryService', () => {
     })),
   };
   const categories = {
-    findOneForUser: jest.fn((id: string) => Promise.resolve({ kind: id })),
+    findOneForUser: jest.fn((id: string) =>
+      Promise.resolve({ kind: id === 'legacy' ? undefined : id }),
+    ),
   };
   const service = new EntryService(accountModel as never, categories as never);
   const resolve = (
@@ -51,6 +53,11 @@ describe('EntryService', () => {
   it.each([
     ['an unknown account', { accountId: 'nope' }],
     ['an archived account', { accountId: 'old' }],
+    ['an archived destination', { type: 'transfer', toAccountId: 'old' }],
+    [
+      'income in a category without kind',
+      { type: 'income', categoryId: 'legacy' },
+    ],
     ['a destination on an expense', { toAccountId: 'gtq2' }],
     ['an amount received on income', { type: 'income', toAmountMinor: 1 }],
     ['a transfer without destination', { type: 'transfer' }],

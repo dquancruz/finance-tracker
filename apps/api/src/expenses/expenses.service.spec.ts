@@ -357,6 +357,19 @@ describe('ExpensesService', () => {
   });
 
   describe('update', () => {
+    it('does not move to an income category', async () => {
+      const doc = buildDoc({ type: 'simple', currency: 'GTQ' });
+      modelMock.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(doc),
+      });
+      findCategoryForUser.mockResolvedValue({ _id: 'cat-2', kind: 'income' });
+
+      await expect(
+        service.update('exp-1', 'user-1', { categoryId: 'cat-2' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(doc.save).not.toHaveBeenCalled();
+    });
+
     it('does not persist when the new category is not visible to the user', async () => {
       const doc = buildDoc({ type: 'simple', categoryId: 'cat-1' });
       modelMock.findOne.mockReturnValue({

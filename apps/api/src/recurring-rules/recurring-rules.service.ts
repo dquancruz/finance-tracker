@@ -102,7 +102,11 @@ export class RecurringRulesService {
           rule.template.accountId,
           ...(rule.template.toAccountId ? [rule.template.toAccountId] : []),
         ],
-        keptCategoryId: rule.template.categoryId,
+        // a category was only checked for the type the rule had
+        keptCategoryId:
+          dto.template.type === rule.template.type
+            ? rule.template.categoryId
+            : undefined,
       });
       rule.set('template', entry);
     }

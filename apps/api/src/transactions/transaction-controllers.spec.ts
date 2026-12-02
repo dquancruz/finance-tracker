@@ -121,6 +121,26 @@ describe.each([
     expect(calls()).toBe(0);
   });
 
+  it('lower-cases the ids it is given', async () => {
+    const upper = '0123456789ABCDEF01234567';
+    const sent = { ...template, accountId: upper, toAccountId: upper };
+    await send('post', path)
+      .send(
+        'template' in body ? { ...body, template: sent } : { ...body, ...sent },
+      )
+      .expect(201);
+    await send('delete', `${path}/${upper}`).expect(200);
+
+    const dto = (service.create.mock.calls as unknown[][])[0][1] as {
+      template?: object;
+    };
+    expect(dto.template ?? dto).toMatchObject({
+      accountId: ID,
+      toAccountId: ID,
+    });
+    expect(service.softDelete).toHaveBeenCalledWith(ID, 'user-1');
+  });
+
   const nested = (fields: object) =>
     'template' in body
       ? { ...body, template: { ...template, ...fields } }

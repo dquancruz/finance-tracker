@@ -195,6 +195,34 @@ describe('TransactionsService', () => {
     });
   });
 
+  it('takes a new amount received, category and date', async () => {
+    const doc = stored({
+      type: 'transfer',
+      toAccountId: 'usd',
+      toAmountMinor: 13,
+    });
+    model.findOne.mockReturnValue(query(doc));
+
+    await service.update(ID, 'user-1', {
+      toAmountMinor: 14,
+      categoryId: 'new',
+      date: '2026-12-01',
+    });
+
+    expect(doc).toMatchObject({ toAmountMinor: 14, categoryId: 'new' });
+    expect(doc.date).toEqual(new Date('2026-12-01'));
+  });
+
+  it('filters up to a date', async () => {
+    model.find.mockReturnValue(query([]));
+
+    await service.findAllForUser('user-1', { dateTo: '2026-11-30' });
+
+    expect(model.find).toHaveBeenCalledWith(
+      expect.objectContaining({ date: { $lte: new Date('2026-11-30') } }),
+    );
+  });
+
   it('marks a deleted transaction instead of removing it', async () => {
     const doc = stored();
     model.findOne.mockReturnValue(query(doc));

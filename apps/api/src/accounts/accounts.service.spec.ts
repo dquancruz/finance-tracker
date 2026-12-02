@@ -340,19 +340,86 @@ describe('AccountsService', () => {
   });
 
   describe('balance', () => {
-    it('adds what the transactions moved to the opening balance', async () => {
+    const live = { userId: 'user-1', deletedAt: { $exists: false } };
+    const match = (field: string, ids: string[]) => ({
+      $match: { ...live, [field]: { $in: ids } },
+    });
+
+    it("sums the caller's live transactions on both sides", async () => {
       stored(buildDoc());
+
+      await service.findOneForUser(ID.a, 'user-1');
+
+      expect(transactions.aggregate.mock.calls).toEqual([
+        [
+          [
+            match('accountId', [ID.a]),
+            {
+              $group: {
+                _id: '$accountId',
+                total: {
+                  $sum: {
+                    $cond: [
+                      { $eq: ['$type', 'income'] },
+                      '$amountMinor',
+                      { $multiply: ['$amountMinor', -1] },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        ],
+        [
+          [
+            match('toAccountId', [ID.a]),
+            {
+              $group: {
+                _id: '$toAccountId',
+                total: {
+                  $sum: { $ifNull: ['$toAmountMinor', '$amountMinor'] },
+                },
+              },
+            },
+          ],
+        ],
+      ]);
+    });
+
+    it('gives each account of a page its own total', async () => {
+      model.find.mockReturnValue(
+        query([buildDoc({ _id: ID.a }), buildDoc({ _id: ID.b })]),
+      );
       transactions.aggregate
-        .mockResolvedValueOnce([{ _id: ID.a, total: -200 }])
+        .mockResolvedValueOnce([
+          { _id: ID.b, total: 10 },
+          { _id: ID.a, total: -200 },
+        ])
         .mockResolvedValueOnce([{ _id: ID.a, total: 50 }]);
 
-      const account = await service.findOneForUser(ID.a, 'user-1');
+      const page = await service.findAllForUser('user-1', {});
 
-      expect(account.balanceMinor).toBe(350);
+      expect(page.data.map((a) => a.balanceMinor)).toEqual([350, 510]);
     });
   });
 
   describe('softDelete', () => {
+    it('counts live movements and rules on either side of the account', async () => {
+      stored(buildDoc());
+      const live = { userId: 'user-1', deletedAt: { $exists: false } };
+
+      await service.softDelete(ID.a, 'user-1');
+
+      expect(transactions.countDocuments).toHaveBeenCalledWith({
+        ...live,
+        $or: [{ accountId: ID.a }, { toAccountId: ID.a }],
+      });
+      expect(rules.countDocuments).toHaveBeenCalledWith({
+        ...live,
+        $or: [{ 'template.accountId': ID.a }, { 'template.toAccountId': ID.a }],
+      });
+    });
+
     it.each([
       ['transactions', transactions],
       ['recurring rules', rules],
