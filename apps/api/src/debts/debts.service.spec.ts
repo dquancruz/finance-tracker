@@ -1,0 +1,381 @@
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { model as mongooseModel } from 'mongoose';
+import { DebtsService } from './debts.service';
+import type { CreateDebtDto } from './dto/debt.dto';
+import { DebtSchema } from './schemas/debt.schema';
+
+const DebtModel = mongooseModel('DebtSpec', DebtSchema);
+const day = (date: string) => new Date(date);
+const exec = (result: unknown) => ({
+  sort: jest.fn().mockReturnThis(),
+  limit: jest.fn().mockReturnThis(),
+  exec: jest.fn().mockResolvedValue(result),
+});
+const saving = (fields: Record<string, unknown>) => {
+  const doc = new DebtModel(fields);
+  jest.spyOn(doc, 'save').mockImplementation(async () => {
+    await doc.validate();
+    return doc;
+  });
+  return doc;
+};
+const row = (n: number, extra: object = {}) => ({
+  n,
+  dueDate: day(`2026-1${n}-02`),
+  principalMinor: 3000,
+  interestMinor: 0,
+  totalDueMinor: 3000,
+  ...extra,
+});
+const stored = (fields: object = {}) =>
+  saving({
+    userId: 'user-1',
+    kind: 'card_installment',
+    name: 'TV',
+    accountId: 'card',
+    currency: 'GTQ',
+    principalMinor: 6000,
+    numInstallments: 2,
+    interestType: 'none',
+    startDate: day('2026-10-02'),
+    schedule: [row(1), row(2)],
+    updatedAt: day('2026-10-02'),
+    ...fields,
+  });
+
+describe('DebtsService', () => {
+  const debts = Object.assign(
+    jest.fn((fields: Record<string, unknown>) => saving(fields)),
+    {
+      find: jest.fn(),
+      findOne: jest.fn(),
+      updateOne: jest.fn(),
+      findOneAndUpdate: jest.fn(),
+    },
+  );
+  const accounts = { findOne: jest.fn() };
+  const saveTransaction = jest.fn();
+  const transactions = jest.fn((fields: object) => ({
+    save: () => saveTransaction(fields) as Promise<object>,
+  }));
+  const entries = { resolve: jest.fn() };
+  const service = new DebtsService(
+    debts as never,
+    accounts as never,
+    transactions as never,
+    entries as never,
+  );
+  const found = (doc: unknown) => debts.findOne.mockReturnValue(exec(doc));
+  const card = (fields: object = {}) =>
+    accounts.findOne.mockReturnValue(
+      exec({ type: 'credit_card', currency: 'USD', ...fields }),
+    );
+  const owned = { userId: 'user-1', deletedAt: { $exists: false } };
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: day('2026-12-02T18:00:00Z') });
+    jest.clearAllMocks();
+    debts.updateOne.mockReturnValue(exec({ matchedCount: 1 }));
+    saveTransaction.mockImplementation((t: object) => Promise.resolve(t));
+    entries.resolve.mockImplementation((_: string, entry: object) =>
+      Promise.resolve({ entry, currency: 'GTQ' }),
+    );
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const dto: CreateDebtDto = {
+    kind: 'loan',
+    name: 'Car',
+    principalMinor: 1000,
+    numInstallments: 3,
+    startDate: '2026-01-31',
+  };
+
+  describe('create', () => {
+    it('builds a schedule that adds up, due monthly', async () => {
+      const debt = await service.create('user-1', dto);
+
+      expect(debt).toMatchObject({ userId: 'user-1', currency: 'GTQ' });
+      expect(debt.schedule.map((r) => [r.n, r.totalDueMinor])).toEqual([
+        [1, 333],
+        [2, 333],
+        [3, 334],
+      ]);
+      expect(debt.schedule[1].dueDate).toEqual(day('2026-03-31'));
+    });
+
+    it('charges interest on the principal', async () => {
+      const debt = await service.create('user-1', {
+        ...dto,
+        principalMinor: 120000,
+        numInstallments: 12,
+        interestType: 'simple',
+        interestRate: 0.12,
+      });
+
+      expect(debt.schedule.reduce((s, r) => s + r.interestMinor, 0)).toBe(
+        14400,
+      );
+    });
+
+    it("takes the currency of the caller's card", async () => {
+      card();
+
+      const debt = await service.create('user-1', {
+        ...dto,
+        kind: 'card_installment',
+        accountId: 'card',
+      });
+
+      expect(debt.currency).toBe('USD');
+      expect(accounts.findOne).toHaveBeenCalledWith({ _id: 'card', ...owned });
+    });
+
+    it.each([
+      ['an account on a loan', { accountId: 'card' }, {}],
+      [
+        'an account that is not a card',
+        { kind: 'card_installment', accountId: 'a' },
+        { type: 'savings' },
+      ],
+      [
+        'an archived card',
+        { kind: 'card_installment', accountId: 'a' },
+        { archivedAt: new Date() },
+      ],
+      [
+        "a currency other than the card's",
+        { kind: 'card_installment', accountId: 'a', currency: 'GTQ' },
+        {},
+      ],
+      ['interest without a rate', { interestType: 'compound' }, {}],
+      ['installments of nothing', { principalMinor: 2 }, {}],
+    ])('rejects %s', async (_, extra, account) => {
+      card(account);
+
+      await expect(
+        service.create('user-1', { ...dto, ...extra } as CreateDebtDto),
+      ).rejects.toThrow(BadRequestException);
+      expect(debts).not.toHaveBeenCalled();
+    });
+  });
+
+  it('lists only live debts of the caller', async () => {
+    debts.find.mockReturnValue(exec([]));
+
+    await service.findAllForUser('user-1', { cursor: 'c' });
+
+    expect(debts.find).toHaveBeenCalledWith({ ...owned, _id: { $gt: 'c' } });
+  });
+
+  it.each([
+    ['reading', () => service.findOneForUser('d', 'user-1')],
+    ['updating', () => service.update('d', 'user-1', {})],
+    ['deleting', () => service.softDelete('d', 'user-1')],
+    ['paying', () => service.pay('d', 'user-1', {})],
+  ])('answers 404 when %s a debt that is not the caller’s', async (_, act) => {
+    found(null);
+
+    await expect(act()).rejects.toThrow(NotFoundException);
+    expect(debts.findOne).toHaveBeenCalledWith({ _id: 'd', ...owned });
+    expect(saveTransaction).not.toHaveBeenCalled();
+  });
+
+  it('soft deletes', async () => {
+    found(stored());
+
+    const debt = await service.softDelete('d', 'user-1');
+
+    expect(debt.deletedAt).toBeInstanceOf(Date);
+  });
+
+  describe('update', () => {
+    const written = async (dtoIn: object, fields: object = {}) => {
+      found(stored(fields));
+      debts.findOneAndUpdate.mockReturnValue(exec({}));
+      await service.update('d', 'user-1', dtoIn);
+      return debts.findOneAndUpdate.mock.calls[0] as [
+        object,
+        { $set: Record<string, unknown>; $unset: object },
+      ];
+    };
+
+    it('recalculates only unpaid rows, if nothing changed meanwhile', async () => {
+      const paid = row(1, { paidAt: day('2026-11-02'), transactionId: 't' });
+
+      const [filter, changes] = await written(
+        { interestType: 'simple', interestRate: 0.12 },
+        { schedule: [paid, row(2)] },
+      );
+
+      expect(filter).toEqual({
+        _id: 'd',
+        userId: 'user-1',
+        updatedAt: day('2026-10-02'),
+      });
+      const rows = changes.$set.schedule as Array<Record<string, unknown>>;
+      expect(rows[0]).toMatchObject({
+        n: 1,
+        interestMinor: 0,
+        transactionId: 't',
+      });
+      expect(rows[1]).toMatchObject({
+        n: 2,
+        interestMinor: 30,
+        totalDueMinor: 3030,
+      });
+    });
+
+    it('leaves the schedule alone when the interest does not change', async () => {
+      const [, changes] = await written({ name: 'Tele', lender: null });
+
+      expect(changes).toEqual({
+        $set: { name: 'Tele' },
+        $unset: { lender: 1 },
+      });
+    });
+
+    it('answers 409 when the debt changed meanwhile', async () => {
+      found(stored());
+      debts.findOneAndUpdate.mockReturnValue(exec(null));
+
+      await expect(
+        service.update('d', 'user-1', { name: 'x' }),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('pay', () => {
+    it('claims the installment before creating its expense', async () => {
+      found(stored({ schedule: [row(1, { paidAt: new Date() }), row(2)] }));
+
+      await service.pay('d', 'user-1', {});
+
+      const [filter, changes] = debts.updateOne.mock.calls[0] as [
+        object,
+        { $set: Record<string, unknown> },
+      ];
+      expect(filter).toEqual({
+        _id: 'd',
+        ...owned,
+        schedule: {
+          $elemMatch: {
+            n: 2,
+            paidAt: { $exists: false },
+            totalDueMinor: 3000,
+          },
+        },
+      });
+      const transaction = transactions.mock.calls[0][0] as {
+        _id: { toHexString(): string };
+      };
+      expect(transaction).toMatchObject({
+        userId: 'user-1',
+        type: 'expense',
+        accountId: 'card',
+        amountMinor: 3000,
+        currency: 'GTQ',
+        debtId: 'd',
+        notes: 'TV (2/2)',
+        date: day('2026-12-02'),
+      });
+      expect(changes.$set).toEqual({
+        'schedule.$.paidAt': day('2026-12-02'),
+        'schedule.$.transactionId': transaction._id.toHexString(),
+      });
+      expect(debts.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
+        saveTransaction.mock.invocationCallOrder[0],
+      );
+      // closes the debt only if nothing is left unpaid
+      expect(debts.updateOne).toHaveBeenLastCalledWith(
+        {
+          _id: 'd',
+          closedAt: { $exists: false },
+          schedule: { $not: { $elemMatch: { paidAt: { $exists: false } } } },
+        },
+        { $set: { closedAt: day('2026-12-02') } },
+      );
+    });
+
+    it('creates nothing when the claim is lost', async () => {
+      found(stored());
+      debts.updateOne.mockReturnValue(exec({ matchedCount: 0 }));
+
+      await expect(service.pay('d', 'user-1', {})).rejects.toThrow(
+        ConflictException,
+      );
+      expect(saveTransaction).not.toHaveBeenCalled();
+    });
+
+    it('releases the claim when the expense cannot be saved', async () => {
+      found(stored());
+      saveTransaction.mockRejectedValue(new Error('down'));
+
+      await expect(service.pay('d', 'user-1', {})).rejects.toThrow('down');
+
+      const claimed = (
+        debts.updateOne.mock.calls[0] as [
+          object,
+          { $set: Record<string, string> },
+        ]
+      )[1].$set['schedule.$.transactionId'];
+      expect(debts.updateOne).toHaveBeenCalledTimes(2);
+      expect(debts.updateOne).toHaveBeenLastCalledWith(
+        { _id: 'd', 'schedule.transactionId': claimed },
+        { $unset: { 'schedule.$.paidAt': 1, 'schedule.$.transactionId': 1 } },
+      );
+    });
+
+    it('takes what leaves an account in another currency', async () => {
+      found(stored());
+      entries.resolve.mockResolvedValue({ entry: {}, currency: 'USD' });
+
+      await expect(
+        service.pay('d', 'user-1', { accountId: 'usd' }),
+      ).rejects.toThrow('Send amountMinor');
+
+      await service.pay('d', 'user-1', { accountId: 'usd', amountMinor: 400 });
+      expect(entries.resolve).toHaveBeenLastCalledWith(
+        'user-1',
+        expect.objectContaining({ accountId: 'usd', amountMinor: 400 }),
+      );
+    });
+
+    it.each([
+      ['another amount in the same currency', { amountMinor: 1 }, {}],
+      ['an installment already paid', { installment: 1 }, { paid: true }],
+      ['a debt fully paid', {}, { all: true }],
+      ['a loan without an account', {}, { noAccount: true }],
+    ])('rejects %s', async (_, dtoIn, setup) => {
+      const s = setup as { paid?: boolean; all?: boolean; noAccount?: boolean };
+      const done = { paidAt: new Date() };
+      found(
+        stored({
+          ...(s.noAccount && { accountId: undefined }),
+          schedule: [
+            row(1, s.paid || s.all ? done : {}),
+            row(2, s.all ? done : {}),
+          ],
+        }),
+      );
+
+      await expect(service.pay('d', 'user-1', dtoIn)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(debts.updateOne).not.toHaveBeenCalled();
+      expect(saveTransaction).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 to an installment that does not exist', async () => {
+      found(stored());
+
+      await expect(
+        service.pay('d', 'user-1', { installment: 9 }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+});

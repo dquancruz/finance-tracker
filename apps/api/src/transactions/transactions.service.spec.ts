@@ -38,7 +38,12 @@ describe('TransactionsService', () => {
     { find: jest.fn(), findOne: jest.fn(), createIndexes: jest.fn() },
   );
   const entries = { resolve: jest.fn() };
-  const service = new TransactionsService(model as never, entries as never);
+  const debts = { updateOne: jest.fn(() => ({ exec: jest.fn() })) };
+  const service = new TransactionsService(
+    model as never,
+    debts as never,
+    entries as never,
+  );
   const owned = {
     _id: ID,
     userId: 'user-1',
@@ -221,6 +226,47 @@ describe('TransactionsService', () => {
     expect(model.find).toHaveBeenCalledWith(
       expect.objectContaining({ date: { $lte: new Date('2026-11-30') } }),
     );
+  });
+
+  describe('a debt payment', () => {
+    it('reopens its installment when deleted', async () => {
+      model.findOne.mockReturnValue(query(stored({ debtId: 'debt-1' })));
+
+      await service.softDelete(ID, 'user-1');
+
+      expect(debts.updateOne).toHaveBeenCalledWith(
+        { _id: 'debt-1', userId: 'user-1', 'schedule.transactionId': ID },
+        {
+          $unset: {
+            'schedule.$.paidAt': 1,
+            'schedule.$.transactionId': 1,
+            closedAt: 1,
+          },
+        },
+      );
+    });
+
+    it.each([
+      ['amount', { amountMinor: 1 }],
+      ['account', { accountId: 'other' }],
+    ])('keeps its %s', async (_, dto) => {
+      const doc = stored({ debtId: 'debt-1' });
+      model.findOne.mockReturnValue(query(doc));
+
+      await expect(service.update(ID, 'user-1', dto)).rejects.toThrow(
+        'Delete a debt payment',
+      );
+      expect(jest.spyOn(doc, 'save')).not.toHaveBeenCalled();
+    });
+
+    it('can still change its notes', async () => {
+      const doc = stored({ debtId: 'debt-1' });
+      model.findOne.mockReturnValue(query(doc));
+
+      await service.update(ID, 'user-1', { notes: 'x', amountMinor: 500 });
+
+      expect(doc.notes).toBe('x');
+    });
   });
 
   it('marks a deleted transaction instead of removing it', async () => {

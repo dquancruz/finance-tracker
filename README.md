@@ -65,6 +65,7 @@ finance-tracker/
 │   │       ├── auth/           # Register, login, Google, JWT + Passport
 │   │       ├── categories/     # Categories and budgets
 │   │       ├── config/         # Environment validation
+│   │       ├── debts/          # Loans and card installments
 │   │       ├── exchange-rates/ # Currency rates
 │   │       ├── expenses/       # Expenses and the recurring processor
 │   │       ├── notifications/  # Budget and due-date alerts

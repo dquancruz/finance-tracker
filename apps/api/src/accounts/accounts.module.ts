@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AccountsController } from './accounts.controller';
 import { AccountsService } from './accounts.service';
+import { Debt, DebtSchema } from '../debts/schemas/debt.schema';
 import {
   RecurringRule,
   RecurringRuleSchema,
@@ -16,6 +17,7 @@ import { Account, AccountSchema } from './schemas/account.schema';
   imports: [
     MongooseModule.forFeature([
       { name: Account.name, schema: AccountSchema },
+      { name: Debt.name, schema: DebtSchema },
       { name: Transaction.name, schema: TransactionSchema },
       { name: RecurringRule.name, schema: RecurringRuleSchema },
     ]),

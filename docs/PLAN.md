@@ -165,6 +165,7 @@ Transaction {
 Debt {
   userId; kind: 'loan' | 'card_installment';     // card_installment = visacuota
   name; lender?; accountId?;                     // tarjeta asociada, en visacuotas
+  currency;                                        // la de la tarjeta, si la hay
   principalMinor; interestRate?; interestType: 'none' | 'simple' | 'compound';
   numInstallments; startDate;
   schedule: { n; dueDate; principalMinor; interestMinor; totalDueMinor; paidAt?; transactionId? }[];

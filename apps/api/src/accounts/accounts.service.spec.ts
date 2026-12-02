@@ -5,6 +5,7 @@ import { plainToInstance } from 'class-transformer';
 import { model as mongooseModel } from 'mongoose';
 import { AccountsService } from './accounts.service';
 import { UpdateAccountDto } from './dto/update-account.dto';
+import { Debt } from '../debts/schemas/debt.schema';
 import { RecurringRule } from '../recurring-rules/schemas/recurring-rule.schema';
 import { Transaction } from '../transactions/schemas/transaction.schema';
 import { Account, AccountSchema } from './schemas/account.schema';
@@ -55,11 +56,13 @@ describe('AccountsService', () => {
 
   const transactions = { aggregate: jest.fn(), countDocuments: jest.fn() };
   const rules = { countDocuments: jest.fn() };
+  const debts = { countDocuments: jest.fn() };
 
   beforeEach(async () => {
     transactions.aggregate.mockReset().mockResolvedValue([]);
     transactions.countDocuments.mockReset().mockResolvedValue(0);
     rules.countDocuments.mockReset().mockResolvedValue(0);
+    debts.countDocuments.mockReset().mockResolvedValue(0);
     // A new document gets only what the service gives it, plus the defaults
     model = Object.assign(
       jest.fn((fields: Record<string, unknown>) => saving(fields)),
@@ -71,6 +74,7 @@ describe('AccountsService', () => {
         { provide: getModelToken(Account.name), useValue: model },
         { provide: getModelToken(Transaction.name), useValue: transactions },
         { provide: getModelToken(RecurringRule.name), useValue: rules },
+        { provide: getModelToken(Debt.name), useValue: debts },
       ],
     }).compile();
     service = module.get(AccountsService);
@@ -414,6 +418,10 @@ describe('AccountsService', () => {
         ...live,
         $or: [{ accountId: ID.a }, { toAccountId: ID.a }],
       });
+      expect(debts.countDocuments).toHaveBeenCalledWith({
+        ...live,
+        accountId: ID.a,
+      });
       expect(rules.countDocuments).toHaveBeenCalledWith({
         ...live,
         $or: [{ 'template.accountId': ID.a }, { 'template.toAccountId': ID.a }],
@@ -423,6 +431,7 @@ describe('AccountsService', () => {
     it.each([
       ['transactions', transactions],
       ['recurring rules', rules],
+      ['debts', debts],
     ])('refuses an account with %s', async (_, collection) => {
       const doc = buildDoc();
       stored(doc);
