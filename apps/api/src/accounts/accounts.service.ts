@@ -6,6 +6,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import type { IAccountWithBalance, ICursorPage } from '@finance-tracker/shared';
 import { Model, QueryFilter } from 'mongoose';
+import { Debt, DebtDocument } from '../debts/schemas/debt.schema';
 import {
   RecurringRule,
   RecurringRuleDocument,
@@ -31,6 +32,8 @@ export class AccountsService {
     private readonly transactionModel: Model<TransactionDocument>,
     @InjectModel(RecurringRule.name)
     private readonly ruleModel: Model<RecurringRuleDocument>,
+    @InjectModel(Debt.name)
+    private readonly debtModel: Model<DebtDocument>,
   ) {}
 
   /** The only way an account is read: never another user's or a deleted one. */
@@ -165,6 +168,18 @@ export class AccountsService {
     dto: UpdateAccountDto,
   ): Promise<IAccountWithBalance> {
     const { archived, ...fields } = dto;
+    if (fields.type && fields.type !== 'credit_card') {
+      const installments = await this.debtModel.countDocuments({
+        userId,
+        accountId: id,
+        deletedAt: { $exists: false },
+      });
+      if (installments > 0) {
+        throw new BadRequestException(
+          'A card with installment debts stays a card',
+        );
+      }
+    }
     const settingLimit = fields.creditLimitMinor != null;
     if (settingLimit && fields.type && fields.type !== 'credit_card') {
       throw new BadRequestException(CREDIT_LIMIT_ERROR);
@@ -215,13 +230,14 @@ export class AccountsService {
       { [`${prefix}toAccountId`]: id },
     ];
     const live = { userId, deletedAt: { $exists: false } };
-    const [transactions, rules] = await Promise.all([
+    const [transactions, rules, debts] = await Promise.all([
       this.transactionModel.countDocuments({ ...live, $or: either('') }),
       this.ruleModel.countDocuments({ ...live, $or: either('template.') }),
+      this.debtModel.countDocuments({ ...live, accountId: id }),
     ]);
-    if (transactions > 0 || rules > 0) {
+    if (transactions > 0 || rules > 0 || debts > 0) {
       throw new BadRequestException(
-        'The account has transactions or recurring rules: archive it instead',
+        'The account has transactions, recurring rules or debts: archive it instead',
       );
     }
     account.deletedAt = new Date();

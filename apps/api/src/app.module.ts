@@ -10,6 +10,7 @@ import { AccountsModule } from './accounts/accounts.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
+import { DebtsModule } from './debts/debts.module';
 import { validate } from './config/env.validation';
 import { ExpensesModule } from './expenses/expenses.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -57,6 +58,7 @@ import { UsersModule } from './users/users.module';
     AccountsModule,
     TransactionsModule,
     RecurringRulesModule,
+    DebtsModule,
     ExpensesModule,
     AnalyticsModule,
     RealtimeModule,

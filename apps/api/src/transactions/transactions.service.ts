@@ -10,6 +10,7 @@ import type {
   ITransactionTemplate,
 } from '@finance-tracker/shared';
 import { Model, QueryFilter } from 'mongoose';
+import { Debt, DebtDocument } from '../debts/schemas/debt.schema';
 import { DEFAULT_PAGE_SIZE, toCursorPage } from '../common/cursor-pagination';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { QueryTransactionDto } from './dto/query-transaction.dto';
@@ -22,6 +23,8 @@ export class TransactionsService implements OnModuleInit {
   constructor(
     @InjectModel(Transaction.name)
     private readonly transactionModel: Model<TransactionDocument>,
+    @InjectModel(Debt.name)
+    private readonly debtModel: Model<DebtDocument>,
     private readonly entryService: EntryService,
   ) {}
 
@@ -117,6 +120,17 @@ export class TransactionsService implements OnModuleInit {
   ): Promise<TransactionDocument> {
     const transaction = await this.findOwned(id, userId);
 
+    // What paid an installment keeps its account and amount
+    if (
+      transaction.debtId &&
+      ((dto.accountId && dto.accountId !== transaction.accountId) ||
+        (dto.amountMinor && dto.amountMinor !== transaction.amountMinor))
+    ) {
+      throw new BadRequestException(
+        'Delete a debt payment and pay again to change its account or amount',
+      );
+    }
+
     const accountId = dto.accountId ?? transaction.accountId;
     const toAccountId = dto.toAccountId ?? transaction.toAccountId;
     const next: ITransactionTemplate = {
@@ -149,6 +163,16 @@ export class TransactionsService implements OnModuleInit {
       );
     }
 
+    if (transaction.debtId && dto.date !== undefined) {
+      // the installment was paid on the day of its expense
+      await this.debtModel
+        .updateOne(
+          { _id: transaction.debtId, userId, 'schedule.transactionId': id },
+          { $set: { 'schedule.$.paidAt': new Date(dto.date) } },
+        )
+        .exec();
+    }
+
     transaction.set({
       accountId,
       toAccountId,
@@ -164,6 +188,25 @@ export class TransactionsService implements OnModuleInit {
 
   async softDelete(id: string, userId: string): Promise<TransactionDocument> {
     const transaction = await this.findOwned(id, userId);
+    if (transaction.debtId) {
+      // Reopened first: if the delete then fails, deleting again completes it
+      await this.debtModel
+        .updateOne(
+          {
+            _id: transaction.debtId,
+            userId,
+            'schedule.transactionId': id,
+          },
+          {
+            $unset: {
+              'schedule.$.paidAt': 1,
+              'schedule.$.transactionId': 1,
+              closedAt: 1,
+            },
+          },
+        )
+        .exec();
+    }
     transaction.deletedAt = new Date();
     return transaction.save();
   }
