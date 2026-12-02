@@ -2,6 +2,65 @@ import { buildAmortizationSchedule } from './amortization';
 
 const START_DATE = new Date(2024, 0, 1); // Jan 1, 2024 (local time)
 
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+describe('buildAmortizationSchedule — rounding in minor units', () => {
+  const build = (
+    principal: number,
+    n: number,
+    rate: number,
+    type: 'none' | 'simple' | 'compound',
+  ) => buildAmortizationSchedule(principal, n, rate, type, START_DATE);
+
+  it('puts the remainder on the last installment (GTQ 100.00 / 3)', () => {
+    expect(build(10000, 3, 0, 'none').map((r) => r.totalDue)).toEqual([3333, 3333, 3334]);
+  });
+
+  it('never makes the last installment smaller than the rest (200.00 / 3)', () => {
+    expect(build(20000, 3, 0, 'none').map((r) => r.totalDue)).toEqual([6666, 6666, 6668]);
+  });
+
+  it('splits principal and interest separately with simple interest', () => {
+    // 1000.00 at 10% for 3 months = 25.00 of interest
+    const rows = build(100000, 3, 0.1, 'simple');
+    expect(rows.map((r) => r.principal)).toEqual([33333, 33333, 33334]);
+    expect(rows.map((r) => r.interest)).toEqual([833, 833, 834]);
+    expect(rows.map((r) => r.totalDue)).toEqual([34166, 34166, 34168]);
+  });
+
+  it.each(['none', 'simple', 'compound'] as const)(
+    'returns integers that add up to the principal (%s)',
+    (type) => {
+      const rows = build(999999, 7, 0.19, type);
+      expect(sum(rows.map((r) => r.principal))).toBe(999999);
+      for (const r of rows) {
+        expect(Number.isInteger(r.principal)).toBe(true);
+        expect(Number.isInteger(r.interest)).toBe(true);
+        expect(r.totalDue).toBe(r.principal + r.interest);
+      }
+    },
+  );
+
+  it('keeps compound payments level and settles the balance on the last row', () => {
+    const rows = build(1000000, 12, 0.12, 'compound');
+    expect(new Set(rows.slice(0, -1).map((r) => r.totalDue))).toEqual(new Set([88849]));
+    expect(Math.abs(rows[11]!.totalDue - 88849)).toBeLessThanOrEqual(12);
+  });
+
+  it.each(['none', 'simple', 'compound'] as const)(
+    'has no negative principal when it is smaller than the term (%s)',
+    (type) => {
+      const rows = build(5, 12, 0.5, type);
+      expect(sum(rows.map((r) => r.principal))).toBe(5);
+      expect(rows.every((r) => r.principal >= 0)).toBe(true);
+    },
+  );
+
+  it('rejects a principal that is not in minor units', () => {
+    expect(() => build(10.5, 3, 0, 'none')).toThrow(RangeError);
+  });
+});
+
 describe('buildAmortizationSchedule — no interest', () => {
   const schedule = buildAmortizationSchedule(1200, 12, 0, 'none', START_DATE);
 

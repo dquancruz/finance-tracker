@@ -1,3 +1,6 @@
+// Pure formulas: `principal` is in minor units and the results are NOT rounded.
+// Whoever turns them into money rounds once (see buildAmortizationSchedule).
+
 export function simpleInterestTotal(
   principal: number,
   annualRate: number,

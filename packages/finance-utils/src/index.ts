@@ -1,3 +1,4 @@
+export * from './money';
 export * from './interest';
 export * from './amortization';
 export * from './recurrence';

@@ -136,6 +136,42 @@ describe('ExpensesService', () => {
       expect(doc.installmentAmount).toBeCloseTo(100);
     });
 
+    it.each([
+      ['GTQ', 100, [33.33, 33.33, 33.34]],
+      ['JPY', 1000, [333, 333, 334]],
+      ['KWD', 10, [3.333, 3.333, 3.334]],
+    ])(
+      'stores a %s schedule as decimals, with the remainder last',
+      async (currency, totalAmount, totals) => {
+        const doc = await service.create('user-1', {
+          type: 'installment',
+          categoryId: 'cat-1',
+          description: 'Laptop',
+          currency,
+          totalAmount,
+          numInstallments: 3,
+          startDate: '2026-01-01',
+        });
+
+        const schedule = doc.paymentSchedule as Array<{ totalDue: number }>;
+        expect(schedule.map((row) => row.totalDue)).toEqual(totals);
+        expect(doc.totalAmount).toBe(totalAmount);
+      },
+    );
+
+    it('rejects a fractional number of installments as a bad request', async () => {
+      await expect(
+        service.create('user-1', {
+          type: 'installment',
+          categoryId: 'cat-1',
+          description: 'Laptop',
+          totalAmount: 100,
+          numInstallments: 2.5,
+          startDate: '2026-01-01',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('throws when the discriminator for a type is not registered', async () => {
       modelMock.discriminators = {};
       await expect(

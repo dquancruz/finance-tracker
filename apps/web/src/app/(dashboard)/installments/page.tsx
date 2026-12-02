@@ -6,7 +6,7 @@ import type { IInstallmentExpense } from '@finance-tracker/shared';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { useExpenses } from '@/lib/hooks/use-expenses';
 import { formatCurrency } from '@/lib/format';
-import { sumConvertedAmounts } from '@finance-tracker/finance-utils';
+import { fromMinor, sumConvertedAmounts, toMinor } from '@finance-tracker/finance-utils';
 import { useExchangeRates } from '@/lib/hooks/use-exchange-rates';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { summarizeInstallment } from '@/lib/installment-summary';
@@ -39,7 +39,8 @@ export default function InstallmentsPage() {
     const currencies = new Set(plans.map((plan) => plan.currency ?? 'USD'));
     const converted = sumConvertedAmounts(
       withSummary.map(({ expense, summary }) => ({
-        amount: summary.remainingBalance,
+        // Balances are decimals until PR-1.2 of docs/PLAN.md
+        amount: toMinor(summary.remainingBalance, expense.currency ?? 'USD'),
         currency: expense.currency ?? 'USD',
       })),
       preferredCurrency,
@@ -48,7 +49,7 @@ export default function InstallmentsPage() {
     return {
       active: withSummary.filter((p) => !p.summary.isComplete),
       completed: withSummary.filter((p) => p.summary.isComplete),
-      totalRemaining: converted.total,
+      totalRemaining: fromMinor(converted.total, preferredCurrency),
       unconvertedCount: converted.unconvertedCount,
       hasMixedCurrencies: currencies.size > 1,
     };

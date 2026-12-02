@@ -9,6 +9,8 @@ import {
   buildAmortizationSchedule,
   computeNextDueDate,
   daysUntilDue,
+  fromMinor,
+  toMinor,
 } from '@finance-tracker/finance-utils';
 import type { ExpenseType } from '@finance-tracker/shared';
 import { CategoriesService } from '../categories/categories.service';
@@ -34,6 +36,35 @@ export interface PaginatedExpenses {
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+/**
+ * Amounts are still stored as decimals (until PR-1.2 of docs/PLAN.md), while
+ * the schedule engine works in minor units: convert on the way in and out.
+ */
+function buildStoredSchedule(
+  totalAmount: number,
+  currency: string,
+  numInstallments: number,
+  annualRate: number,
+  interestType: 'none' | 'simple' | 'compound',
+  startDate: Date,
+): InstallmentPayment[] {
+  if (!Number.isInteger(numInstallments)) {
+    throw new BadRequestException('numInstallments must be an integer');
+  }
+  return buildAmortizationSchedule(
+    toMinor(totalAmount, currency),
+    numInstallments,
+    annualRate,
+    interestType,
+    startDate,
+  ).map((row) => ({
+    ...row,
+    principal: fromMinor(row.principal, currency),
+    interest: fromMinor(row.interest, currency),
+    totalDue: fromMinor(row.totalDue, currency),
+  }));
 }
 
 @Injectable()
@@ -95,8 +126,9 @@ export class ExpensesService {
       // installment
       const startDate = new Date(dto.startDate);
       const interestType = dto.interestType ?? 'none';
-      const schedule = buildAmortizationSchedule(
+      const schedule = buildStoredSchedule(
         dto.totalAmount,
+        common.currency,
         dto.numInstallments,
         dto.interestRate ?? 0,
         interestType,
@@ -248,8 +280,9 @@ export class ExpensesService {
   private rebuildInstallmentSchedule(
     expense: AnyExpenseDocument,
   ): InstallmentPayment[] {
-    const newSchedule = buildAmortizationSchedule(
+    const newSchedule = buildStoredSchedule(
       expense.totalAmount!,
+      expense.currency ?? 'USD',
       expense.numInstallments!,
       expense.interestRate ?? 0,
       expense.interestType ?? 'none',

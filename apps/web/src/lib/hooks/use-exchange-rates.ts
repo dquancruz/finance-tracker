@@ -1,6 +1,11 @@
 'use client';
 
-import { convertCurrency, type ExchangeRates } from '@finance-tracker/finance-utils';
+import {
+  convertCurrency,
+  fromMinor,
+  toMinor,
+  type ExchangeRates,
+} from '@finance-tracker/finance-utils';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { useCallback } from 'react';
@@ -22,8 +27,11 @@ export function useExchangeRates() {
   const rates: ExchangeRates = data ?? FALLBACK_EXCHANGE_RATES;
 
   const convert = useCallback(
-    (amount: number, from: string, to: string) =>
-      convertCurrency(amount, from, to, rates),
+    // Takes and returns decimals until PR-1.2 of docs/PLAN.md
+    (amount: number, from: string, to: string) => {
+      const converted = convertCurrency(toMinor(amount, from), from, to, rates);
+      return converted === null ? null : fromMinor(converted, to);
+    },
     [rates],
   );
 
