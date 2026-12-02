@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.15] - 2026-12-02
+
+- fix: resolve the bugs found in Phase 0 (PR-0.5) (#66)
+
+
 ## [0.10.14] - 2026-12-01
 
 - chore: authorize npm install scripts explicitly (#65)
