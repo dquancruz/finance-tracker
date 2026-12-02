@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.16] - 2026-12-02
+
+- docs: restore plan decisions reverted by the last plan update (#59)
+
+
 ## [0.10.15] - 2026-12-02
 
 - fix: resolve the bugs found in Phase 0 (PR-0.5) (#66)
