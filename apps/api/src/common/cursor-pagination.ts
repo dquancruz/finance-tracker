@@ -1,6 +1,7 @@
 import type { ICursorPage } from '@finance-tracker/shared';
 import { Type } from 'class-transformer';
-import { IsInt, IsMongoId, IsOptional, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsObjectIdField } from './object-id-field';
 
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
@@ -8,7 +9,7 @@ export const MAX_PAGE_SIZE = 100;
 export class CursorQueryDto {
   /** `nextCursor` of the previous page. */
   @IsOptional()
-  @IsMongoId()
+  @IsObjectIdField()
   cursor?: string;
 
   @IsOptional()

@@ -148,13 +148,16 @@ Account {
 **PR-2.2 · feat(shared,api): Transactions (reemplaza a Expense simple)**
 ```ts
 Transaction {
+  toAmountMinor?; dueDate?;                        // dueDate: vencimiento de la regla que la creó
   userId; accountId; type: 'income' | 'expense' | 'transfer';
   amountMinor; currency; date; categoryId?; toAccountId?;   // toAccountId solo en transfer
   recurringRuleId?; debtId?; notes?; createdAt; updatedAt; deletedAt?
 }
 ```
+- La transacción usa siempre la moneda de su cuenta; una transferencia entre monedas lleva además `toAmountMinor`.
+- Las tarjetas de doble moneda se modelan como dos cuentas, una por moneda.
 - Las categorías ahora tienen `kind: 'income' | 'expense'`.
-- `RecurringRule` (sale del `RecurringExpense` actual): guarda la plantilla de la transacción, `frequency`, `startDate`, `nextDueDate`, `endDate?` e `isActive`. El processor actual genera `Transaction`s en lugar de `Expense`s.
+- `RecurringRule` (sale del `RecurringExpense` actual): guarda la plantilla de la transacción, `frequency`, `startDate`, `nextDueDate`, `endDate?` e `isActive`. Un processor crea una `Transaction` por cada vencimiento de una `RecurringRule`, atrasados incluidos (con un tope por ejecución y aviso), idempotente con un índice único sobre `(recurringRuleId, dueDate)`. Los gastos recurrentes antiguos solo avanzan fechas hasta PR-2.4.
 - `/transactions` con filtros (tipo, cuenta, categoría, rango de fechas) y paginación por cursor.
 
 **PR-2.3 · feat(shared,api): Debts (préstamos y visacuotas)**

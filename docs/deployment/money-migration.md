@@ -66,3 +66,13 @@ recalculan las cuotas.
 
 `mongorestore --drop --uri="$MONGODB_URI" backup-antes-de-minor-units` y despliega
 la versión anterior de la API.
+
+## Después: tipo de las categorías (PR-2.2)
+
+Las categorías tienen ahora `kind` (`income` o `expense`). Las antiguas se leen como
+`expense`; para escribirlo en la base, con `mongodump` hecho:
+
+```bash
+MONGODB_URI="..." npm run migrate:category-kind --workspace=@finance-tracker/api -- --dry-run
+MONGODB_URI="..." npm run migrate:category-kind --workspace=@finance-tracker/api -- --apply
+```

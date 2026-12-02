@@ -64,3 +64,41 @@ export function isDueSoon(nextDueDate: Date, withinDays = 3): boolean {
 export function daysUntilDue(nextDueDate: Date): number {
   return Math.floor(nextDueDate.getTime() / DAY_MS) - calendarToday().getTime() / DAY_MS;
 }
+
+/** Longest a period of each frequency can be, in days. */
+const MAX_PERIOD_DAYS: Record<RecurringFrequency, number> = {
+  daily: 1,
+  weekly: 7,
+  monthly: 31,
+  yearly: 366,
+};
+
+/** The `n`th date (from 0) of a schedule that begins on `start`. */
+function nthOccurrence(start: Date, frequency: RecurringFrequency, n: number): Date {
+  if (frequency === 'monthly') return addMonths(start, n);
+  if (frequency === 'yearly') return addMonths(start, 12 * n);
+  const d = new Date(start);
+  d.setUTCDate(d.getUTCDate() + n * (frequency === 'weekly' ? 7 : 1));
+  return d;
+}
+
+/**
+ * First date of the schedule on or after `from`. Counted from `start` and not
+ * from the previous date, so a charge on the 31st returns to the 31st after a
+ * shorter month.
+ */
+export function occurrenceOnOrAfter(
+  start: Date,
+  frequency: RecurringFrequency,
+  from: Date,
+): Date {
+  const elapsedDays = (from.getTime() - start.getTime()) / DAY_MS;
+  // never more than the real index, so counting up from here finds it
+  let n = Math.max(0, Math.floor(elapsedDays / MAX_PERIOD_DAYS[frequency]));
+  let date = nthOccurrence(start, frequency, n);
+  while (date.getTime() < from.getTime()) {
+    n += 1;
+    date = nthOccurrence(start, frequency, n);
+  }
+  return date;
+}

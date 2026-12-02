@@ -5,6 +5,7 @@ import {
   computeNextDueDate,
   daysUntilDue,
   isDueSoon,
+  occurrenceOnOrAfter,
 } from './recurrence';
 
 // Calendar dates are UTC midnight, as the API stores "YYYY-MM-DD"
@@ -71,5 +72,24 @@ describe('relative to today', () => {
     expect(isDueSoon(day('2026-12-03'))).toBe(true);
     expect(isDueSoon(day('2026-12-04'))).toBe(false);
     expect(isDueSoon(day('2026-11-29'))).toBe(false);
+  });
+});
+
+describe('occurrenceOnOrAfter', () => {
+  const day = (text: string) => new Date(text);
+  const next = (start: string, frequency: 'daily' | 'weekly' | 'monthly' | 'yearly', from: string) =>
+    occurrenceOnOrAfter(day(start), frequency, day(from)).toISOString().slice(0, 10);
+
+  it.each([
+    ['the start itself', '2026-01-31', 'monthly', '2026-01-31', '2026-01-31'],
+    ['the start when asked from before it', '2026-05-10', 'daily', '2026-01-01', '2026-05-10'],
+    ['a clamped month end', '2026-01-31', 'monthly', '2026-02-01', '2026-02-28'],
+    ['the 31st again after February', '2026-01-31', 'monthly', '2026-03-01', '2026-03-31'],
+    ['a leap day in a common year', '2024-02-29', 'yearly', '2025-01-01', '2025-02-28'],
+    ['the leap day again', '2024-02-29', 'yearly', '2027-03-01', '2028-02-29'],
+    ['a week later', '2026-01-01', 'weekly', '2026-01-02', '2026-01-08'],
+    ['a day years later', '2020-01-01', 'daily', '2026-06-15', '2026-06-15'],
+  ] as const)('gives %s', (_, start, frequency, from, expected) => {
+    expect(next(start, frequency, from)).toBe(expected);
   });
 });

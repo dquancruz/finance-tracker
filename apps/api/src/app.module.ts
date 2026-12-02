@@ -13,7 +13,9 @@ import { CategoriesModule } from './categories/categories.module';
 import { validate } from './config/env.validation';
 import { ExpensesModule } from './expenses/expenses.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { RecurringRulesModule } from './recurring-rules/recurring-rules.module';
 import { RealtimeModule } from './realtime/realtime.module';
+import { TransactionsModule } from './transactions/transactions.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -53,6 +55,8 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     CategoriesModule,
     AccountsModule,
+    TransactionsModule,
+    RecurringRulesModule,
     ExpensesModule,
     AnalyticsModule,
     RealtimeModule,

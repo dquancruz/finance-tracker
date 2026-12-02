@@ -10,7 +10,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { MAX_AMOUNT_MINOR } from '@finance-tracker/finance-utils';
-import type { BudgetPeriod } from '@finance-tracker/shared';
+import type { BudgetPeriod, CategoryKind } from '@finance-tracker/shared';
 
 export class CreateCategoryDto {
   @IsString()
@@ -27,6 +27,10 @@ export class CreateCategoryDto {
     message: 'color must be a hex color, e.g. #3B82F6',
   })
   color: string;
+
+  @IsOptional()
+  @IsIn(['income', 'expense'])
+  kind?: CategoryKind;
 
   @IsOptional()
   @IsInt()

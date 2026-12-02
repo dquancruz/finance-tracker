@@ -5,6 +5,8 @@ import { plainToInstance } from 'class-transformer';
 import { model as mongooseModel } from 'mongoose';
 import { AccountsService } from './accounts.service';
 import { UpdateAccountDto } from './dto/update-account.dto';
+import { RecurringRule } from '../recurring-rules/schemas/recurring-rule.schema';
+import { Transaction } from '../transactions/schemas/transaction.schema';
 import { Account, AccountSchema } from './schemas/account.schema';
 
 // Real documents, so that defaults, validators and unsetting behave as stored
@@ -51,7 +53,13 @@ describe('AccountsService', () => {
     findOneAndUpdate: jest.Mock;
   };
 
+  const transactions = { aggregate: jest.fn(), countDocuments: jest.fn() };
+  const rules = { countDocuments: jest.fn() };
+
   beforeEach(async () => {
+    transactions.aggregate.mockReset().mockResolvedValue([]);
+    transactions.countDocuments.mockReset().mockResolvedValue(0);
+    rules.countDocuments.mockReset().mockResolvedValue(0);
     // A new document gets only what the service gives it, plus the defaults
     model = Object.assign(
       jest.fn((fields: Record<string, unknown>) => saving(fields)),
@@ -61,6 +69,8 @@ describe('AccountsService', () => {
       providers: [
         AccountsService,
         { provide: getModelToken(Account.name), useValue: model },
+        { provide: getModelToken(Transaction.name), useValue: transactions },
+        { provide: getModelToken(RecurringRule.name), useValue: rules },
       ],
     }).compile();
     service = module.get(AccountsService);
@@ -329,7 +339,101 @@ describe('AccountsService', () => {
     });
   });
 
+  describe('balance', () => {
+    const live = { userId: 'user-1', deletedAt: { $exists: false } };
+    const match = (field: string, ids: string[]) => ({
+      $match: { ...live, [field]: { $in: ids } },
+    });
+
+    it("sums the caller's live transactions on both sides", async () => {
+      stored(buildDoc());
+
+      await service.findOneForUser(ID.a, 'user-1');
+
+      expect(transactions.aggregate.mock.calls).toEqual([
+        [
+          [
+            match('accountId', [ID.a]),
+            {
+              $group: {
+                _id: '$accountId',
+                total: {
+                  $sum: {
+                    $cond: [
+                      { $eq: ['$type', 'income'] },
+                      '$amountMinor',
+                      { $multiply: ['$amountMinor', -1] },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        ],
+        [
+          [
+            match('toAccountId', [ID.a]),
+            {
+              $group: {
+                _id: '$toAccountId',
+                total: {
+                  $sum: { $ifNull: ['$toAmountMinor', '$amountMinor'] },
+                },
+              },
+            },
+          ],
+        ],
+      ]);
+    });
+
+    it('gives each account of a page its own total', async () => {
+      model.find.mockReturnValue(
+        query([buildDoc({ _id: ID.a }), buildDoc({ _id: ID.b })]),
+      );
+      transactions.aggregate
+        .mockResolvedValueOnce([
+          { _id: ID.b, total: 10 },
+          { _id: ID.a, total: -200 },
+        ])
+        .mockResolvedValueOnce([{ _id: ID.a, total: 50 }]);
+
+      const page = await service.findAllForUser('user-1', {});
+
+      expect(page.data.map((a) => a.balanceMinor)).toEqual([350, 510]);
+    });
+  });
+
   describe('softDelete', () => {
+    it('counts live movements and rules on either side of the account', async () => {
+      stored(buildDoc());
+      const live = { userId: 'user-1', deletedAt: { $exists: false } };
+
+      await service.softDelete(ID.a, 'user-1');
+
+      expect(transactions.countDocuments).toHaveBeenCalledWith({
+        ...live,
+        $or: [{ accountId: ID.a }, { toAccountId: ID.a }],
+      });
+      expect(rules.countDocuments).toHaveBeenCalledWith({
+        ...live,
+        $or: [{ 'template.accountId': ID.a }, { 'template.toAccountId': ID.a }],
+      });
+    });
+
+    it.each([
+      ['transactions', transactions],
+      ['recurring rules', rules],
+    ])('refuses an account with %s', async (_, collection) => {
+      const doc = buildDoc();
+      stored(doc);
+      collection.countDocuments.mockResolvedValue(1);
+
+      await expect(service.softDelete(ID.a, 'user-1')).rejects.toThrow(
+        'archive it instead',
+      );
+      expect(jest.spyOn(doc, 'save')).not.toHaveBeenCalled();
+    });
+
     it('marks the account instead of removing it', async () => {
       const doc = buildDoc();
       stored(doc);
