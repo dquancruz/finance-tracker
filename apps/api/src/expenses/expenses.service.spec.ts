@@ -70,6 +70,20 @@ describe('ExpensesService', () => {
   });
 
   describe('create', () => {
+    it('does not take an income category', async () => {
+      findCategoryForUser.mockResolvedValue({ _id: 'cat-1', kind: 'income' });
+
+      await expect(
+        service.create('user-1', {
+          type: 'simple',
+          categoryId: 'cat-1',
+          amountMinor: 42,
+          date: '2026-01-15',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(modelMock.discriminators.simple).not.toHaveBeenCalled();
+    });
+
     it('creates a simple expense via the "simple" discriminator', async () => {
       const doc = await service.create('user-1', {
         type: 'simple',

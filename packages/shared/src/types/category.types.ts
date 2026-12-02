@@ -1,4 +1,5 @@
 export type BudgetPeriod = 'monthly' | 'yearly';
+export type CategoryKind = 'income' | 'expense';
 
 export interface ICategory {
   _id: string;
@@ -6,6 +7,8 @@ export interface ICategory {
   name: string;
   icon: string;
   color: string;
+  /** Fixed at creation. Missing on documents older than the field: expense. */
+  kind?: CategoryKind;
   budgetLimitMinor?: number;
   budgetPeriod?: BudgetPeriod;
   /** ISO 4217 code the budget was entered in (the unit of `budgetLimitMinor`). */

@@ -69,7 +69,9 @@ finance-tracker/
 │   │       ├── expenses/       # Expenses and the recurring processor
 │   │       ├── notifications/  # Budget and due-date alerts
 │   │       ├── realtime/       # Socket.io gateway
+│   │       ├── recurring-rules/ # Recurring transactions and their daily job
 │   │       ├── scripts/        # Maintenance scripts (index sync)
+│   │       ├── transactions/   # Income, expenses and transfers
 │   │       ├── users/          # User model and service
 │   │       └── main.ts         # Bootstrap (see also app.module.ts)
 │   └── web/                    # Next.js frontend (port 3000)

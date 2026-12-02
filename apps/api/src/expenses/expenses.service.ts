@@ -61,11 +61,24 @@ export class ExpensesService {
     return model;
   }
 
+  private async assertExpenseCategory(
+    categoryId: string,
+    userId: string,
+  ): Promise<void> {
+    const category = await this.categoriesService.findOneForUser(
+      categoryId,
+      userId,
+    );
+    if (category.kind === 'income') {
+      throw new BadRequestException('An expense needs an expense category');
+    }
+  }
+
   async create(
     userId: string,
     dto: CreateExpenseDto,
   ): Promise<AnyExpenseDocument> {
-    await this.categoriesService.findOneForUser(dto.categoryId, userId);
+    await this.assertExpenseCategory(dto.categoryId, userId);
 
     const common = {
       userId,
@@ -189,7 +202,7 @@ export class ExpensesService {
     const expense = await this.findOneForUser(id, userId);
 
     if (dto.categoryId !== undefined) {
-      await this.categoriesService.findOneForUser(dto.categoryId, userId);
+      await this.assertExpenseCategory(dto.categoryId, userId);
       expense.categoryId = dto.categoryId;
     }
     if (

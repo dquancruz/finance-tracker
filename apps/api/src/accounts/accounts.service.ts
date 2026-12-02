@@ -6,6 +6,14 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import type { IAccountWithBalance, ICursorPage } from '@finance-tracker/shared';
 import { Model, QueryFilter } from 'mongoose';
+import {
+  RecurringRule,
+  RecurringRuleDocument,
+} from '../recurring-rules/schemas/recurring-rule.schema';
+import {
+  Transaction,
+  TransactionDocument,
+} from '../transactions/schemas/transaction.schema';
 import { DEFAULT_PAGE_SIZE, toCursorPage } from '../common/cursor-pagination';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { QueryAccountDto } from './dto/query-account.dto';
@@ -19,6 +27,10 @@ export class AccountsService {
   constructor(
     @InjectModel(Account.name)
     private readonly accountModel: Model<AccountDocument>,
+    @InjectModel(Transaction.name)
+    private readonly transactionModel: Model<TransactionDocument>,
+    @InjectModel(RecurringRule.name)
+    private readonly ruleModel: Model<RecurringRuleDocument>,
   ) {}
 
   /** The only way an account is read: never another user's or a deleted one. */
@@ -34,16 +46,68 @@ export class AccountsService {
   }
 
   /**
-   * The balance is derived: the opening balance plus the account's
-   * transactions, of which there are none until they exist (PR-2.2).
+   * The balance is derived: the opening balance, plus income and transfers in,
+   * minus expenses and transfers out. Dates in the future count too.
    */
-  private withBalance(account: AccountDocument): IAccountWithBalance {
-    const plain = account.toObject();
-    return {
-      ...plain,
-      _id: String(plain._id),
-      balanceMinor: account.openingBalanceMinor,
-    } as unknown as IAccountWithBalance;
+  private async withBalances(
+    userId: string,
+    accounts: AccountDocument[],
+  ): Promise<IAccountWithBalance[]> {
+    const ids = accounts.map((account) => String(account._id));
+    const live = { userId, deletedAt: { $exists: false } };
+    const [own, incoming] = await Promise.all([
+      this.transactionModel.aggregate<{ _id: string; total: number }>([
+        { $match: { ...live, accountId: { $in: ids } } },
+        {
+          $group: {
+            _id: '$accountId',
+            total: {
+              $sum: {
+                $cond: [
+                  { $eq: ['$type', 'income'] },
+                  '$amountMinor',
+                  { $multiply: ['$amountMinor', -1] },
+                ],
+              },
+            },
+          },
+        },
+      ]),
+      this.transactionModel.aggregate<{ _id: string; total: number }>([
+        { $match: { ...live, toAccountId: { $in: ids } } },
+        {
+          $group: {
+            _id: '$toAccountId',
+            // another currency arrives as its own amount
+            total: {
+              $sum: { $ifNull: ['$toAmountMinor', '$amountMinor'] },
+            },
+          },
+        },
+      ]),
+    ]);
+
+    const totals = new Map<string, number>();
+    for (const { _id, total } of [...own, ...incoming]) {
+      totals.set(_id, (totals.get(_id) ?? 0) + total);
+    }
+    return accounts.map((account) => {
+      const plain = account.toObject();
+      const id = String(plain._id);
+      return {
+        ...plain,
+        _id: id,
+        balanceMinor: account.openingBalanceMinor + (totals.get(id) ?? 0),
+      } as unknown as IAccountWithBalance;
+    });
+  }
+
+  private async withBalance(
+    userId: string,
+    account: AccountDocument,
+  ): Promise<IAccountWithBalance> {
+    const [result] = await this.withBalances(userId, [account]);
+    return result;
   }
 
   async create(
@@ -54,7 +118,7 @@ export class AccountsService {
       throw new BadRequestException(CREDIT_LIMIT_ERROR);
     }
     const account = new this.accountModel({ ...dto, userId });
-    return this.withBalance(await account.save());
+    return this.withBalance(userId, await account.save());
   }
 
   /** Oldest first. Archived accounts only on request. */
@@ -77,7 +141,7 @@ export class AccountsService {
       .exec();
     const page = toCursorPage(docs, limit);
     return {
-      data: page.data.map((account) => this.withBalance(account)),
+      data: await this.withBalances(userId, page.data),
       nextCursor: page.nextCursor,
     };
   }
@@ -86,7 +150,7 @@ export class AccountsService {
     id: string,
     userId: string,
   ): Promise<IAccountWithBalance> {
-    return this.withBalance(await this.findOwned(id, userId));
+    return this.withBalance(userId, await this.findOwned(id, userId));
   }
 
   /**
@@ -141,12 +205,26 @@ export class AccountsService {
       await this.findOwned(id, userId);
       throw new BadRequestException(CREDIT_LIMIT_ERROR);
     }
-    return this.withBalance(account);
+    return this.withBalance(userId, account);
   }
 
   async softDelete(id: string, userId: string): Promise<IAccountWithBalance> {
     const account = await this.findOwned(id, userId);
+    const either = (prefix: string) => [
+      { [`${prefix}accountId`]: id },
+      { [`${prefix}toAccountId`]: id },
+    ];
+    const live = { userId, deletedAt: { $exists: false } };
+    const [transactions, rules] = await Promise.all([
+      this.transactionModel.countDocuments({ ...live, $or: either('') }),
+      this.ruleModel.countDocuments({ ...live, $or: either('template.') }),
+    ]);
+    if (transactions > 0 || rules > 0) {
+      throw new BadRequestException(
+        'The account has transactions or recurring rules: archive it instead',
+      );
+    }
     account.deletedAt = new Date();
-    return this.withBalance(await account.save());
+    return this.withBalance(userId, await account.save());
   }
 }

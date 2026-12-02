@@ -20,6 +20,8 @@ import {
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 
+const INCOME_BUDGET_ERROR = 'Income categories have no budget';
+
 const BUDGET_FIELDS = [
   'budgetLimitMinor',
   'budgetPeriod',
@@ -124,6 +126,9 @@ export class CategoriesService implements OnModuleInit {
     userId: string,
     dto: CreateCategoryDto,
   ): Promise<CategoryDocument> {
+    if (dto.kind === 'income' && dto.budgetLimitMinor !== undefined) {
+      throw new BadRequestException(INCOME_BUDGET_ERROR);
+    }
     const category = new this.categoryModel({
       ...dto,
       // A budget is meaningless without the currency its integer is in
@@ -189,6 +194,9 @@ export class CategoriesService implements OnModuleInit {
       throw new BadRequestException(
         'Send budgetLimitMinor when changing to a currency with different decimals',
       );
+    }
+    if (category.kind === 'income' && changes.budgetLimitMinor !== undefined) {
+      throw new BadRequestException(INCOME_BUDGET_ERROR);
     }
     Object.assign(category, changes);
     if (category.budgetLimitMinor != null) {

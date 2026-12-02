@@ -20,7 +20,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "sync-indexes": "ts-node -r tsconfig-paths/register src/scripts/sync-indexes.ts",
-    "migrate:money": "ts-node -r tsconfig-paths/register src/scripts/migrate-money-to-minor.ts"
+    "migrate:money": "ts-node -r tsconfig-paths/register src/scripts/migrate-money-to-minor.ts",
+    "migrate:category-kind": "ts-node -r tsconfig-paths/register src/scripts/migrate-category-kind.ts"
   },
   "dependencies": {
     "@finance-tracker/finance-utils": "*",

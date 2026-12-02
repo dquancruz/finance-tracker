@@ -39,16 +39,16 @@ still uses the `finance-tracker` name until that plan says otherwise.
 finance-tracker/
 ├── apps/
 │   ├── web/              → Next.js 16 (src/app/, src/components/, src/lib/, src/middleware.ts; e2e/)
-│   └── api/              → NestJS (src/accounts, analytics, auth, categories, common, config, exchange-rates,
+│   └── api/              → NestJS (src/accounts, analytics, auth, categories, common, recurring-rules, transactions, config, exchange-rates,
 │                             expenses, notifications, realtime, scripts, users)
 ├── packages/
-│   ├── shared/           → TypeScript types (user, category, expense, analytics, notification, account, pagination)
+│   ├── shared/           → TypeScript types (user, category, expense, analytics, notification, account, pagination, transaction)
 │   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency
 ├── docs/                 → PLAN.md, deployment notes, assets
 └── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js
 ```
 
-API routes have no global prefix: `/accounts`, `/auth`, `/expenses`, `/categories`, `/analytics`,
+API routes have no global prefix: `/accounts`, `/transactions`, `/recurring-rules`, `/auth`, `/expenses`, `/categories`, `/analytics`,
 `/notifications`, `/exchange-rates`, `/health`.
 
 ## Expense Types (Core Model)
@@ -58,6 +58,9 @@ API routes have no global prefix: `/accounts`, `/auth`, `/expenses`, `/categorie
 
 ## Accounts
 `type`: cash|checking|savings|credit_card|investment. `currency` is fixed at creation. `balanceMinor` is derived (not stored) and signed: what a credit card owes is negative. `GET /accounts` uses cursor pagination (`cursor`, `limit`, `includeArchived`).
+
+## Transactions and recurring rules
+`Transaction` (income|expense|transfer) will replace expenses (PR-2.4 migrates them; until then both exist and analytics still read expenses). `amountMinor` is positive and always in its account's currency; a transfer between currencies also carries `toAmountMinor`. Dates are `YYYY-MM-DD`. `GET /transactions` pages by cursor, newest first. A daily job creates one transaction per due date of each `RecurringRule` (at most 100 per rule per run), unique on `(recurringRuleId, dueDate)`; legacy recurring expenses only move their dates. Categories have `kind: income|expense`, fixed at creation. An account with transactions or rules can only be archived.
 
 ## Conventions
 - Path-scoped rules live in `.claude/rules/` (source); `.cursor/rules/` is generated from them

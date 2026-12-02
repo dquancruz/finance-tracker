@@ -304,4 +304,30 @@ describe('CategoriesService', () => {
       );
     });
   });
+
+  describe('income categories', () => {
+    it('get no budget on creation', async () => {
+      await expect(
+        service.create('user-1', {
+          name: 'Salary',
+          icon: 's',
+          color: '#000000',
+          kind: 'income',
+          budgetLimitMinor: 1,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('get no budget later either', async () => {
+      const doc = buildDoc({ kind: 'income' });
+      modelMock.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(doc),
+      });
+
+      await expect(
+        service.update('cat-1', 'user-1', { budgetLimitMinor: 1 }),
+      ).rejects.toThrow(BadRequestException);
+      expect(doc.save).not.toHaveBeenCalled();
+    });
+  });
 });
