@@ -9,6 +9,7 @@ import {
   buildAmortizationSchedule,
   computeNextDueDate,
   daysUntilDue,
+  fitsMinor,
   fromMinor,
   toMinor,
 } from '@finance-tracker/finance-utils';
@@ -53,6 +54,9 @@ function buildStoredSchedule(
   if (!Number.isInteger(numInstallments)) {
     throw new BadRequestException('numInstallments must be an integer');
   }
+  if (!fitsMinor(totalAmount, currency)) {
+    throw new BadRequestException('totalAmount is too large');
+  }
   return buildAmortizationSchedule(
     toMinor(totalAmount, currency),
     numInstallments,
@@ -65,6 +69,35 @@ function buildStoredSchedule(
     interest: fromMinor(row.interest, currency),
     totalDue: fromMinor(row.totalDue, currency),
   }));
+}
+
+/**
+ * Paid rows may come from an earlier split, so the regenerated rows can leave
+ * the plan above or below its total. Settles the difference on the unpaid rows,
+ * from the last one backwards, without taking any principal below zero.
+ */
+function settlePrincipal(
+  rows: InstallmentPayment[],
+  totalAmount: number,
+  currency: string,
+): void {
+  let difference = rows.reduce(
+    (left, row) => left - toMinor(row.principal, currency),
+    toMinor(totalAmount, currency),
+  );
+
+  for (const row of [...rows].reverse()) {
+    if (difference === 0) break;
+    if (row.paidAt) continue;
+    const current = toMinor(row.principal, currency);
+    const principal = Math.max(0, current + difference);
+    difference -= principal - current;
+    row.principal = fromMinor(principal, currency);
+    row.totalDue = fromMinor(
+      principal + toMinor(row.interest, currency),
+      currency,
+    );
+  }
 }
 
 @Injectable()
@@ -253,9 +286,14 @@ export class ExpensesService {
       if ('description' in dto && dto.description !== undefined) {
         expense.description = dto.description;
       }
+      // The edit form resends these unchanged: only a new value rebuilds
       const changingInterest =
-        ('interestRate' in dto && dto.interestRate !== undefined) ||
-        ('interestType' in dto && dto.interestType !== undefined);
+        ('interestRate' in dto &&
+          dto.interestRate !== undefined &&
+          dto.interestRate !== (expense.interestRate ?? 0)) ||
+        ('interestType' in dto &&
+          dto.interestType !== undefined &&
+          dto.interestType !== (expense.interestType ?? 'none'));
 
       if ('interestRate' in dto && dto.interestRate !== undefined) {
         expense.interestRate = dto.interestRate;
@@ -295,10 +333,14 @@ export class ExpensesService {
       ]),
     );
 
-    return newSchedule.map((row) => {
+    const rows = newSchedule.map((row) => {
       const existing = existingByNumber.get(row.installmentNumber);
       return existing?.paidAt ? existing : row;
     });
+    if (rows.some((row) => row.paidAt)) {
+      settlePrincipal(rows, expense.totalAmount!, expense.currency ?? 'USD');
+    }
+    return rows;
   }
 
   async softDelete(id: string, userId: string): Promise<AnyExpenseDocument> {

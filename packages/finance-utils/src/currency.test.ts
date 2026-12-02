@@ -82,3 +82,7 @@ describe('minor units', () => {
     expect(sumConvertedAmounts(items, 'GTQ', rates).total).toBe(24);
   });
 });
+
+it('rounds a fractional input even without conversion', () => {
+  expect(convertCurrency(100.6, 'USD', 'USD', {})).toBe(101);
+});

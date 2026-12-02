@@ -133,3 +133,17 @@ describe('buildAmortizationSchedule — compound interest', () => {
     }
   });
 });
+
+describe('buildAmortizationSchedule — interest rounds to the nearest unit', () => {
+  it('compound', () => {
+    // 1% of 100.50 is 100.5 centavos
+    const rows = buildAmortizationSchedule(10050, 2, 0.12, 'compound', START_DATE);
+    expect(rows[0]!.interest).toBe(101);
+  });
+
+  it('simple', () => {
+    // 1666.67 centavos of total interest
+    const rows = buildAmortizationSchedule(100000, 2, 0.1, 'simple', START_DATE);
+    expect(rows.map((r) => r.interest)).toEqual([833, 834]);
+  });
+});

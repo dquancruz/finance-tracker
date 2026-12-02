@@ -116,6 +116,23 @@ describe('AnalyticsService', () => {
       expect(result[0].percentage).toBe(100);
     });
 
+    it('converts between currencies with different decimals', async () => {
+      exchangeRatesServiceMock.getRates.mockResolvedValue({
+        USD: 1,
+        JPY: 149,
+        KWD: 0.307,
+      });
+      mockExpenseFind(expenseModelMock, [
+        { categoryId: 'cat-1', amount: 1490, currency: 'JPY' },
+      ]);
+
+      const result = await service.getCategoryBreakdown('user-1', {
+        displayCurrency: 'KWD',
+      });
+
+      expect(result[0]?.amount).toBe(3.07);
+    });
+
     it('returns an empty array when there is no spend', async () => {
       mockExpenseFind(expenseModelMock, []);
 

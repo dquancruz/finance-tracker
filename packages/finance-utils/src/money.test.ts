@@ -107,3 +107,25 @@ describe('splitIntoInstallments', () => {
     expect(() => splitIntoInstallments(100, parts)).toThrow(RangeError);
   });
 });
+
+describe('limits and ISO overrides', () => {
+  it('refuses a sum that is no longer exact', () => {
+    const max = { amountMinor: Number.MAX_SAFE_INTEGER, currency: 'GTQ' };
+    expect(() => addMoney(max, { amountMinor: 1, currency: 'GTQ' })).toThrow(RangeError);
+  });
+
+  it('keeps ISO decimals where Intl would show none', () => {
+    const text = formatMoney({ amountMinor: 1234, currency: 'IQD' }, 'en-US');
+    expect(text.replace(/\s/g, ' ')).toBe('IQD 1.234');
+  });
+
+  it.each([
+    [0, 'BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF'],
+    [3, 'BHD IQD JOD KWD LYD OMR TND'],
+    [4, 'CLF UYW'],
+  ])('lists every currency with %i decimals', (exponent, codes) => {
+    for (const code of codes.split(' ')) {
+      expect([code, currencyExponent(code)]).toEqual([code, exponent]);
+    }
+  });
+});

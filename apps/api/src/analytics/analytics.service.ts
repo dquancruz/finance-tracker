@@ -1,12 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import {
-  convertCurrency,
-  daysUntilDue,
-  fromMinor,
-  toMinor,
-} from '@finance-tracker/finance-utils';
+import { convertDecimal, daysUntilDue } from '@finance-tracker/finance-utils';
 import type { ExchangeRates } from '@finance-tracker/finance-utils';
 import type {
   IBudgetStatus,
@@ -62,15 +57,9 @@ export class AnalyticsService {
     displayCurrency: string,
     rates: ExchangeRates,
   ): number {
-    const from = fromCurrency ?? 'USD';
-    // Amounts are stored as decimals until PR-1.2 of docs/PLAN.md
-    const converted = convertCurrency(
-      toMinor(amount, from),
-      from,
-      displayCurrency,
-      rates,
+    return (
+      convertDecimal(amount, fromCurrency ?? 'USD', displayCurrency, rates) ?? 0
     );
-    return converted === null ? 0 : fromMinor(converted, displayCurrency);
   }
 
   private normalizeDisplayCurrency(code?: string): string {
