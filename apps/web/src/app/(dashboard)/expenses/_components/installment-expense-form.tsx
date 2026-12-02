@@ -1,11 +1,12 @@
 'use client';
 
 import type { InterestType } from '@finance-tracker/shared';
-import { MAX_INSTALLMENTS, MAX_INTEREST_RATE } from '@finance-tracker/finance-utils';
+import { MAX_INSTALLMENTS } from '@finance-tracker/finance-utils';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { CurrencySelect } from '@/components/currency-select';
 import { toDateInputValue, todayInputValue } from '@/lib/format';
+import { rateToSubmit, toPercentInput } from '@/lib/interest-input';
 import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { CategorySelect } from './category-select';
@@ -56,8 +57,9 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
   const [numInstallments, setNumInstallments] = useState(
     initial?.numInstallments?.toString() ?? '12',
   );
+  // typed and shown as a percentage
   const [interestRate, setInterestRate] = useState(
-    initial?.interestRate?.toString() ?? '',
+    toPercentInput(initial?.interestRate),
   );
   const [interestType, setInterestType] = useState<InterestType>(
     initial?.interestType ?? 'none',
@@ -82,9 +84,8 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
       if (!Number.isInteger(installments) || installments < 1 || installments > MAX_INSTALLMENTS) {
         return setError(`Number of installments must be a whole number from 1 to ${MAX_INSTALLMENTS}.`);
       }
-      if (interestRate && Number(interestRate) > MAX_INTEREST_RATE) {
-        return setError(`The annual interest rate cannot exceed ${MAX_INTEREST_RATE}.`);
-      }
+      const parsedRate = rateToSubmit(interestType, interestRate);
+      if ('error' in parsedRate) return setError(parsedRate.error);
 
       setPending(true);
       try {
@@ -94,7 +95,7 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
           totalAmountMinor: total.amountMinor,
           numInstallments: installments,
           currency,
-          interestRate: interestRate ? Number(interestRate) : undefined,
+          interestRate: parsedRate.rate,
           interestType,
           startDate,
         });
@@ -109,15 +110,14 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
     }
 
     if (!description.trim()) return setError('Description is required.');
-    if (interestRate && Number(interestRate) > MAX_INTEREST_RATE) {
-      return setError(`The annual interest rate cannot exceed ${MAX_INTEREST_RATE}.`);
-    }
+    const parsedRate = rateToSubmit(interestType, interestRate, initial?.interestRate);
+    if ('error' in parsedRate) return setError(parsedRate.error);
 
     setPending(true);
     try {
       await props.onSubmit({
         description: description.trim(),
-        interestRate: interestRate ? Number(interestRate) : undefined,
+        interestRate: parsedRate.rate,
         interestType,
       });
       router.push('/expenses');
@@ -220,17 +220,17 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
         </div>
         <div>
           <label htmlFor="inst-interest-rate" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            Annual interest rate
+            Annual interest rate (%)
           </label>
           <input
             id="inst-interest-rate"
             type="number"
             min={0}
-            step="0.0001"
+            step="any"
             disabled={interestType === 'none'}
             value={interestRate}
             onChange={(e) => setInterestRate(e.target.value)}
-            placeholder="e.g. 0.15 for 15%"
+            placeholder="e.g. 18 for 18% a year"
             className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm disabled:opacity-50 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-zinc-700"
           />
         </div>

@@ -54,7 +54,7 @@ API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analyti
 ## Expense Types (Core Model)
 - **Simple**: one-time payment (amountMinor, date, category)
 - **Recurring**: subscription (amountMinor, frequency, nextDueDate, isActive)
-- **Installment**: installment/loan (totalAmountMinor, numInstallments, interestRate, interestType: none|simple|compound, paymentSchedule[])
+- **Installment**: installment/loan (totalAmountMinor, numInstallments, interestRate, interestType: none|simple|compound, paymentSchedule[]). `interestRate` is an annual fraction (0.18 = 18%); web forms take and show percentages
 
 ## Conventions
 - Path-scoped rules live in `.claude/rules/` (source); `.cursor/rules/` is generated from them
