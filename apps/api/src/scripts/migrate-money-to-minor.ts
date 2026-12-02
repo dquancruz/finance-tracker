@@ -17,6 +17,7 @@ import {
   toMinor,
 } from '@finance-tracker/finance-utils';
 import { createConnection, mongo } from 'mongoose';
+import { reportDateDrift } from './find-date-drift';
 
 /** What the app assumed for documents without a currency before this change. */
 const LEGACY_CURRENCY = 'USD';
@@ -362,6 +363,10 @@ async function main(): Promise<void> {
     });
     console.log(
       `\n${dryRun ? 'Would migrate' : 'Migrated'}: ${migrated}. Skipped: ${skipped}. Warnings: ${warnings}.`,
+    );
+    const dates = await reportDateDrift(db, (line) => console.log(line));
+    console.log(
+      `Date warnings: ${dates.drifted} (${dates.monthEnd} probably just month end).`,
     );
     if (skipped > 0) process.exitCode = 1;
   } finally {

@@ -48,6 +48,13 @@ viejo y el nuevo, y el script lo omite hasta que se corrija a mano.
 - `WARNING`: se migra, pero conviene revisarlo (redondeo, calendario que no suma
   el total del plan, código de moneda raro).
 
+## Aviso de fechas
+
+Al final de cada ejecución se listan (`DATE`) los recurrentes mensuales o anuales y
+las cuotas cuyo día del mes cambia entre fechas (por ejemplo, del 1 al 31), señal de
+cálculos hechos con un servidor detrás de UTC. Solo lee: ni el dry-run ni `--apply`
+corrigen fechas. Los casos que probablemente sean solo fin de mes van marcados.
+
 ## Volver atrás
 
 `mongorestore --drop --uri="$MONGODB_URI" backup-antes-de-minor-units` y despliega
