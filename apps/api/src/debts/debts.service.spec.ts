@@ -154,6 +154,17 @@ describe('DebtsService', () => {
       ],
       ['interest without a rate', { interestType: 'compound' }, {}],
       ['installments of nothing', { principalMinor: 2 }, {}],
+      [
+        'compound installments of nothing',
+        {
+          principalMinor: 100,
+          numInstallments: 60,
+          interestType: 'compound',
+          interestRate: 0.01,
+        },
+        {},
+      ],
+      ['a rate without a type of interest', { interestRate: 0.18 }, {}],
     ])('rejects %s', async (_, extra, account) => {
       card(account);
 
@@ -162,6 +173,19 @@ describe('DebtsService', () => {
       ).rejects.toThrow(BadRequestException);
       expect(debts).not.toHaveBeenCalled();
     });
+  });
+
+  it('rejects a card that is not found among the caller’s', async () => {
+    accounts.findOne.mockReturnValue(exec(null));
+
+    await expect(
+      service.create('user-1', {
+        ...dto,
+        kind: 'card_installment',
+        accountId: 'someone-elses',
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(debts).not.toHaveBeenCalled();
   });
 
   it('lists only live debts of the caller', async () => {
@@ -228,6 +252,32 @@ describe('DebtsService', () => {
         interestMinor: 30,
         totalDueMinor: 3030,
       });
+    });
+
+    const withInterest = { interestType: 'simple', interestRate: 0.12 };
+
+    it('recalculates when only the rate changes', async () => {
+      const [, changes] = await written({ interestRate: 0.24 }, withInterest);
+
+      expect(changes.$set.interestRate).toBe(0.24);
+      const rows = changes.$set.schedule as Array<{ interestMinor: number }>;
+      // 24% of 6000 over two months
+      expect(rows.map((r) => r.interestMinor)).toEqual([120, 120]);
+    });
+
+    it('drops the rate along with the interest', async () => {
+      const [, changes] = await written({ interestType: 'none' }, withInterest);
+
+      expect(changes.$set.interestType).toBe('none');
+      expect(changes.$unset).toEqual({ interestRate: 1 });
+    });
+
+    it.each([
+      ['interest without a rate', { interestType: 'compound' }],
+      ['a rate on a debt without interest', { interestRate: 0.1 }],
+    ])('rejects %s', async (_, dtoIn) => {
+      await expect(written(dtoIn)).rejects.toThrow(BadRequestException);
+      expect(debts.findOneAndUpdate).not.toHaveBeenCalled();
     });
 
     it('leaves the schedule alone when the interest does not change', async () => {
@@ -326,8 +376,48 @@ describe('DebtsService', () => {
       expect(debts.updateOne).toHaveBeenCalledTimes(2);
       expect(debts.updateOne).toHaveBeenLastCalledWith(
         { _id: 'd', 'schedule.transactionId': claimed },
-        { $unset: { 'schedule.$.paidAt': 1, 'schedule.$.transactionId': 1 } },
+        {
+          $unset: {
+            'schedule.$.paidAt': 1,
+            'schedule.$.transactionId': 1,
+            closedAt: 1,
+          },
+        },
       );
+    });
+
+    it('saves the expense in the currency of the paying account', async () => {
+      found(stored());
+      entries.resolve.mockImplementation((_: string, entry: object) =>
+        Promise.resolve({ entry, currency: 'USD' }),
+      );
+
+      await service.pay('d', 'user-1', {
+        accountId: 'usd',
+        amountMinor: 400,
+        categoryId: 'cat',
+        installment: 2,
+        date: '2026-11-20',
+      });
+
+      expect(transactions).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: 'usd',
+          currency: 'USD',
+          amountMinor: 400,
+          categoryId: 'cat',
+          notes: 'TV (2/2)',
+          date: day('2026-11-20'),
+        }),
+      );
+      expect(debts.updateOne.mock.calls[0]).toEqual([
+        expect.anything(),
+        {
+          $set: expect.objectContaining({
+            'schedule.$.paidAt': day('2026-11-20'),
+          }) as object,
+        },
+      ]);
     });
 
     it('takes what leaves an account in another currency', async () => {

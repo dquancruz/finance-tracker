@@ -28,6 +28,18 @@ import { CreateDebtDto, PayDebtDto, UpdateDebtDto } from './dto/debt.dto';
 import { Debt, DebtDocument, DebtInstallment } from './schemas/debt.schema';
 
 const RATE_REQUIRED = 'A debt with interest needs an interestRate';
+const RATE_WITHOUT_INTEREST = 'Send interestType along with interestRate';
+
+/** An installment of nothing could never be paid: no expense can be 0. */
+function assertPayable(
+  rows: Array<{ totalDueMinor: number; paidAt?: Date }>,
+): void {
+  if (rows.some((row) => !row.paidAt && row.totalDueMinor < 1)) {
+    throw new BadRequestException(
+      'The amount is too small for that many installments',
+    );
+  }
+}
 
 /** The shared amortization names the installment number differently. */
 const toRow = ({
@@ -90,10 +102,9 @@ export class DebtsService {
     if (interestType !== 'none' && dto.interestRate === undefined) {
       throw new BadRequestException(RATE_REQUIRED);
     }
-    if (dto.principalMinor < dto.numInstallments) {
-      throw new BadRequestException(
-        'principalMinor is too small for that many installments',
-      );
+    // dropping the rate silently would create an interest-free schedule
+    if (interestType === 'none' && dto.interestRate) {
+      throw new BadRequestException(RATE_WITHOUT_INTEREST);
     }
     const currency = await this.currencyFor(userId, dto);
     const startDate = new Date(dto.startDate);
@@ -105,6 +116,7 @@ export class DebtsService {
       interestType,
       startDate,
     ).map(toRow);
+    assertPayable(schedule);
 
     return new this.debtModel({
       ...dto,
@@ -153,6 +165,9 @@ export class DebtsService {
     else if (dto.lender !== undefined) set.lender = dto.lender;
 
     const interestType: InterestType = dto.interestType ?? debt.interestType;
+    if (interestType === 'none' && dto.interestRate) {
+      throw new BadRequestException(RATE_WITHOUT_INTEREST);
+    }
     const rate =
       interestType === 'none'
         ? undefined
@@ -173,12 +188,14 @@ export class DebtsService {
         paidAt: row.paidAt,
         transactionId: row.transactionId,
       }));
-      set.schedule = rescheduleRemaining(
+      const schedule = rescheduleRemaining(
         rows,
         debt.principalMinor,
         rate ?? 0,
         interestType,
       ).map(toRow);
+      assertPayable(schedule);
+      set.schedule = schedule;
     }
 
     // Only if nothing, such as a payment, changed it since it was read
@@ -293,6 +310,8 @@ export class DebtsService {
             $unset: {
               'schedule.$.paidAt': 1,
               'schedule.$.transactionId': 1,
+              // another payment may have closed it meanwhile
+              closedAt: 1,
             },
           },
         )

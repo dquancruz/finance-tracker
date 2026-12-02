@@ -163,6 +163,16 @@ export class TransactionsService implements OnModuleInit {
       );
     }
 
+    if (transaction.debtId && dto.date !== undefined) {
+      // the installment was paid on the day of its expense
+      await this.debtModel
+        .updateOne(
+          { _id: transaction.debtId, userId, 'schedule.transactionId': id },
+          { $set: { 'schedule.$.paidAt': new Date(dto.date) } },
+        )
+        .exec();
+    }
+
     transaction.set({
       accountId,
       toAccountId,

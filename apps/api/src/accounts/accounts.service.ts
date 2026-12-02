@@ -168,6 +168,18 @@ export class AccountsService {
     dto: UpdateAccountDto,
   ): Promise<IAccountWithBalance> {
     const { archived, ...fields } = dto;
+    if (fields.type && fields.type !== 'credit_card') {
+      const installments = await this.debtModel.countDocuments({
+        userId,
+        accountId: id,
+        deletedAt: { $exists: false },
+      });
+      if (installments > 0) {
+        throw new BadRequestException(
+          'A card with installment debts stays a card',
+        );
+      }
+    }
     const settingLimit = fields.creditLimitMinor != null;
     if (settingLimit && fields.type && fields.type !== 'credit_card') {
       throw new BadRequestException(CREDIT_LIMIT_ERROR);

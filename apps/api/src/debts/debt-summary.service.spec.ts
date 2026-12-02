@@ -75,6 +75,20 @@ describe('DebtSummaryService', () => {
     });
   });
 
+  it('reports in the currency asked for, rounding the average', async () => {
+    data(
+      [{ currency: 'GTQ', schedule: [row('2026-01-10', 800)] }],
+      [{ amountMinor: 200, currency: 'USD' }],
+    );
+
+    await expect(service.summarize('user-1', 'USD')).resolves.toMatchObject({
+      currency: 'USD',
+      outstandingPrincipalMinor: 100,
+      // 200 / 3 rounds up
+      averageMonthlyIncomeMinor: 67,
+    });
+  });
+
   it('counts what it cannot convert and has no share without income', async () => {
     data(
       [{ currency: 'XXX', schedule: [row('2026-01-10', 100)] }],

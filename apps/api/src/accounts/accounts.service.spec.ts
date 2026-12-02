@@ -309,6 +309,20 @@ describe('AccountsService', () => {
       });
     });
 
+    it('keeps a card with installment debts as a card', async () => {
+      debts.countDocuments.mockResolvedValue(1);
+
+      await expect(
+        service.update(ID.a, 'user-1', update({ type: 'checking' })),
+      ).rejects.toThrow('stays a card');
+      expect(debts.countDocuments).toHaveBeenCalledWith({
+        userId: 'user-1',
+        accountId: ID.a,
+        deletedAt: { $exists: false },
+      });
+      expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
     it('archives keeping an earlier date', async () => {
       const { changes } = await write({ archived: true });
 

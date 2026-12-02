@@ -259,6 +259,37 @@ describe('TransactionsService', () => {
       expect(jest.spyOn(doc, 'save')).not.toHaveBeenCalled();
     });
 
+    it('moves the installment date along with its own', async () => {
+      model.findOne.mockReturnValue(query(stored({ debtId: 'debt-1' })));
+
+      await service.update(ID, 'user-1', { date: '2026-12-01' });
+
+      expect(debts.updateOne).toHaveBeenCalledWith(
+        { _id: 'debt-1', userId: 'user-1', 'schedule.transactionId': ID },
+        { $set: { 'schedule.$.paidAt': new Date('2026-12-01') } },
+      );
+    });
+
+    it('stays if its installment cannot be reopened', async () => {
+      const doc = stored({ debtId: 'debt-1' });
+      model.findOne.mockReturnValue(query(doc));
+      debts.updateOne.mockReturnValueOnce({
+        exec: jest.fn().mockRejectedValue(new Error('down')),
+      });
+
+      await expect(service.softDelete(ID, 'user-1')).rejects.toThrow('down');
+      expect(doc.deletedAt).toBeUndefined();
+      expect(jest.spyOn(doc, 'save')).not.toHaveBeenCalled();
+    });
+
+    it('leaves debts alone for any other transaction', async () => {
+      model.findOne.mockReturnValue(query(stored()));
+
+      await service.softDelete(ID, 'user-1');
+
+      expect(debts.updateOne).not.toHaveBeenCalled();
+    });
+
     it('can still change its notes', async () => {
       const doc = stored({ debtId: 'debt-1' });
       model.findOne.mockReturnValue(query(doc));
