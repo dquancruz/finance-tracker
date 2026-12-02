@@ -202,11 +202,11 @@ describe('ExpensesService', () => {
   describe('update of an installment schedule', () => {
     const row = (installmentNumber: number, paid = false) => ({
       installmentNumber,
-      dueDate: new Date(2026, installmentNumber, 1),
+      dueDate: new Date(Date.UTC(2026, installmentNumber, 1)),
       principalMinor: 10000,
       interestMinor: 0,
       totalDueMinor: 10000,
-      ...(paid ? { paidAt: new Date(2026, 1, 1) } : {}),
+      ...(paid ? { paidAt: new Date('2026-02-01') } : {}),
     });
 
     function mockPlan(data: Record<string, unknown> = {}) {
@@ -426,12 +426,9 @@ describe('ExpensesService', () => {
   });
 
   describe('payRecurringOccurrence / processDueRecurringExpenses', () => {
-    // Use the local-time Date constructor (year, month, day) — new
-    // Date('YYYY-MM-DD') parses as UTC midnight and can shift a day when the
-    // local timezone offset is negative, same pitfall documented in
-    // finance-utils/src/recurrence.test.ts.
+    // calendar dates are UTC midnight; "now" is an instant
     beforeEach(() => {
-      jest.useFakeTimers().setSystemTime(new Date(2026, 0, 15));
+      jest.useFakeTimers().setSystemTime(new Date('2026-01-15T18:00:00Z'));
     });
 
     afterEach(() => {
@@ -442,7 +439,7 @@ describe('ExpensesService', () => {
       const doc = buildDoc({
         type: 'recurring',
         frequency: 'monthly',
-        nextDueDate: new Date(2026, 0, 1),
+        nextDueDate: new Date('2026-01-01'),
       });
       modelMock.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(doc),
@@ -450,16 +447,16 @@ describe('ExpensesService', () => {
 
       const result = await service.payRecurringOccurrence('id', 'user-1');
 
-      expect(result.lastPaidDate).toEqual(new Date(2026, 0, 1));
-      expect((result.nextDueDate as Date).getMonth()).toBe(1); // February
+      expect(result.lastPaidDate).toEqual(new Date('2026-01-01'));
+      expect(result.nextDueDate).toEqual(new Date('2026-02-01'));
     });
 
     it('deactivates a recurring expense once past its endDate', async () => {
       const doc = buildDoc({
         type: 'recurring',
         frequency: 'monthly',
-        nextDueDate: new Date(2020, 0, 1),
-        endDate: new Date(2020, 0, 15),
+        nextDueDate: new Date('2020-01-01'),
+        endDate: new Date('2020-01-15'),
       });
       modelMock.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(doc),
@@ -475,12 +472,12 @@ describe('ExpensesService', () => {
         buildDoc({
           type: 'recurring',
           frequency: 'monthly',
-          nextDueDate: new Date(2020, 0, 1),
+          nextDueDate: new Date('2020-01-01'),
         }),
         buildDoc({
           type: 'recurring',
           frequency: 'weekly',
-          nextDueDate: new Date(2020, 0, 1),
+          nextDueDate: new Date('2020-01-01'),
         }),
       ];
       modelMock.find.mockReturnValue({
@@ -530,7 +527,7 @@ describe('ExpensesService', () => {
         ...buildDoc({
           type: 'recurring',
           frequency: 'monthly',
-          nextDueDate: new Date(2026, 0, 1),
+          nextDueDate: new Date('2026-01-01'),
         }),
         save,
       });
