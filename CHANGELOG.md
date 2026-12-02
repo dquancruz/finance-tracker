@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.2] - 2026-12-02
+
+- fix(api,web): tratar las fechas como días de calendario (#71)
+
+
 ## [0.11.1] - 2026-12-02
 
 - refactor(api,web): migrar montos a minor units (PR-1.2) (#70)
