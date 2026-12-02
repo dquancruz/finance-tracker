@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.3] - 2026-12-02
+
+- fix(web): pedir la tasa de interés en porcentaje (#72)
+
+
 ## [0.11.2] - 2026-12-02
 
 - fix(api,web): tratar las fechas como días de calendario (#71)
