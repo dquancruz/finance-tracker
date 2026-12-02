@@ -1,7 +1,9 @@
+import { plainToInstance } from 'class-transformer';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
+import { UpdateCategoryDto } from './dto/update-category.dto';
 import { Category } from './schemas/category.schema';
 import { CategoryBudgetOverride } from './schemas/category-budget-override.schema';
 
@@ -175,6 +177,54 @@ describe('CategoriesService', () => {
       expect(systemDoc.save).not.toHaveBeenCalled();
       expect(result.budgetLimit).toBe(200);
       expect(result.budgetPeriod).toBe('yearly');
+    });
+  });
+
+  describe('update with a validated DTO instance', () => {
+    // The global ValidationPipe (transform: true) hands the service an
+    // instance whose undeclared-in-body fields are own properties set to
+    // undefined; plain objects in the tests above hide that.
+    const dtoOf = (body: object) => plainToInstance(UpdateCategoryDto, body);
+
+    it('changes only the budget of an owned category', async () => {
+      const owned = buildDoc();
+      modelMock.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(owned),
+      });
+
+      await service.update('cat-1', 'user-1', dtoOf({ budgetLimit: 50 }));
+
+      expect(owned).toMatchObject({ name: 'Groceries', budgetLimit: 50 });
+      expect(owned.save).toHaveBeenCalled();
+    });
+
+    it('accepts a budget-only change on a system category', async () => {
+      const systemDoc = buildDoc({ isSystem: true, userId: null });
+      modelMock.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(systemDoc),
+      });
+      overrideModelMock.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ budgetLimit: 20 }),
+      });
+
+      const result = await service.update(
+        'cat-1',
+        'user-1',
+        dtoOf({ budgetLimit: 20 }),
+      );
+
+      expect(result.budgetLimit).toBe(20);
+    });
+
+    it('still forbids renaming a system category', async () => {
+      const systemDoc = buildDoc({ isSystem: true, userId: null });
+      modelMock.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(systemDoc),
+      });
+
+      await expect(
+        service.update('cat-1', 'user-1', dtoOf({ name: 'Hack' })),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 

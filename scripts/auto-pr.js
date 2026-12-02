@@ -26,7 +26,7 @@ const config = {
   githubOwner: process.env.GITHUB_OWNER || 'org',
   githubRepo: process.env.GITHUB_REPO || 'repo',
   defaultLabels: ['enhancement'],
-  defaultReviewers: ['code-reviewer-pro'],
+  defaultReviewers: [],
   draftPR: false
 };
 
@@ -233,7 +233,7 @@ Options:
   --branch, -b       Feature branch name (default: current branch)
   --description, -d  PR body description
   --labels, -l       Labels (comma-separated, default: enhancement)
-  --reviewers, -r    Reviewers (comma-separated, default: code-reviewer-pro)
+  --reviewers, -r    Reviewers (comma-separated GitHub users, default: none)
   --help, -h         Show this help
 
 Examples:
