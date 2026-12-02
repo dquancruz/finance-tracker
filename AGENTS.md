@@ -39,7 +39,7 @@ still uses the `finance-tracker` name until that plan says otherwise.
 finance-tracker/
 ├── apps/
 │   ├── web/              → Next.js 16 (src/app/, src/components/, src/lib/, src/middleware.ts; e2e/)
-│   └── api/              → NestJS (src/analytics, auth, categories, config, exchange-rates,
+│   └── api/              → NestJS (src/accounts, analytics, auth, categories, common, config, exchange-rates,
 │                             expenses, notifications, realtime, scripts, users)
 ├── packages/
 │   ├── shared/           → TypeScript types (user, category, expense, analytics, notification)
@@ -48,13 +48,16 @@ finance-tracker/
 └── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js
 ```
 
-API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analytics`,
+API routes have no global prefix: `/accounts`, `/auth`, `/expenses`, `/categories`, `/analytics`,
 `/notifications`, `/exchange-rates`, `/health`.
 
 ## Expense Types (Core Model)
 - **Simple**: one-time payment (amountMinor, date, category)
 - **Recurring**: subscription (amountMinor, frequency, nextDueDate, isActive)
 - **Installment**: installment/loan (totalAmountMinor, numInstallments, interestRate, interestType: none|simple|compound, paymentSchedule[]). `interestRate` is an annual fraction (0.18 = 18%); web forms take and show percentages
+
+## Accounts
+`type`: cash|checking|savings|credit_card|investment. `currency` is fixed at creation. `balanceMinor` is derived (not stored) and signed: what a credit card owes is negative. `GET /accounts` uses cursor pagination (`cursor`, `limit`, `includeArchived`).
 
 ## Conventions
 - Path-scoped rules live in `.claude/rules/` (source); `.cursor/rules/` is generated from them
