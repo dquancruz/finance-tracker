@@ -5,6 +5,8 @@
  *   MONGODB_URI=... npm run migrate:money --workspace=@finance-tracker/api -- --dry-run
  *   MONGODB_URI=... npm run migrate:money --workspace=@finance-tracker/api -- --apply
  *
+ * Documents without a currency get USD unless --missing-currency=XXX says otherwise.
+ *
  * Idempotent: it only touches documents that still have a decimal field, and
  * renames that field in the same atomic update. It reads MONGODB_URI from the
  * environment only (never from a .env file) and writes nothing without --apply.
@@ -18,6 +20,7 @@ import { createConnection, mongo } from 'mongoose';
 
 /** What the app assumed for documents without a currency before this change. */
 const LEGACY_CURRENCY = 'USD';
+const MISSING = '(missing)';
 const MAX_LINES = 50;
 const REQUIRED_FIELDS = new Set([
   'amount',
@@ -95,15 +98,19 @@ function convertField(
   return true;
 }
 
+const hasCurrency = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '';
+
 function resolveCurrency(
   value: unknown,
   field: string,
   change: Change,
+  fallback: string,
 ): string {
-  if (typeof value !== 'string' || value.trim() === '') {
-    change.set[field] = LEGACY_CURRENCY;
-    change.summary.push(`${field} (missing) -> ${LEGACY_CURRENCY}`);
-    return LEGACY_CURRENCY;
+  if (!hasCurrency(value)) {
+    change.set[field] = fallback;
+    change.summary.push(`${field} ${MISSING} -> ${fallback}`);
+    return fallback;
   }
   const code = value.trim().toUpperCase();
   if (code !== value) {
@@ -119,7 +126,10 @@ function resolveCurrency(
 }
 
 /** Returns `null` when the expense has nothing left to migrate. */
-export function planExpense(doc: Doc): Change | null {
+export function planExpense(
+  doc: Doc,
+  missingCurrency = LEGACY_CURRENCY,
+): Change | null {
   const change = newChange();
   const schedule = Array.isArray(doc.paymentSchedule)
     ? (doc.paymentSchedule as Doc[])
@@ -129,7 +139,12 @@ export function planExpense(doc: Doc): Change | null {
   const legacyRows = schedule.some((row) => rowFields.some((f) => f in row));
   if (!legacyRows && !topFields.some((f) => f in doc)) return null;
 
-  const currency = resolveCurrency(doc.currency, 'currency', change);
+  const currency = resolveCurrency(
+    doc.currency,
+    'currency',
+    change,
+    missingCurrency,
+  );
   for (const field of topFields) {
     if (convertField(doc, change.set, field, currency, change)) {
       change.unset.push(field);
@@ -176,13 +191,21 @@ export function planExpense(doc: Doc): Change | null {
 }
 
 /** For categories and per-user budget overrides. */
-export function planBudget(doc: Doc): Change | null {
+export function planBudget(
+  doc: Doc,
+  missingCurrency = LEGACY_CURRENCY,
+): Change | null {
   if (!('budgetLimit' in doc)) return null;
   const change = newChange();
   const hasLimit = doc.budgetLimit !== null && doc.budgetLimit !== undefined;
   const currency = hasLimit
-    ? resolveCurrency(doc.budgetCurrency, 'budgetCurrency', change)
-    : LEGACY_CURRENCY;
+    ? resolveCurrency(
+        doc.budgetCurrency,
+        'budgetCurrency',
+        change,
+        missingCurrency,
+      )
+    : missingCurrency;
   convertField(doc, change.set, 'budgetLimit', currency, change);
   change.unset.push('budgetLimit');
   return change;
@@ -191,7 +214,9 @@ export function planBudget(doc: Doc): Change | null {
 const COLLECTIONS: Array<{
   name: string;
   filter: Doc;
-  plan: (doc: Doc) => Change | null;
+  plan: (doc: Doc, missingCurrency?: string) => Change | null;
+  /** The currency of the document's amounts, `null` if it has no amount. */
+  currencyOf: (doc: Doc) => unknown;
 }> = [
   {
     name: 'expenses',
@@ -207,28 +232,35 @@ const COLLECTIONS: Array<{
       ].map((field) => ({ [field]: { $exists: true } })),
     },
     plan: planExpense,
+    currencyOf: (doc) => doc.currency,
   },
   {
     name: 'categories',
     filter: { budgetLimit: { $exists: true } },
     plan: planBudget,
+    currencyOf: (doc) => (doc.budgetLimit == null ? null : doc.budgetCurrency),
   },
   {
     name: 'category_budget_overrides',
     filter: { budgetLimit: { $exists: true } },
     plan: planBudget,
+    currencyOf: (doc) => (doc.budgetLimit == null ? null : doc.budgetCurrency),
   },
 ];
 
 /** Soft-deleted documents are migrated too. Returns the number skipped. */
 export async function runMigration(
   db: mongo.Db,
-  options: { dryRun: boolean; log: (line: string) => void },
+  options: {
+    dryRun: boolean;
+    missingCurrency?: string;
+    log: (line: string) => void;
+  },
 ): Promise<{ migrated: number; skipped: number; warnings: number }> {
-  const { dryRun, log } = options;
+  const { dryRun, log, missingCurrency = LEGACY_CURRENCY } = options;
   const totals = { migrated: 0, skipped: 0, warnings: 0 };
 
-  for (const { name, filter, plan } of COLLECTIONS) {
+  for (const { name, filter, plan, currencyOf } of COLLECTIONS) {
     const collection = db.collection(name);
     const pending = await collection.countDocuments(filter);
     log(
@@ -236,9 +268,16 @@ export async function runMigration(
     );
 
     let shown = 0;
+    // Every pending document counts, also those beyond the printed lines
+    const currencies = new Map<string, number>();
     for await (const doc of collection.find(filter)) {
-      const change = plan(doc);
+      const change = plan(doc, missingCurrency);
       if (!change) continue;
+      const stored = currencyOf(doc);
+      if (stored !== null) {
+        const key = hasCurrency(stored) ? stored : MISSING;
+        currencies.set(key, (currencies.get(key) ?? 0) + 1);
+      }
       const id = String(doc._id);
       for (const warning of change.warnings) log(`  WARNING ${id} ${warning}`);
       totals.warnings += change.warnings.length;
@@ -273,18 +312,37 @@ export async function runMigration(
       totals.migrated += 1;
     }
     if (shown > MAX_LINES) log(`  ... and ${shown - MAX_LINES} more`);
+    if (currencies.size > 0) {
+      const counts = [...currencies].map(([code, n]) => `${code}: ${n}`);
+      log(`  currencies of ${name}: ${counts.sort().join(', ')}`);
+    }
   }
   return totals;
 }
 
-export function parseMode(args: string[]): { dryRun: boolean } {
-  if (args.length === 1 && args[0] === '--dry-run') return { dryRun: true };
-  if (args.length === 1 && args[0] === '--apply') return { dryRun: false };
-  throw new Error('Pass exactly one of --dry-run or --apply');
+export function parseMode(args: string[]): {
+  dryRun: boolean;
+  missingCurrency: string;
+} {
+  const usage =
+    'Pass exactly one of --dry-run or --apply, and optionally --missing-currency=XXX';
+  let missingCurrency: string | undefined;
+  const modes: string[] = [];
+  for (const arg of args) {
+    const match = /^--missing-currency=([A-Z]{3})$/.exec(arg);
+    if (match && !missingCurrency) missingCurrency = match[1];
+    else if (arg === '--dry-run' || arg === '--apply') modes.push(arg);
+    else throw new Error(usage);
+  }
+  if (modes.length !== 1) throw new Error(usage);
+  return {
+    dryRun: modes[0] === '--dry-run',
+    missingCurrency: missingCurrency ?? LEGACY_CURRENCY,
+  };
 }
 
 async function main(): Promise<void> {
-  const { dryRun } = parseMode(process.argv.slice(2));
+  const { dryRun, missingCurrency } = parseMode(process.argv.slice(2));
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error('MONGODB_URI is required');
 
@@ -296,8 +354,10 @@ async function main(): Promise<void> {
     console.log(
       `${dryRun ? 'DRY RUN (nothing is written)' : 'APPLYING'} on ${connection.host}/${db.databaseName}`,
     );
+    console.log(`Documents without a currency are read as ${missingCurrency}`);
     const { migrated, skipped, warnings } = await runMigration(db, {
       dryRun,
+      missingCurrency,
       log: (line) => console.log(line),
     });
     console.log(

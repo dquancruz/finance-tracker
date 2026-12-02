@@ -27,6 +27,8 @@ viejo y el nuevo, y el script lo omite hasta que se corrija a mano.
    ```bash
    MONGODB_URI="..." npm run migrate:money --workspace=@finance-tracker/api -- --apply
    ```
+   Si en la simulación elegiste otra moneda para los documentos sin ella, añade
+   `--missing-currency=XXX` aquí y repítelo en la simulación.
 6. Repite el paso 4: debe decir `0 of N document(s) to migrate` en las tres colecciones.
 7. Arranca la API y la web nuevas.
 
@@ -36,7 +38,9 @@ viejo y el nuevo, y el script lo omite hasta que se corrija a mano.
   KWD ×1000) y redondea. Incluye registros borrados (soft delete).
 - Colecciones: `expenses` (con `paymentSchedule`), `categories` y
   `category_budget_overrides`.
-- Donde faltaba la moneda escribe `USD`, que es lo que la app asumía.
+- Donde falta la moneda escribe `USD`, que es lo que la app asumía; con
+  `--missing-currency=GTQ` (u otro código) usa esa. Las monedas ya guardadas no se
+  cambian. Cada colección termina con un recuento por moneda.
 - Es idempotente: solo toca documentos que aún tienen un campo decimal.
 - Lee `MONGODB_URI` del entorno, nunca de un `.env`.
 - `SKIPPED`: el documento queda intacto (valor no numérico, demasiado grande o con

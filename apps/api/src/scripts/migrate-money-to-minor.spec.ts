@@ -238,6 +238,26 @@ describe('runMigration', () => {
     expect(data).toEqual(after);
   });
 
+  it('applies the chosen currency where it is missing and counts them all', async () => {
+    const data = seed();
+    const lines: string[] = [];
+    const { db } = fakeDb(data);
+
+    await runMigration(db, {
+      dryRun: false,
+      missingCurrency: 'JPY',
+      log: (line) => lines.push(line),
+    });
+
+    expect(data.categories).toEqual([
+      { _id: '4', budgetCurrency: 'JPY', budgetLimitMinor: 3 },
+    ]);
+    // stored currencies are never replaced
+    expect(data.expenses[0]).toMatchObject({ currency: 'GTQ' });
+    expect(lines).toContain('  currencies of expenses: GTQ: 3');
+    expect(lines).toContain('  currencies of categories: (missing): 1');
+  });
+
   it('skips a document that changed while it was migrating', async () => {
     const updatedAt = new Date(2026, 0, 1);
     const doc: Row = { _id: '1', currency: 'GTQ', amount: 10, updatedAt };
@@ -262,9 +282,22 @@ describe('runMigration', () => {
 
 describe('parseMode', () => {
   it('requires an explicit, single mode', () => {
-    expect(parseMode(['--dry-run'])).toEqual({ dryRun: true });
-    expect(parseMode(['--apply'])).toEqual({ dryRun: false });
-    for (const args of [[], ['--dryrun'], ['--apply', '--dry-run']]) {
+    expect(parseMode(['--dry-run'])).toEqual({
+      dryRun: true,
+      missingCurrency: 'USD',
+    });
+    expect(parseMode(['--missing-currency=GTQ', '--apply'])).toEqual({
+      dryRun: false,
+      missingCurrency: 'GTQ',
+    });
+    for (const args of [
+      [],
+      ['--dryrun'],
+      ['--apply', '--dry-run'],
+      ['--missing-currency=GTQ'],
+      ['--apply', '--missing-currency=gtq'],
+      ['--apply', '--missing-currency', 'GTQ'],
+    ]) {
       expect(() => parseMode(args)).toThrow('exactly one');
     }
   });
