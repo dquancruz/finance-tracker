@@ -42,7 +42,7 @@ finance-tracker/
 │   └── api/              → NestJS (src/accounts, analytics, auth, categories, common, config, exchange-rates,
 │                             expenses, notifications, realtime, scripts, users)
 ├── packages/
-│   ├── shared/           → TypeScript types (user, category, expense, analytics, notification)
+│   ├── shared/           → TypeScript types (user, category, expense, analytics, notification, account, pagination)
 │   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency
 ├── docs/                 → PLAN.md, deployment notes, assets
 └── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js

@@ -11,10 +11,8 @@ import {
   MaxLength,
   Min,
   MinLength,
-  ValidateIf,
 } from 'class-validator';
-
-const IfSent = () => ValidateIf((_, value) => value !== undefined);
+import { IfSent } from '../../common/if-sent';
 
 /**
  * `currency` is not here on purpose: an account's amounts are integers of its

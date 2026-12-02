@@ -9,11 +9,8 @@ import {
   MaxLength,
   Min,
   MinLength,
-  ValidateIf,
 } from 'class-validator';
-
-/** Optional but not nullable (`@IsOptional` would also let `null` through). */
-const IfSent = () => ValidateIf((_, value) => value !== undefined);
+import { IfSent } from '../../common/if-sent';
 
 export class CreateAccountDto {
   @IsString()

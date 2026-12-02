@@ -50,6 +50,25 @@ describe('account DTOs', () => {
     await expect(check(UpdateAccountDto, body)).rejects.toThrow();
   });
 
+  it.each([
+    ['a decimal opening balance', { openingBalanceMinor: 1.5 }],
+    ['an opening balance over the maximum', { openingBalanceMinor: 1e13 }],
+    ['an opening balance under the minimum', { openingBalanceMinor: -1e13 }],
+    ['a decimal credit limit', { creditLimitMinor: 1.5 }],
+    ['a negative credit limit', { creditLimitMinor: -1 }],
+    ['a credit limit over the maximum', { creditLimitMinor: 1e13 }],
+  ])('rejects %s on update', async (_, body) => {
+    await expect(check(UpdateAccountDto, body)).rejects.toThrow();
+  });
+
+  it.each([
+    ['an empty page', { limit: '0' }],
+    ['a fractional page size', { limit: '1.5' }],
+    ['an unknown includeArchived', { includeArchived: 'yes' }],
+  ])('rejects %s on listing', async (_, params) => {
+    await expect(check(QueryAccountDto, params, 'query')).rejects.toThrow();
+  });
+
   it('lets an update clear optional fields with null', async () => {
     await expect(
       check(UpdateAccountDto, { institution: null, creditLimitMinor: null }),
