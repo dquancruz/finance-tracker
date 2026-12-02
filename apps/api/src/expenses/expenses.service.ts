@@ -9,6 +9,9 @@ import {
   buildAmortizationSchedule,
   computeNextDueDate,
   daysUntilDue,
+  fitsMinor,
+  fromMinor,
+  toMinor,
 } from '@finance-tracker/finance-utils';
 import type { ExpenseType } from '@finance-tracker/shared';
 import { CategoriesService } from '../categories/categories.service';
@@ -34,6 +37,82 @@ export interface PaginatedExpenses {
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+/**
+ * Amounts are still stored as decimals (until PR-1.2 of docs/PLAN.md), while
+ * the schedule engine works in minor units: convert on the way in and out.
+ */
+function buildStoredSchedule(
+  totalAmount: number,
+  currency: string,
+  numInstallments: number,
+  annualRate: number,
+  interestType: 'none' | 'simple' | 'compound',
+  startDate: Date,
+): InstallmentPayment[] {
+  if (!Number.isInteger(numInstallments)) {
+    throw new BadRequestException('numInstallments must be an integer');
+  }
+  if (!fitsMinor(totalAmount, currency)) {
+    throw new BadRequestException('totalAmount is too large');
+  }
+  try {
+    return buildAmortizationSchedule(
+      toMinor(totalAmount, currency),
+      numInstallments,
+      annualRate,
+      interestType,
+      startDate,
+    ).map((row) => ({
+      ...row,
+      principal: fromMinor(row.principal, currency),
+      interest: fromMinor(row.interest, currency),
+      totalDue: fromMinor(row.totalDue, currency),
+    }));
+  } catch (error) {
+    // The interest alone can overflow, even when the total fits
+    if (error instanceof RangeError) {
+      throw new BadRequestException('Installment amounts are out of range');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Paid rows may come from an earlier split, so the regenerated rows can leave
+ * the plan above or below its total. Settles the difference on the unpaid rows,
+ * from the last one backwards, without taking any principal below zero.
+ */
+function settlePrincipal(
+  rows: InstallmentPayment[],
+  totalAmount: number,
+  currency: string,
+): void {
+  // Paid rows may carry more decimals than the currency has (old JPY plans):
+  // add them as they are and round once, not row by row
+  const paid = rows.reduce(
+    (sum, row) => (row.paidAt ? sum + row.principal : sum),
+    0,
+  );
+  let difference = rows.reduce(
+    (left, row) =>
+      row.paidAt ? left : left - toMinor(row.principal, currency),
+    toMinor(totalAmount - paid, currency),
+  );
+
+  for (const row of [...rows].reverse()) {
+    if (difference === 0) break;
+    if (row.paidAt) continue;
+    const current = toMinor(row.principal, currency);
+    const principal = Math.max(0, current + difference);
+    difference -= principal - current;
+    row.principal = fromMinor(principal, currency);
+    row.totalDue = fromMinor(
+      principal + toMinor(row.interest, currency),
+      currency,
+    );
+  }
 }
 
 @Injectable()
@@ -95,8 +174,9 @@ export class ExpensesService {
       // installment
       const startDate = new Date(dto.startDate);
       const interestType = dto.interestType ?? 'none';
-      const schedule = buildAmortizationSchedule(
+      const schedule = buildStoredSchedule(
         dto.totalAmount,
+        common.currency,
         dto.numInstallments,
         dto.interestRate ?? 0,
         interestType,
@@ -221,9 +301,14 @@ export class ExpensesService {
       if ('description' in dto && dto.description !== undefined) {
         expense.description = dto.description;
       }
+      // The edit form resends these unchanged: only a new value rebuilds
       const changingInterest =
-        ('interestRate' in dto && dto.interestRate !== undefined) ||
-        ('interestType' in dto && dto.interestType !== undefined);
+        ('interestRate' in dto &&
+          dto.interestRate !== undefined &&
+          dto.interestRate !== (expense.interestRate ?? 0)) ||
+        ('interestType' in dto &&
+          dto.interestType !== undefined &&
+          dto.interestType !== (expense.interestType ?? 'none'));
 
       if ('interestRate' in dto && dto.interestRate !== undefined) {
         expense.interestRate = dto.interestRate;
@@ -248,8 +333,9 @@ export class ExpensesService {
   private rebuildInstallmentSchedule(
     expense: AnyExpenseDocument,
   ): InstallmentPayment[] {
-    const newSchedule = buildAmortizationSchedule(
+    const newSchedule = buildStoredSchedule(
       expense.totalAmount!,
+      expense.currency ?? 'USD',
       expense.numInstallments!,
       expense.interestRate ?? 0,
       expense.interestType ?? 'none',
@@ -262,10 +348,14 @@ export class ExpensesService {
       ]),
     );
 
-    return newSchedule.map((row) => {
+    const rows = newSchedule.map((row) => {
       const existing = existingByNumber.get(row.installmentNumber);
       return existing?.paidAt ? existing : row;
     });
+    if (rows.some((row) => row.paidAt)) {
+      settlePrincipal(rows, expense.totalAmount!, expense.currency ?? 'USD');
+    }
+    return rows;
   }
 
   async softDelete(id: string, userId: string): Promise<AnyExpenseDocument> {

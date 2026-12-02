@@ -55,3 +55,34 @@ describe('sumConvertedAmounts', () => {
     expect(result).toEqual({ total: 763, unconvertedCount: 1 });
   });
 });
+
+describe('minor units', () => {
+  const rates = { USD: 1, GTQ: 7.63, JPY: 149, KWD: 0.307 };
+
+  it('rounds once to whole centavos', () => {
+    // 1.23 USD = 9.3849 GTQ
+    expect(convertCurrency(123, 'USD', 'GTQ', rates)).toBe(938);
+  });
+
+  it('accounts for JPY having no decimals', () => {
+    expect(convertCurrency(1000, 'USD', 'JPY', rates)).toBe(1490); // 10.00 USD
+    expect(convertCurrency(1490, 'JPY', 'USD', rates)).toBe(1000);
+    expect(convertCurrency(100, 'JPY', 'GTQ', rates)).toBe(512); // 5.1208...
+  });
+
+  it('accounts for KWD having three decimals', () => {
+    expect(convertCurrency(10000, 'USD', 'KWD', rates)).toBe(30700); // 100.00 USD
+    expect(convertCurrency(30700, 'KWD', 'USD', rates)).toBe(10000);
+    expect(convertCurrency(1, 'KWD', 'JPY', rates)).toBe(0);
+  });
+
+  it('sums the rounded integers, not the unrounded conversions', () => {
+    // Each 0.01 USD is 7.63 centavos, rounded to 8
+    const items = Array.from({ length: 3 }, () => ({ amount: 1, currency: 'USD' }));
+    expect(sumConvertedAmounts(items, 'GTQ', rates).total).toBe(24);
+  });
+});
+
+it('rounds a fractional input even without conversion', () => {
+  expect(convertCurrency(100.6, 'USD', 'USD', {})).toBe(101);
+});

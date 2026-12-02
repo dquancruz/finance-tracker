@@ -136,6 +136,42 @@ describe('ExpensesService', () => {
       expect(doc.installmentAmount).toBeCloseTo(100);
     });
 
+    it.each([
+      ['GTQ', 100, [33.33, 33.33, 33.34]],
+      ['JPY', 1000, [333, 333, 334]],
+      ['KWD', 10, [3.333, 3.333, 3.334]],
+    ])(
+      'stores a %s schedule as decimals, with the remainder last',
+      async (currency, totalAmount, totals) => {
+        const doc = await service.create('user-1', {
+          type: 'installment',
+          categoryId: 'cat-1',
+          description: 'Laptop',
+          currency,
+          totalAmount,
+          numInstallments: 3,
+          startDate: '2026-01-01',
+        });
+
+        const schedule = doc.paymentSchedule as Array<{ totalDue: number }>;
+        expect(schedule.map((row) => row.totalDue)).toEqual(totals);
+        expect(doc.totalAmount).toBe(totalAmount);
+      },
+    );
+
+    it('rejects a fractional number of installments as a bad request', async () => {
+      await expect(
+        service.create('user-1', {
+          type: 'installment',
+          categoryId: 'cat-1',
+          description: 'Laptop',
+          totalAmount: 100,
+          numInstallments: 2.5,
+          startDate: '2026-01-01',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('throws when the discriminator for a type is not registered', async () => {
       modelMock.discriminators = {};
       await expect(
@@ -146,6 +182,206 @@ describe('ExpensesService', () => {
           date: '2026-01-01',
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  it('stores every amount of a schedule with interest in decimals', async () => {
+    const doc = await service.create('user-1', {
+      type: 'installment',
+      categoryId: 'cat-1',
+      description: 'Laptop',
+      currency: 'KWD',
+      totalAmount: 10,
+      numInstallments: 3,
+      interestType: 'simple',
+      interestRate: 0.12,
+      startDate: '2026-01-01',
+    });
+
+    expect(doc.paymentSchedule).toMatchObject([
+      { principal: 3.333, interest: 0.1, totalDue: 3.433 },
+      { principal: 3.333, interest: 0.1, totalDue: 3.433 },
+      { principal: 3.334, interest: 0.1, totalDue: 3.434 },
+    ]);
+  });
+
+  it('rejects a total too large for minor units as a bad request', async () => {
+    await expect(
+      service.create('user-1', {
+        type: 'installment',
+        categoryId: 'cat-1',
+        description: 'Laptop',
+        totalAmount: 1e14,
+        numInstallments: 3,
+        startDate: '2026-01-01',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects interest that overflows minor units as a bad request', async () => {
+    await expect(
+      service.create('user-1', {
+        type: 'installment',
+        categoryId: 'cat-1',
+        description: 'Laptop',
+        totalAmount: 1e13,
+        numInstallments: 360,
+        interestType: 'simple',
+        interestRate: 10,
+        startDate: '2026-01-01',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  describe('update of an installment schedule', () => {
+    const row = (
+      installmentNumber: number,
+      principal: number,
+      paid = false,
+    ) => ({
+      installmentNumber,
+      principal,
+      interest: 0,
+      totalDue: principal,
+      ...(paid ? { paidAt: new Date(2026, 1, 1) } : {}),
+    });
+
+    function mockPlan(data: Record<string, unknown>) {
+      const doc = buildDoc({
+        type: 'installment',
+        interestType: 'none',
+        startDate: new Date(2026, 0, 1),
+        ...data,
+      });
+      modelMock.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(doc),
+      });
+    }
+
+    it('leaves the schedule alone when rate and type are resent unchanged', async () => {
+      const paymentSchedule = [row(1, 16.67, true), row(2, 16.65)];
+      mockPlan({ totalAmount: 33.32, numInstallments: 2, paymentSchedule });
+
+      const result = await service.update('exp-1', 'user-1', {
+        description: 'Renamed',
+        interestType: 'none',
+        interestRate: 0,
+      });
+
+      expect(result.paymentSchedule).toBe(paymentSchedule);
+    });
+
+    it('keeps paid rows and the plan total after an earlier rounding', async () => {
+      // 100 / 6 as it was split before: 16.67 five times, then 16.65
+      const paid = [row(1, 16.67, true), row(2, 16.67, true)];
+      mockPlan({
+        totalAmount: 100,
+        numInstallments: 6,
+        interestType: 'simple',
+        paymentSchedule: [
+          ...paid,
+          row(3, 16.67),
+          row(4, 16.67),
+          row(5, 16.67),
+          row(6, 16.65),
+        ],
+      });
+
+      const result = await service.update('exp-1', 'user-1', {
+        interestType: 'none',
+      });
+
+      const rows = result.paymentSchedule!;
+      expect(rows.slice(0, 2)).toEqual(paid);
+      expect(rows.map((r) => r.principal)).toEqual([
+        16.67, 16.67, 16.66, 16.66, 16.66, 16.68,
+      ]);
+      expect(rows[5].totalDue).toBe(16.68);
+    });
+
+    it('rebuilds a KWD schedule in decimals', async () => {
+      const paid = row(1, 3.333, true);
+      mockPlan({
+        currency: 'KWD',
+        totalAmount: 10,
+        numInstallments: 3,
+        paymentSchedule: [paid],
+      });
+
+      const result = await service.update('exp-1', 'user-1', {
+        interestType: 'simple',
+        interestRate: 0.12,
+      });
+
+      expect(result.paymentSchedule![0]).toBe(paid);
+      expect(result.paymentSchedule!.slice(1)).toMatchObject([
+        { principal: 3.333, interest: 0.1, totalDue: 3.433 },
+        { principal: 3.334, interest: 0.1, totalDue: 3.434 },
+      ]);
+    });
+
+    it('rebuilds when only the rate changes, and not when it is resent', async () => {
+      const paymentSchedule = [row(1, 50), row(2, 50)];
+      mockPlan({
+        totalAmount: 100,
+        numInstallments: 2,
+        interestType: 'simple',
+        interestRate: 0.12,
+        paymentSchedule,
+      });
+
+      const same = await service.update('exp-1', 'user-1', {
+        interestType: 'simple',
+        interestRate: 0.12,
+      });
+      expect(same.paymentSchedule).toBe(paymentSchedule);
+
+      const changed = await service.update('exp-1', 'user-1', {
+        interestRate: 0.24,
+      });
+      expect(changed.paymentSchedule!.map((r) => r.interest)).toEqual([2, 2]);
+    });
+
+    it('settles an old JPY plan whose paid rows have decimals', async () => {
+      mockPlan({
+        currency: 'JPY',
+        totalAmount: 1000,
+        numInstallments: 6,
+        interestType: 'simple',
+        paymentSchedule: [
+          row(1, 166.67, true),
+          row(2, 166.67, true),
+          row(3, 166.67, true),
+        ],
+      });
+
+      const result = await service.update('exp-1', 'user-1', {
+        interestType: 'none',
+      });
+
+      const total = result.paymentSchedule!.reduce(
+        (sum, r) => sum + r.principal,
+        0,
+      );
+      // 500.01 already paid, so the rest can only be within half a yen
+      expect(Math.abs(total - 1000)).toBeLessThan(0.5);
+    });
+
+    it('never takes a principal below zero when settling', async () => {
+      mockPlan({
+        totalAmount: 100,
+        numInstallments: 4,
+        interestType: 'simple',
+        paymentSchedule: [row(1, 90, true)],
+      });
+
+      const result = await service.update('exp-1', 'user-1', {
+        interestType: 'none',
+      });
+
+      expect(result.paymentSchedule!.map((r) => r.principal)).toEqual([
+        90, 10, 0, 0,
+      ]);
     });
   });
 

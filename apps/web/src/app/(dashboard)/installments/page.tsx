@@ -6,7 +6,7 @@ import type { IInstallmentExpense } from '@finance-tracker/shared';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { useExpenses } from '@/lib/hooks/use-expenses';
 import { formatCurrency } from '@/lib/format';
-import { sumConvertedAmounts } from '@finance-tracker/finance-utils';
+import { sumConvertedDecimals } from '@finance-tracker/finance-utils';
 import { useExchangeRates } from '@/lib/hooks/use-exchange-rates';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { summarizeInstallment } from '@/lib/installment-summary';
@@ -37,7 +37,7 @@ export default function InstallmentsPage() {
       summary: summarizeInstallment(expense),
     }));
     const currencies = new Set(plans.map((plan) => plan.currency ?? 'USD'));
-    const converted = sumConvertedAmounts(
+    const converted = sumConvertedDecimals(
       withSummary.map(({ expense, summary }) => ({
         amount: summary.remainingBalance,
         currency: expense.currency ?? 'USD',

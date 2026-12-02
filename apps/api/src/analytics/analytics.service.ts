@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { convertCurrency, daysUntilDue } from '@finance-tracker/finance-utils';
+import { convertDecimal, daysUntilDue } from '@finance-tracker/finance-utils';
 import type { ExchangeRates } from '@finance-tracker/finance-utils';
 import type {
   IBudgetStatus,
@@ -58,8 +58,7 @@ export class AnalyticsService {
     rates: ExchangeRates,
   ): number {
     return (
-      convertCurrency(amount, fromCurrency ?? 'USD', displayCurrency, rates) ??
-      0
+      convertDecimal(amount, fromCurrency ?? 'USD', displayCurrency, rates) ?? 0
     );
   }
 

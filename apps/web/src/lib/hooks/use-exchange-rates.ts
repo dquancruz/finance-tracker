@@ -1,6 +1,6 @@
 'use client';
 
-import { convertCurrency, type ExchangeRates } from '@finance-tracker/finance-utils';
+import { convertDecimal, type ExchangeRates } from '@finance-tracker/finance-utils';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { useCallback } from 'react';
@@ -23,7 +23,7 @@ export function useExchangeRates() {
 
   const convert = useCallback(
     (amount: number, from: string, to: string) =>
-      convertCurrency(amount, from, to, rates),
+      convertDecimal(amount, from, to, rates),
     [rates],
   );
 

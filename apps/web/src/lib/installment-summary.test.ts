@@ -74,6 +74,16 @@ describe('summarizeInstallment', () => {
     expect(summary.progressPercentage).toBe(100);
   });
 
+  it.each([
+    ['KWD', 3.334, 3.334],
+    ['JPY', 334, 334],
+    ['GTQ', 0.1 + 0.2, 0.3],
+  ])('rounds the balance to the decimals of %s', (currency, totalDue, expected) => {
+    const summary = summarizeInstallment({ currency, paymentSchedule: [row({ totalDue })] });
+
+    expect(summary.remainingBalance).toBe(expected);
+  });
+
   it('handles an empty schedule without dividing by zero', () => {
     const summary = summarizeInstallment({ paymentSchedule: [] });
 
