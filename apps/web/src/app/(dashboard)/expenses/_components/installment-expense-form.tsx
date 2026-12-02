@@ -5,7 +5,7 @@ import { MAX_INSTALLMENTS, MAX_INTEREST_RATE } from '@finance-tracker/finance-ut
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { CurrencySelect } from '@/components/currency-select';
-import { toDateInputValue } from '@/lib/format';
+import { toDateInputValue, todayInputValue } from '@/lib/format';
 import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { CategorySelect } from './category-select';
@@ -63,7 +63,7 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
     initial?.interestType ?? 'none',
   );
   const [startDate, setStartDate] = useState(
-    initial?.startDate ? toDateInputValue(initial.startDate) : toDateInputValue(new Date()),
+    initial?.startDate ? toDateInputValue(initial.startDate) : todayInputValue(),
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);

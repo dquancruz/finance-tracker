@@ -66,7 +66,7 @@ API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analyti
 - Conventional Commits (see `semantic-versioning` skill)
 - Money is stored and sent as integers in the currency's ISO 4217 minor unit, in `*Minor` fields (`amountMinor`, `budgetLimitMinor`, …). Use `packages/finance-utils` to convert and format; an amount that cannot be converted is excluded visibly, never counted as zero
 - Default currency for new users and documents is `GTQ`
-- Calendar dates (`YYYY-MM-DD`) are stored as UTC midnight: group and move them with the UTC methods, never the local ones. "Today" comes from `calendarToday()`, which reads the server clock (`TZ`). API and finance-utils tests run in `America/Guatemala`
+- Calendar dates (`YYYY-MM-DD`) are stored as UTC midnight: group and move them with the UTC methods, never the local ones. "Today" comes from `calendarToday()`, which reads the server clock (`TZ`); in the web, a form's default date is `todayInputValue()` (the person's clock). Tests run in `America/Guatemala`
 - No explicit `any` — TypeScript strict mode
 
 ## Real-time (Socket.io)
