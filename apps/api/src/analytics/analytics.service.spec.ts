@@ -133,6 +133,19 @@ describe('AnalyticsService', () => {
       expect(result[0]?.amount).toBe(3.07);
     });
 
+    it('does not throw on a stored amount too large to convert', async () => {
+      mockExpenseFind(expenseModelMock, [
+        { categoryId: 'cat-1', amount: 1e14, currency: 'GTQ' },
+        { categoryId: 'cat-1', amount: 10, currency: 'USD' },
+      ]);
+
+      const result = await service.getCategoryBreakdown('user-1', {
+        displayCurrency: 'USD',
+      });
+
+      expect(result[0]?.amount).toBe(10);
+    });
+
     it('returns an empty array when there is no spend', async () => {
       mockExpenseFind(expenseModelMock, []);
 

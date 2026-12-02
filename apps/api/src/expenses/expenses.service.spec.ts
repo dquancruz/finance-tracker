@@ -218,6 +218,21 @@ describe('ExpensesService', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
+  it('rejects interest that overflows minor units as a bad request', async () => {
+    await expect(
+      service.create('user-1', {
+        type: 'installment',
+        categoryId: 'cat-1',
+        description: 'Laptop',
+        totalAmount: 1e13,
+        numInstallments: 360,
+        interestType: 'simple',
+        interestRate: 10,
+        startDate: '2026-01-01',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
   describe('update of an installment schedule', () => {
     const row = (
       installmentNumber: number,
@@ -303,6 +318,53 @@ describe('ExpensesService', () => {
         { principal: 3.333, interest: 0.1, totalDue: 3.433 },
         { principal: 3.334, interest: 0.1, totalDue: 3.434 },
       ]);
+    });
+
+    it('rebuilds when only the rate changes, and not when it is resent', async () => {
+      const paymentSchedule = [row(1, 50), row(2, 50)];
+      mockPlan({
+        totalAmount: 100,
+        numInstallments: 2,
+        interestType: 'simple',
+        interestRate: 0.12,
+        paymentSchedule,
+      });
+
+      const same = await service.update('exp-1', 'user-1', {
+        interestType: 'simple',
+        interestRate: 0.12,
+      });
+      expect(same.paymentSchedule).toBe(paymentSchedule);
+
+      const changed = await service.update('exp-1', 'user-1', {
+        interestRate: 0.24,
+      });
+      expect(changed.paymentSchedule!.map((r) => r.interest)).toEqual([2, 2]);
+    });
+
+    it('settles an old JPY plan whose paid rows have decimals', async () => {
+      mockPlan({
+        currency: 'JPY',
+        totalAmount: 1000,
+        numInstallments: 6,
+        interestType: 'simple',
+        paymentSchedule: [
+          row(1, 166.67, true),
+          row(2, 166.67, true),
+          row(3, 166.67, true),
+        ],
+      });
+
+      const result = await service.update('exp-1', 'user-1', {
+        interestType: 'none',
+      });
+
+      const total = result.paymentSchedule!.reduce(
+        (sum, r) => sum + r.principal,
+        0,
+      );
+      // 500.01 already paid, so the rest can only be within half a yen
+      expect(Math.abs(total - 1000)).toBeLessThan(0.5);
     });
 
     it('never takes a principal below zero when settling', async () => {

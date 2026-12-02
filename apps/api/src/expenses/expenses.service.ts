@@ -57,18 +57,26 @@ function buildStoredSchedule(
   if (!fitsMinor(totalAmount, currency)) {
     throw new BadRequestException('totalAmount is too large');
   }
-  return buildAmortizationSchedule(
-    toMinor(totalAmount, currency),
-    numInstallments,
-    annualRate,
-    interestType,
-    startDate,
-  ).map((row) => ({
-    ...row,
-    principal: fromMinor(row.principal, currency),
-    interest: fromMinor(row.interest, currency),
-    totalDue: fromMinor(row.totalDue, currency),
-  }));
+  try {
+    return buildAmortizationSchedule(
+      toMinor(totalAmount, currency),
+      numInstallments,
+      annualRate,
+      interestType,
+      startDate,
+    ).map((row) => ({
+      ...row,
+      principal: fromMinor(row.principal, currency),
+      interest: fromMinor(row.interest, currency),
+      totalDue: fromMinor(row.totalDue, currency),
+    }));
+  } catch (error) {
+    // The interest alone can overflow, even when the total fits
+    if (error instanceof RangeError) {
+      throw new BadRequestException('Installment amounts are out of range');
+    }
+    throw error;
+  }
 }
 
 /**
@@ -81,9 +89,16 @@ function settlePrincipal(
   totalAmount: number,
   currency: string,
 ): void {
+  // Paid rows may carry more decimals than the currency has (old JPY plans):
+  // add them as they are and round once, not row by row
+  const paid = rows.reduce(
+    (sum, row) => (row.paidAt ? sum + row.principal : sum),
+    0,
+  );
   let difference = rows.reduce(
-    (left, row) => left - toMinor(row.principal, currency),
-    toMinor(totalAmount, currency),
+    (left, row) =>
+      row.paidAt ? left : left - toMinor(row.principal, currency),
+    toMinor(totalAmount - paid, currency),
   );
 
   for (const row of [...rows].reverse()) {
