@@ -60,6 +60,7 @@ finance-tracker/
 ├── apps/
 │   ├── api/                    # NestJS API (port 3001)
 │   │   └── src/
+│   │       ├── accounts/       # Accounts and their derived balance
 │   │       ├── analytics/      # Summaries, trends, budgets, upcoming payments
 │   │       ├── auth/           # Register, login, Google, JWT + Passport
 │   │       ├── categories/     # Categories and budgets
