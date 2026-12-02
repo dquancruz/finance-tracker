@@ -2,6 +2,10 @@ export type ExpenseType = 'simple' | 'recurring' | 'installment';
 export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type InterestType = 'none' | 'simple' | 'compound';
 
+/**
+ * Every `*Minor` field is an integer in the currency's smallest ISO 4217 unit
+ * (centavos for GTQ, whole yen for JPY, thousandths for KWD).
+ */
 export interface IExpenseBase {
   _id: string;
   userId: string;
@@ -16,14 +20,14 @@ export interface IExpenseBase {
 
 export interface ISimpleExpense extends IExpenseBase {
   type: 'simple';
-  amount: number;
+  amountMinor: number;
   date: Date;
 }
 
 export interface IRecurringExpense extends IExpenseBase {
   type: 'recurring';
   description: string;
-  amount: number;
+  amountMinor: number;
   frequency: RecurringFrequency;
   startDate: Date;
   nextDueDate: Date;
@@ -35,19 +39,19 @@ export interface IRecurringExpense extends IExpenseBase {
 export interface IInstallmentPayment {
   installmentNumber: number;
   dueDate: Date;
-  principal: number;
-  interest: number;
-  totalDue: number;
+  principalMinor: number;
+  interestMinor: number;
+  totalDueMinor: number;
   paidAt?: Date;
-  paidAmount?: number;
+  paidAmountMinor?: number;
 }
 
 export interface IInstallmentExpense extends IExpenseBase {
   type: 'installment';
   description: string;
-  totalAmount: number;
+  totalAmountMinor: number;
   numInstallments: number;
-  installmentAmount: number;
+  installmentAmountMinor: number;
   interestRate?: number;
   interestType: InterestType;
   startDate: Date;

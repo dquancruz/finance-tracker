@@ -38,10 +38,10 @@ export function InstallmentSchedule({
               <tr key={row.installmentNumber}>
                 <td className="px-4 py-2 tabular-nums text-zinc-500 dark:text-zinc-400">{row.installmentNumber}</td>
                 <td className="px-4 py-2 text-zinc-500 dark:text-zinc-400">{formatDate(row.dueDate)}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">{formatCurrency(row.principal, currency)}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">{formatCurrency(row.interest, currency)}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">{formatCurrency(row.principalMinor, currency)}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">{formatCurrency(row.interestMinor, currency)}</td>
                 <td className="px-4 py-2 text-right font-medium tabular-nums text-zinc-900 dark:text-zinc-50">
-                  {formatCurrency(row.totalDue, currency)}
+                  {formatCurrency(row.totalDueMinor, currency)}
                 </td>
                 <td className="px-4 py-2">
                   {row.paidAt ? (

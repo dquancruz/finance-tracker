@@ -8,10 +8,9 @@ import {
 
 interface BudgetStatusCardsProps {
   budgetStatus: IBudgetStatus[];
-  currency: string;
 }
 
-export function BudgetStatusCards({ budgetStatus, currency }: BudgetStatusCardsProps) {
+export function BudgetStatusCards({ budgetStatus }: BudgetStatusCardsProps) {
   return (
     <article
       aria-label="Budget status"
@@ -30,8 +29,27 @@ export function BudgetStatusCards({ budgetStatus, currency }: BudgetStatusCardsP
       ) : (
         <ul role="list" className="mt-4 space-y-4">
           {budgetStatus.map((budget) => {
-            const tone = budgetStatusTone(budget.percentage);
-            const barWidth = Math.min(100, budget.percentage);
+            const { currency, percentage, budgetLimitMinor, remainingMinor } = budget;
+            const excluded =
+              budget.unconvertedCount > 0
+                ? ` · excludes ${budget.unconvertedCount} expense(s) that could not be converted`
+                : '';
+            if (percentage === null || budgetLimitMinor === null || remainingMinor === null) {
+              return (
+                <li key={budget.categoryId} className="text-sm">
+                  <span className="font-medium text-zinc-900 dark:text-zinc-50">
+                    {budget.categoryName}
+                  </span>
+                  <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                    Budget cannot be converted to {currency}. Spent{' '}
+                    {formatCurrency(budget.spentMinor, currency)}
+                    {excluded}
+                  </p>
+                </li>
+              );
+            }
+            const tone = budgetStatusTone(percentage);
+            const barWidth = Math.min(100, percentage);
             return (
               <li key={budget.categoryId}>
                 <div className="flex items-center justify-between text-sm">
@@ -39,14 +57,14 @@ export function BudgetStatusCards({ budgetStatus, currency }: BudgetStatusCardsP
                     {budget.categoryName}
                   </span>
                   <span className={`tabular-nums ${budgetToneTextClass(tone)}`}>
-                    {formatCurrency(budget.spent, currency)} /{' '}
-                    {formatCurrency(budget.budgetLimit, currency)}
+                    {formatCurrency(budget.spentMinor, currency)} /{' '}
+                    {formatCurrency(budgetLimitMinor, currency)}
                   </span>
                 </div>
                 <div
                   role="progressbar"
                   aria-label={`${budget.categoryName} budget usage`}
-                  aria-valuenow={Math.round(budget.percentage)}
+                  aria-valuenow={Math.round(percentage)}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
@@ -57,10 +75,11 @@ export function BudgetStatusCards({ budgetStatus, currency }: BudgetStatusCardsP
                   />
                 </div>
                 <p className="mt-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-                  {budget.percentage.toFixed(0)}% used
-                  {budget.remaining >= 0
-                    ? ` — ${formatCurrency(budget.remaining, currency)} remaining`
-                    : ` — ${formatCurrency(Math.abs(budget.remaining), currency)} over budget`}
+                  {percentage.toFixed(0)}% used
+                  {remainingMinor >= 0
+                    ? ` — ${formatCurrency(remainingMinor, currency)} remaining`
+                    : ` — ${formatCurrency(Math.abs(remainingMinor), currency)} over budget`}
+                  {excluded}
                 </p>
               </li>
             );

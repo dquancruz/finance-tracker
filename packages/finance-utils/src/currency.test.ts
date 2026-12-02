@@ -86,3 +86,12 @@ describe('minor units', () => {
 it('rounds a fractional input even without conversion', () => {
   expect(convertCurrency(100.6, 'USD', 'USD', {})).toBe(101);
 });
+
+it.each([
+  ['a missing amount', undefined as unknown as number, 'USD'],
+  ['not a number', Number.NaN, 'GTQ'],
+  ['an amount that is not exact', Number.MAX_SAFE_INTEGER * 2, 'USD'],
+  ['an overflowing conversion', Number.MAX_SAFE_INTEGER, 'GTQ'],
+])('returns null, never zero, for %s', (_label, amount, to) => {
+  expect(convertCurrency(amount, 'USD', to, { USD: 1, GTQ: 7.63 })).toBeNull();
+});

@@ -1,0 +1,47 @@
+# Migración de montos a enteros (PR-1.2)
+
+La API guarda el dinero como enteros en la unidad mínima de cada moneda
+(`amount` → `amountMinor`, y lo análogo en cuotas y presupuestos). Los datos
+escritos antes de este cambio hay que migrarlos **antes de arrancar la API nueva**:
+sin migrar, sus montos se muestran como `—` y aparecen como "no convertidos".
+
+## Pasos
+
+1. Detén la API para que nadie escriba durante la migración.
+2. Respalda:
+   ```bash
+   mongodump --uri="$MONGODB_URI" --out="backup-antes-de-minor-units"
+   ```
+3. En la raíz del repo, con Node de `.nvmrc`:
+   ```bash
+   npm ci && npm run build
+   ```
+4. Simulación (no escribe nada). Revisa cada `WARNING` y `SKIPPED`:
+   ```bash
+   MONGODB_URI="..." npm run migrate:money --workspace=@finance-tracker/api -- --dry-run
+   ```
+5. Aplica:
+   ```bash
+   MONGODB_URI="..." npm run migrate:money --workspace=@finance-tracker/api -- --apply
+   ```
+6. Repite el paso 4: debe decir `0 of N document(s) to migrate` en las tres colecciones.
+7. Arranca la API y la web nuevas.
+
+## Qué hace
+
+- Multiplica cada monto por `10^exponente` de su moneda (JPY ×1, GTQ y USD ×100,
+  KWD ×1000) y redondea. Incluye registros borrados (soft delete).
+- Colecciones: `expenses` (con `paymentSchedule`), `categories` y
+  `category_budget_overrides`.
+- Donde faltaba la moneda escribe `USD`, que es lo que la app asumía.
+- Es idempotente: solo toca documentos que aún tienen un campo decimal.
+- Lee `MONGODB_URI` del entorno, nunca de un `.env`.
+- `SKIPPED`: el documento queda intacto (valor no numérico, demasiado grande o con
+  los dos campos). El script termina con código 1; corrige y repite.
+- `WARNING`: se migra, pero conviene revisarlo (redondeo, calendario que no suma
+  el total del plan, código de moneda raro).
+
+## Volver atrás
+
+`mongorestore --drop --uri="$MONGODB_URI" backup-antes-de-minor-units` y despliega
+la versión anterior de la API.

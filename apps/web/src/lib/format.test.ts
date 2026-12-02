@@ -2,16 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { formatCurrency, formatDate, toDateInputValue } from './format';
 
 describe('formatCurrency', () => {
-  it('formats USD amounts with two decimals', () => {
-    expect(formatCurrency(1234.5)).toBe('$1,234.50');
+  // Intl may separate symbol and number with a non-breaking space
+  const plain = (text: string) => text.replace(/\s/g, ' ');
+
+  it('uses the decimals of each currency', () => {
+    expect(formatCurrency(123450, 'USD')).toBe('$1,234.50');
+    expect(formatCurrency(1500, 'JPY')).toBe('¥1,500');
+    expect(plain(formatCurrency(1234, 'KWD'))).toBe('KWD 1.234');
   });
 
-  it('respects the provided currency code', () => {
-    expect(formatCurrency(10, 'EUR')).toContain('10.00');
+  it('formats quetzales by default', () => {
+    expect(plain(formatCurrency(123450))).toBe('Q 1,234.50');
   });
 
-  it('falls back to USD for unsupported currency codes', () => {
-    expect(formatCurrency(10, 'NOTREAL')).toBe('$10.00');
+  it('keeps the code of a currency Intl rejects', () => {
+    expect(formatCurrency(1000, 'NOTREAL')).toBe('10 NOTREAL');
+  });
+
+  it('shows a dash, not zero, for what is not an amount', () => {
+    expect(formatCurrency(undefined as unknown as number, 'GTQ')).toBe('—');
   });
 });
 

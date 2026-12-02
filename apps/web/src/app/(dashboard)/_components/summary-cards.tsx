@@ -6,7 +6,6 @@ import { formatPercentageChange } from '@/lib/analytics-format';
 
 interface SummaryCardsProps {
   summary: IDashboardSummary;
-  currency: string;
 }
 
 function SummaryCard({
@@ -36,10 +35,11 @@ function SummaryCard({
   );
 }
 
-export function SummaryCards({ summary, currency }: SummaryCardsProps) {
-  const overBudgetCount = summary.budgetStatus.filter(
-    (b) => b.percentage >= 100,
-  ).length;
+export function SummaryCards({ summary }: SummaryCardsProps) {
+  // A budget that cannot be converted is neither over nor on track
+  const comparable = summary.budgetStatus.filter((b) => b.percentage !== null);
+  const overBudgetCount = comparable.filter((b) => (b.percentage ?? 0) >= 100).length;
+  const notComparable = summary.budgetStatus.length - comparable.length;
   const changeIsIncrease = summary.monthOverMonthChange > 0;
 
   return (
@@ -47,13 +47,21 @@ export function SummaryCards({ summary, currency }: SummaryCardsProps) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard
           title="Total This Month"
-          description="All expenses in the current calendar month"
-          value={formatCurrency(summary.totalThisMonth, currency)}
+          description={
+            summary.unconvertedThisMonth > 0
+              ? `Excludes ${summary.unconvertedThisMonth} expense(s) that could not be converted`
+              : 'All expenses in the current calendar month'
+          }
+          value={formatCurrency(summary.totalThisMonthMinor, summary.currency)}
         />
         <SummaryCard
           title="Last Month"
-          description={`${formatPercentageChange(summary.monthOverMonthChange)} vs. last month`}
-          value={formatCurrency(summary.totalLastMonth, currency)}
+          description={
+            summary.unconvertedLastMonth > 0
+              ? `${formatPercentageChange(summary.monthOverMonthChange)} vs. last month · excludes ${summary.unconvertedLastMonth}`
+              : `${formatPercentageChange(summary.monthOverMonthChange)} vs. last month`
+          }
+          value={formatCurrency(summary.totalLastMonthMinor, summary.currency)}
           valueClassName={
             changeIsIncrease
               ? 'text-red-600 dark:text-red-400'
@@ -72,12 +80,14 @@ export function SummaryCards({ summary, currency }: SummaryCardsProps) {
               ? 'No budgets configured yet'
               : overBudgetCount > 0
                 ? `${overBudgetCount} categor${overBudgetCount === 1 ? 'y' : 'ies'} over budget`
-                : 'All budgeted categories on track'
+                : notComparable > 0
+                  ? `${notComparable} budget(s) could not be converted`
+                  : 'All budgeted categories on track'
           }
           value={
             summary.budgetStatus.length === 0
               ? '—'
-              : `${summary.budgetStatus.length - overBudgetCount}/${summary.budgetStatus.length}`
+              : `${comparable.length - overBudgetCount}/${summary.budgetStatus.length}`
           }
           valueClassName={
             overBudgetCount > 0

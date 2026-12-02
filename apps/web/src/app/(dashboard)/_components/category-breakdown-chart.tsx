@@ -32,7 +32,7 @@ export function CategoryBreakdownChart({
               <PieChart>
                 <Pie
                   data={breakdown}
-                  dataKey="amount"
+                  dataKey="amountMinor"
                   nameKey="categoryName"
                   cx="50%"
                   cy="50%"
@@ -76,7 +76,7 @@ export function CategoryBreakdownChart({
                   </span>
                 </span>
                 <span className="shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400">
-                  {formatCurrency(category.amount, currency)} ({category.percentage.toFixed(0)}%)
+                  {formatCurrency(category.amountMinor, currency)} ({category.percentage.toFixed(0)}%)
                 </span>
               </li>
             ))}

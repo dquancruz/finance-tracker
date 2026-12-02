@@ -1,14 +1,22 @@
 import {
   IsDateString,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsPositive,
   IsString,
+  Matches,
+  Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
+import {
+  MAX_AMOUNT_MINOR,
+  MAX_INSTALLMENTS,
+  MAX_INTEREST_RATE,
+} from '@finance-tracker/finance-utils';
 import type {
   ExpenseType,
   InterestType,
@@ -24,8 +32,7 @@ export class BaseCreateExpenseDto {
   categoryId: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(3)
+  @Matches(/^[A-Z]{3}$/, { message: 'currency must be a 3-letter ISO code' })
   currency?: string;
 
   @IsOptional()
@@ -37,9 +44,10 @@ export class BaseCreateExpenseDto {
 export class CreateSimpleExpenseDto extends BaseCreateExpenseDto {
   declare type: 'simple';
 
-  @IsNumber()
+  @IsInt()
   @IsPositive()
-  amount: number;
+  @Max(MAX_AMOUNT_MINOR)
+  amountMinor: number;
 
   @IsDateString()
   date: string;
@@ -53,9 +61,10 @@ export class CreateRecurringExpenseDto extends BaseCreateExpenseDto {
   @MaxLength(200)
   description: string;
 
-  @IsNumber()
+  @IsInt()
   @IsPositive()
-  amount: number;
+  @Max(MAX_AMOUNT_MINOR)
+  amountMinor: number;
 
   @IsIn(['daily', 'weekly', 'monthly', 'yearly'])
   frequency: RecurringFrequency;
@@ -76,17 +85,20 @@ export class CreateInstallmentExpenseDto extends BaseCreateExpenseDto {
   @MaxLength(200)
   description: string;
 
-  @IsNumber()
+  @IsInt()
   @IsPositive()
-  totalAmount: number;
+  @Max(MAX_AMOUNT_MINOR)
+  totalAmountMinor: number;
 
-  @IsNumber()
+  @IsInt()
   @Min(1)
+  @Max(MAX_INSTALLMENTS)
   numInstallments: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(MAX_INTEREST_RATE)
   interestRate?: number;
 
   @IsOptional()

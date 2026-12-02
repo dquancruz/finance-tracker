@@ -3,7 +3,6 @@ import { formatCurrency, formatDate } from '@/lib/format';
 
 interface UpcomingPaymentsListProps {
   payments: IUpcomingItem[];
-  currency: string;
 }
 
 function dueLabel(daysUntilDue: number): string {
@@ -25,10 +24,7 @@ function typeBadgeClasses(type: IUpcomingItem['type']): string {
     : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400';
 }
 
-export function UpcomingPaymentsList({
-  payments,
-  currency,
-}: UpcomingPaymentsListProps) {
+export function UpcomingPaymentsList({ payments }: UpcomingPaymentsListProps) {
   return (
     <article
       aria-label="Upcoming payments"
@@ -68,8 +64,17 @@ export function UpcomingPaymentsList({
               >
                 {dueLabel(payment.daysUntilDue)}
               </span>
-              <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-zinc-900 dark:text-zinc-50">
-                {formatCurrency(payment.amount, currency)}
+              <span className="min-w-20 shrink-0 text-right text-sm font-medium tabular-nums text-zinc-900 dark:text-zinc-50">
+                {payment.amountMinor === null ? (
+                  <>
+                    {formatCurrency(payment.originalAmountMinor, payment.originalCurrency)}
+                    <span className="block text-xs font-normal text-amber-600 dark:text-amber-400">
+                      not converted
+                    </span>
+                  </>
+                ) : (
+                  formatCurrency(payment.amountMinor, payment.currency)
+                )}
               </span>
             </li>
           ))}

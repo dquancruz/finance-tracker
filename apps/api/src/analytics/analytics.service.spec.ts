@@ -10,7 +10,7 @@ function buildCategory(overrides: Record<string, unknown> = {}) {
     _id: { toString: () => 'cat-1' },
     name: 'Food & Dining',
     color: '#EF4444',
-    budgetLimit: undefined,
+    budgetLimitMinor: undefined,
     budgetPeriod: undefined,
     ...overrides,
   };
@@ -20,7 +20,7 @@ function mockExpenseFind(
   expenseModelMock: { find: jest.Mock },
   expenses: Array<{
     categoryId: string;
-    amount: number;
+    amountMinor: number;
     currency?: string;
   }>,
 ) {
@@ -78,25 +78,27 @@ describe('AnalyticsService', () => {
   describe('getCategoryBreakdown', () => {
     it('maps category name/color and computes percentages of the total', async () => {
       mockExpenseFind(expenseModelMock, [
-        { categoryId: 'cat-1', amount: 75, currency: 'USD' },
-        { categoryId: 'unknown-cat', amount: 25, currency: 'USD' },
+        { categoryId: 'cat-1', amountMinor: 75, currency: 'USD' },
+        { categoryId: 'unknown-cat', amountMinor: 25, currency: 'USD' },
       ]);
 
-      const result = await service.getCategoryBreakdown('user-1');
+      const result = await service.getCategoryBreakdown('user-1', {
+        displayCurrency: 'USD',
+      });
 
-      expect(result).toEqual([
+      expect(result.items).toEqual([
         {
           categoryId: 'cat-1',
           categoryName: 'Food & Dining',
           color: '#EF4444',
-          amount: 75,
+          amountMinor: 75,
           percentage: 75,
         },
         {
           categoryId: 'unknown-cat',
           categoryName: 'Uncategorized',
           color: '#6B7280',
-          amount: 25,
+          amountMinor: 25,
           percentage: 25,
         },
       ]);
@@ -104,46 +106,59 @@ describe('AnalyticsService', () => {
 
     it('converts foreign-currency expenses into the display currency', async () => {
       mockExpenseFind(expenseModelMock, [
-        { categoryId: 'cat-1', amount: 100, currency: 'USD' },
-        { categoryId: 'cat-1', amount: 763, currency: 'GTQ' },
+        { categoryId: 'cat-1', amountMinor: 100, currency: 'USD' },
+        { categoryId: 'cat-1', amountMinor: 763, currency: 'GTQ' },
       ]);
 
       const result = await service.getCategoryBreakdown('user-1', {
         displayCurrency: 'GTQ',
       });
 
-      expect(result[0].amount).toBe(1526);
-      expect(result[0].percentage).toBe(100);
+      expect(result.items[0].amountMinor).toBe(1526);
+      expect(result.items[0].percentage).toBe(100);
     });
 
-    it('converts between currencies with different decimals', async () => {
+    it('adds integers using the decimals of each currency', async () => {
       exchangeRatesServiceMock.getRates.mockResolvedValue({
         USD: 1,
         JPY: 149,
         KWD: 0.307,
       });
       mockExpenseFind(expenseModelMock, [
-        { categoryId: 'cat-1', amount: 1490, currency: 'JPY' },
+        { categoryId: 'cat-1', amountMinor: 1490, currency: 'JPY' },
+        { categoryId: 'cat-1', amountMinor: 1, currency: 'KWD' },
       ]);
 
       const result = await service.getCategoryBreakdown('user-1', {
         displayCurrency: 'KWD',
       });
 
-      expect(result[0]?.amount).toBe(3.07);
+      expect(result.currency).toBe('KWD');
+      expect(result.items[0]?.amountMinor).toBe(3071);
+      expect(result.unconvertedCount).toBe(0);
     });
 
-    it('does not throw on a stored amount too large to convert', async () => {
+    it('leaves out and counts what cannot be converted', async () => {
       mockExpenseFind(expenseModelMock, [
-        { categoryId: 'cat-1', amount: 1e14, currency: 'GTQ' },
-        { categoryId: 'cat-1', amount: 10, currency: 'USD' },
+        { categoryId: 'cat-1', amountMinor: 500, currency: 'XYZ' },
+        { categoryId: 'cat-2', amountMinor: 700, currency: 'XYZ' },
+        { categoryId: 'cat-1', amountMinor: 1000, currency: 'USD' },
+        // not migrated: no amountMinor at all
+        {
+          categoryId: 'cat-1',
+          amountMinor: undefined as unknown as number,
+          currency: 'USD',
+        },
       ]);
 
       const result = await service.getCategoryBreakdown('user-1', {
         displayCurrency: 'USD',
       });
 
-      expect(result[0]?.amount).toBe(10);
+      expect(result.items).toEqual([
+        expect.objectContaining({ categoryId: 'cat-1', amountMinor: 1000 }),
+      ]);
+      expect(result.unconvertedCount).toBe(3);
     });
 
     it('returns an empty array when there is no spend', async () => {
@@ -154,7 +169,7 @@ describe('AnalyticsService', () => {
         month: 1,
       });
 
-      expect(result).toEqual([]);
+      expect(result.items).toEqual([]);
     });
   });
 
@@ -167,29 +182,39 @@ describe('AnalyticsService', () => {
 
     it('computes spent/remaining/percentage for monthly-budgeted categories', async () => {
       categoriesServiceMock.findAllForUser.mockResolvedValue([
-        buildCategory({ budgetLimit: 200, budgetPeriod: 'monthly' }),
+        buildCategory({
+          budgetLimitMinor: 200,
+          budgetCurrency: 'USD',
+          budgetPeriod: 'monthly',
+        }),
       ]);
       mockExpenseFind(expenseModelMock, [
-        { categoryId: 'cat-1', amount: 150, currency: 'USD' },
+        { categoryId: 'cat-1', amountMinor: 150, currency: 'USD' },
       ]);
 
-      const result = await service.getBudgetStatus('user-1');
+      const result = await service.getBudgetStatus('user-1', undefined, 'USD');
 
       expect(result).toEqual([
         {
           categoryId: 'cat-1',
           categoryName: 'Food & Dining',
-          budgetLimit: 200,
-          spent: 150,
-          remaining: 50,
+          currency: 'USD',
+          budgetLimitMinor: 200,
+          spentMinor: 150,
+          remainingMinor: 50,
           percentage: 75,
+          unconvertedCount: 0,
         },
       ]);
     });
 
     it('reads from the yearly aggregate when budgetPeriod is yearly', async () => {
       categoriesServiceMock.findAllForUser.mockResolvedValue([
-        buildCategory({ budgetLimit: 1200, budgetPeriod: 'yearly' }),
+        buildCategory({
+          budgetLimitMinor: 1200,
+          budgetCurrency: 'USD',
+          budgetPeriod: 'yearly',
+        }),
       ]);
       expenseModelMock.find
         .mockReturnValueOnce({
@@ -205,36 +230,36 @@ describe('AnalyticsService', () => {
               exec: jest
                 .fn()
                 .mockResolvedValue([
-                  { categoryId: 'cat-1', amount: 1300, currency: 'USD' },
+                  { categoryId: 'cat-1', amountMinor: 1300, currency: 'USD' },
                 ]),
             }),
           }),
         });
 
-      const result = await service.getBudgetStatus('user-1');
+      const result = await service.getBudgetStatus('user-1', undefined, 'USD');
 
-      expect(result[0].spent).toBe(1300);
-      expect(result[0].remaining).toBe(-100);
+      expect(result[0].spentMinor).toBe(1300);
+      expect(result[0].remainingMinor).toBe(-100);
       expect(result[0].percentage).toBeCloseTo(108.33, 1);
     });
 
     it('converts budget limits into the display currency', async () => {
       categoriesServiceMock.findAllForUser.mockResolvedValue([
         buildCategory({
-          budgetLimit: 100,
+          budgetLimitMinor: 100,
           budgetPeriod: 'monthly',
           budgetCurrency: 'USD',
         }),
       ]);
       mockExpenseFind(expenseModelMock, [
-        { categoryId: 'cat-1', amount: 763, currency: 'GTQ' },
+        { categoryId: 'cat-1', amountMinor: 763, currency: 'GTQ' },
       ]);
 
       const result = await service.getBudgetStatus('user-1', undefined, 'GTQ');
 
-      expect(result[0].budgetLimit).toBe(763);
-      expect(result[0].spent).toBe(763);
-      expect(result[0].remaining).toBe(0);
+      expect(result[0].budgetLimitMinor).toBe(763);
+      expect(result[0].spentMinor).toBe(763);
+      expect(result[0].remainingMinor).toBe(0);
       expect(result[0].percentage).toBe(100);
     });
   });
@@ -247,7 +272,7 @@ describe('AnalyticsService', () => {
             {
               _id: { toString: () => 'exp-recurring' },
               description: 'Netflix',
-              amount: 15,
+              amountMinor: 15,
               currency: 'USD',
               nextDueDate: new Date(2026, 0, 20),
             },
@@ -263,19 +288,19 @@ describe('AnalyticsService', () => {
                 {
                   installmentNumber: 1,
                   dueDate: new Date(2026, 0, 18),
-                  totalDue: 100,
+                  totalDueMinor: 100,
                   paidAt: undefined,
                 },
                 {
                   installmentNumber: 2,
                   dueDate: new Date(2026, 1, 18),
-                  totalDue: 100,
+                  totalDueMinor: 100,
                   paidAt: undefined,
                 },
                 {
                   installmentNumber: 3,
                   dueDate: new Date(2026, 0, 10),
-                  totalDue: 100,
+                  totalDueMinor: 100,
                   paidAt: new Date(2026, 0, 10),
                 },
               ],
@@ -283,37 +308,103 @@ describe('AnalyticsService', () => {
           ]),
         });
 
-      const result = await service.getUpcomingPayments('user-1', 30);
+      const result = await service.getUpcomingPayments('user-1', 30, 'USD');
 
       expect(result).toHaveLength(2);
       expect(result[0]).toMatchObject({
         expenseId: 'exp-installment',
         description: 'Laptop (#1)',
-        amount: 100,
+        amountMinor: 100,
         currency: 'USD',
         type: 'installment',
       });
       expect(result[1]).toMatchObject({
         expenseId: 'exp-recurring',
         description: 'Netflix',
-        amount: 15,
+        amountMinor: 15,
         currency: 'USD',
         type: 'recurring',
       });
     });
   });
 
+  describe('amounts that cannot be converted', () => {
+    it('reports a budget it cannot compare as unknown, not zero', async () => {
+      categoriesServiceMock.findAllForUser.mockResolvedValue([
+        buildCategory({ budgetLimitMinor: 100, budgetCurrency: 'XYZ' }),
+      ]);
+      mockExpenseFind(expenseModelMock, [
+        { categoryId: 'cat-1', amountMinor: 50, currency: 'XYZ' },
+        { categoryId: 'cat-1', amountMinor: 70, currency: 'USD' },
+      ]);
+
+      const [status] = await service.getBudgetStatus(
+        'user-1',
+        undefined,
+        'USD',
+      );
+
+      expect(status).toMatchObject({
+        budgetLimitMinor: null,
+        remainingMinor: null,
+        percentage: null,
+        spentMinor: 70,
+        unconvertedCount: 1,
+      });
+    });
+
+    it('keeps an upcoming payment with a null amount and its original', async () => {
+      expenseModelMock.find
+        .mockReturnValueOnce({
+          exec: jest.fn().mockResolvedValue([
+            {
+              _id: { toString: () => 'exp-1' },
+              amountMinor: 900,
+              currency: 'XYZ',
+              nextDueDate: new Date(2026, 0, 20),
+            },
+          ]),
+        })
+        .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue([]) });
+
+      const [item] = await service.getUpcomingPayments('user-1', 30, 'USD');
+
+      expect(item).toMatchObject({
+        amountMinor: null,
+        originalAmountMinor: 900,
+        originalCurrency: 'XYZ',
+      });
+    });
+
+    it('counts them in the summary totals', async () => {
+      mockExpenseFind(expenseModelMock, [
+        { categoryId: 'cat-1', amountMinor: 900, currency: 'XYZ' },
+      ]);
+
+      const result = await service.getSummary('user-1', 'USD');
+
+      expect(result.unconvertedThisMonth).toBe(1);
+      expect(result.unconvertedLastMonth).toBe(1);
+      expect(result.monthlyTrends[0]?.unconvertedCount).toBe(1);
+      expect(result.totalThisMonthMinor).toBe(0);
+    });
+  });
+
   describe('getSummary', () => {
     it('computes month-over-month change and assembles every widget', async () => {
       categoriesServiceMock.findAllForUser.mockResolvedValue([
-        buildCategory({ budgetLimit: 200, budgetPeriod: 'monthly' }),
+        buildCategory({
+          budgetLimitMinor: 200,
+          budgetCurrency: 'USD',
+          budgetPeriod: 'monthly',
+        }),
       ]);
       mockEmptyExpenseQueries(expenseModelMock);
 
-      const result = await service.getSummary('user-1');
+      const result = await service.getSummary('user-1', 'USD');
 
-      expect(result.totalThisMonth).toBe(0);
-      expect(result.totalLastMonth).toBe(0);
+      expect(result.totalThisMonthMinor).toBe(0);
+      expect(result.totalLastMonthMinor).toBe(0);
       expect(result.monthOverMonthChange).toBe(0);
       expect(result.monthlyTrends).toHaveLength(6);
       expect(result.upcomingPayments).toEqual([]);
@@ -329,7 +420,7 @@ describe('AnalyticsService', () => {
               selectCalls += 1;
               if (selectCalls === 1) {
                 return Promise.resolve([
-                  { categoryId: 'cat-1', amount: 50, currency: 'USD' },
+                  { categoryId: 'cat-1', amountMinor: 50, currency: 'USD' },
                 ]);
               }
               return Promise.resolve([]);
@@ -339,10 +430,10 @@ describe('AnalyticsService', () => {
         exec: jest.fn().mockResolvedValue([]),
       }));
 
-      const result = await service.getSummary('user-1');
+      const result = await service.getSummary('user-1', 'USD');
 
-      expect(result.totalThisMonth).toBe(50);
-      expect(result.totalLastMonth).toBe(0);
+      expect(result.totalThisMonthMinor).toBe(50);
+      expect(result.totalLastMonthMinor).toBe(0);
       expect(result.monthOverMonthChange).toBe(100);
     });
   });

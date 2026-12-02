@@ -1,13 +1,15 @@
 import {
   IsIn,
-  IsNumber,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
+import { MAX_AMOUNT_MINOR } from '@finance-tracker/finance-utils';
 import type { BudgetPeriod } from '@finance-tracker/shared';
 
 // Not using @nestjs/mapped-types PartialType here since it is not a
@@ -32,9 +34,10 @@ export class UpdateCategoryDto {
   color?: string;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
-  budgetLimit?: number;
+  @Max(MAX_AMOUNT_MINOR)
+  budgetLimitMinor?: number;
 
   @IsOptional()
   @IsIn(['monthly', 'yearly'])

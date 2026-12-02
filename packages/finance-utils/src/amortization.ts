@@ -5,9 +5,9 @@ import { addMonths } from './recurrence';
 export interface ScheduleRow {
   installmentNumber: number;
   dueDate: Date;
-  principal: number;
-  interest: number;
-  totalDue: number;
+  principalMinor: number;
+  interestMinor: number;
+  totalDueMinor: number;
 }
 
 /**
@@ -26,9 +26,9 @@ export function buildAmortizationSchedule(
   const row = (index: number, principalPart: number, interest: number): ScheduleRow => ({
     installmentNumber: index + 1,
     dueDate: addMonths(startDate, index + 1),
-    principal: principalPart,
-    interest,
-    totalDue: principalPart + interest,
+    principalMinor: principalPart,
+    interestMinor: interest,
+    totalDueMinor: principalPart + interest,
   });
 
   if (interestType === 'none' || annualRate === 0) {
@@ -57,5 +57,46 @@ export function buildAmortizationSchedule(
     const principalPart = isLast ? remaining : Math.min(monthlyPayment - interest, remaining);
     remaining -= principalPart;
     return row(i, principalPart, interest);
+  });
+}
+
+/**
+ * Recalculates the unpaid rows after a change of rate or interest type. Paid
+ * rows are returned untouched; the outstanding principal (total minus the
+ * principal already paid) is amortized over the unpaid rows, which keep their
+ * number and due date.
+ */
+export function rescheduleRemaining<T extends ScheduleRow & { paidAt?: Date }>(
+  rows: readonly T[],
+  totalAmountMinor: number,
+  annualRate: number,
+  interestType: 'none' | 'simple' | 'compound',
+): Array<T | ScheduleRow> {
+  const unpaid = rows.filter((row) => !row.paidAt);
+  if (unpaid.length === 0) return [...rows];
+
+  const paid = rows.reduce(
+    (sum, row) => (row.paidAt ? sum + row.principalMinor : sum),
+    0,
+  );
+  const amounts = buildAmortizationSchedule(
+    Math.max(0, totalAmountMinor - paid),
+    unpaid.length,
+    annualRate,
+    interestType,
+    unpaid[0]!.dueDate,
+  );
+
+  let next = 0;
+  return rows.map((row) => {
+    if (row.paidAt) return row;
+    const { principalMinor, interestMinor, totalDueMinor } = amounts[next++]!;
+    return {
+      installmentNumber: row.installmentNumber,
+      dueDate: row.dueDate,
+      principalMinor,
+      interestMinor,
+      totalDueMinor,
+    };
   });
 }

@@ -1,10 +1,15 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import {
+  currencyExponent,
+  DEFAULT_CURRENCY,
+} from '@finance-tracker/finance-utils';
 import { SYSTEM_CATEGORIES } from '@finance-tracker/shared';
 import { Model } from 'mongoose';
 import { Category, CategoryDocument } from './schemas/category.schema';
@@ -16,7 +21,7 @@ import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 
 const BUDGET_FIELDS = [
-  'budgetLimit',
+  'budgetLimitMinor',
   'budgetPeriod',
   'budgetCurrency',
 ] as const;
@@ -71,7 +76,7 @@ export class CategoriesService implements OnModuleInit {
     override: CategoryBudgetOverrideDocument | null,
   ): CategoryDocument {
     if (override) {
-      category.budgetLimit = override.budgetLimit;
+      category.budgetLimitMinor = override.budgetLimitMinor;
       category.budgetPeriod = override.budgetPeriod;
       category.budgetCurrency = override.budgetCurrency;
     }
@@ -121,6 +126,10 @@ export class CategoriesService implements OnModuleInit {
   ): Promise<CategoryDocument> {
     const category = new this.categoryModel({
       ...dto,
+      // A budget is meaningless without the currency its integer is in
+      ...(dto.budgetLimitMinor !== undefined && {
+        budgetCurrency: dto.budgetCurrency ?? DEFAULT_CURRENCY,
+      }),
       userId,
       isSystem: false,
     });
@@ -152,12 +161,12 @@ export class CategoriesService implements OnModuleInit {
           { userId, categoryId: id },
           {
             $set: {
-              budgetLimit: changes.budgetLimit,
-              budgetPeriod: changes.budgetLimit
+              budgetLimitMinor: changes.budgetLimitMinor,
+              budgetPeriod: changes.budgetLimitMinor
                 ? changes.budgetPeriod
                 : undefined,
-              budgetCurrency: changes.budgetLimit
-                ? changes.budgetCurrency
+              budgetCurrency: changes.budgetLimitMinor
+                ? (changes.budgetCurrency ?? DEFAULT_CURRENCY)
                 : undefined,
             },
           },
@@ -170,7 +179,21 @@ export class CategoriesService implements OnModuleInit {
     if (category.userId !== userId) {
       throw new ForbiddenException('Cannot modify a system category');
     }
+    const currency = category.budgetCurrency ?? DEFAULT_CURRENCY;
+    if (
+      changes.budgetCurrency !== undefined &&
+      changes.budgetLimitMinor === undefined &&
+      category.budgetLimitMinor != null &&
+      currencyExponent(changes.budgetCurrency) !== currencyExponent(currency)
+    ) {
+      throw new BadRequestException(
+        'Send budgetLimitMinor when changing to a currency with different decimals',
+      );
+    }
     Object.assign(category, changes);
+    if (category.budgetLimitMinor != null) {
+      category.budgetCurrency ??= DEFAULT_CURRENCY;
+    }
     return category.save();
   }
 

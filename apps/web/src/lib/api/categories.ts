@@ -5,7 +5,7 @@ export interface CreateCategoryInput {
   name: string;
   icon: string;
   color: string;
-  budgetLimit?: number;
+  budgetLimitMinor?: number;
   budgetPeriod?: 'monthly' | 'yearly';
   budgetCurrency?: string;
 }

@@ -12,7 +12,8 @@ export interface ConvertedSum {
  * Converts an amount in minor units of `from` into minor units of `to`, using
  * USD-relative exchange rates (open.er-api.com: 1 USD = rates[GTQ] quetzales).
  * Rates are decimals; the result is rounded to an integer once, at the end.
- * Returns `null` when a rate is missing so callers can skip or surface errors.
+ * Returns `null` when the amount cannot be converted (missing rate, or not an
+ * exact integer): callers must surface that, never count it as zero.
  */
 export function convertCurrency(
   amountMinor: number,
@@ -20,7 +21,7 @@ export function convertCurrency(
   to: string,
   rates: ExchangeRates,
 ): number | null {
-  if (from === to) return roundMinor(amountMinor);
+  if (from === to) return exact(roundMinor(amountMinor));
 
   const fromRate = from === 'USD' ? 1 : rates[from];
   const toRate = to === 'USD' ? 1 : rates[to];
@@ -31,7 +32,11 @@ export function convertCurrency(
 
   // The two currencies may not have the same number of decimals
   const scale = 10 ** (currencyExponent(to) - currencyExponent(from));
-  return roundMinor((amountMinor / fromRate) * toRate * scale);
+  return exact(roundMinor((amountMinor / fromRate) * toRate * scale));
+}
+
+function exact(value: number): number | null {
+  return Number.isSafeInteger(value) ? value : null;
 }
 
 /**

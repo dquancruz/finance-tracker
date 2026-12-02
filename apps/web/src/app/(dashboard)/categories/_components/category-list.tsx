@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useDeleteCategory, useUpdateCategory } from '@/lib/hooks/use-categories';
 import { formatCurrency } from '@/lib/format';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
+import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 
 interface CategoryListProps {
   categories: ICategory[];
@@ -65,17 +66,24 @@ function CategoryRow({
   const deleteCategory = useDeleteCategory();
   const [editing, setEditing] = useState(false);
   const [budgetLimit, setBudgetLimit] = useState(
-    category.budgetLimit?.toString() ?? '',
+    toAmountInput(category.budgetLimitMinor, category.budgetCurrency ?? currency),
   );
+  const [error, setError] = useState<string | null>(null);
   const [budgetPeriod, setBudgetPeriod] = useState<'monthly' | 'yearly'>(
     category.budgetPeriod ?? 'monthly',
   );
 
   async function handleSaveBudget() {
+    const parsed = budgetLimit ? parseAmount(budgetLimit, currency) : undefined;
+    if (parsed && 'error' in parsed) {
+      setError(parsed.error);
+      return;
+    }
+    setError(null);
     await updateCategory.mutateAsync({
       id: category._id,
       input: {
-        budgetLimit: budgetLimit ? Number(budgetLimit) : undefined,
+        budgetLimitMinor: parsed?.amountMinor,
         budgetPeriod: budgetLimit ? budgetPeriod : undefined,
         budgetCurrency: budgetLimit ? currency : undefined,
       },
@@ -102,7 +110,7 @@ function CategoryRow({
             <input
               type="number"
               min={0}
-              step="0.01"
+              step={amountStep(currency)}
               value={budgetLimit}
               onChange={(e) => setBudgetLimit(e.target.value)}
               placeholder="No limit"
@@ -136,11 +144,16 @@ function CategoryRow({
             >
               Cancel
             </button>
+            {error && (
+              <span role="alert" className="text-xs text-red-600 dark:text-red-400">
+                {error}
+              </span>
+            )}
           </div>
         ) : (
           <p className="mt-0.5 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-            {category.budgetLimit
-              ? `Budget: ${formatCurrency(category.budgetLimit, category.budgetCurrency ?? currency)} / ${category.budgetPeriod}`
+            {category.budgetLimitMinor
+              ? `Budget: ${formatCurrency(category.budgetLimitMinor, category.budgetCurrency ?? currency)} / ${category.budgetPeriod}`
               : 'No budget set'}
           </p>
         )}

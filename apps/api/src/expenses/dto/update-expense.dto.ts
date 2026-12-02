@@ -1,14 +1,21 @@
 import {
   IsDateString,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsPositive,
   IsString,
+  Matches,
+  Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
+import {
+  MAX_AMOUNT_MINOR,
+  MAX_INTEREST_RATE,
+} from '@finance-tracker/finance-utils';
 import type { InterestType, RecurringFrequency } from '@finance-tracker/shared';
 
 // The `type` discriminator is immutable once an expense is created — updates
@@ -21,8 +28,7 @@ export class UpdateCommonExpenseDto {
   categoryId?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(3)
+  @Matches(/^[A-Z]{3}$/, { message: 'currency must be a 3-letter ISO code' })
   currency?: string;
 
   @IsOptional()
@@ -33,9 +39,10 @@ export class UpdateCommonExpenseDto {
 
 export class UpdateSimpleExpenseDto extends UpdateCommonExpenseDto {
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @IsPositive()
-  amount?: number;
+  @Max(MAX_AMOUNT_MINOR)
+  amountMinor?: number;
 
   @IsOptional()
   @IsDateString()
@@ -50,9 +57,10 @@ export class UpdateRecurringExpenseDto extends UpdateCommonExpenseDto {
   description?: string;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @IsPositive()
-  amount?: number;
+  @Max(MAX_AMOUNT_MINOR)
+  amountMinor?: number;
 
   @IsOptional()
   @IsIn(['daily', 'weekly', 'monthly', 'yearly'])
@@ -76,6 +84,7 @@ export class UpdateInstallmentExpenseDto extends UpdateCommonExpenseDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(MAX_INTEREST_RATE)
   interestRate?: number;
 
   @IsOptional()

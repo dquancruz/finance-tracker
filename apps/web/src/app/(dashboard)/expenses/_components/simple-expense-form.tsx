@@ -4,12 +4,13 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { CurrencySelect } from '@/components/currency-select';
 import { toDateInputValue } from '@/lib/format';
+import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { CategorySelect } from './category-select';
 
 export interface SimpleExpenseFormValues {
   categoryId: string;
-  amount: number;
+  amountMinor: number;
   date: string;
   currency?: string;
   notes?: string;
@@ -30,7 +31,9 @@ export function SimpleExpenseForm({
   const { currency: preferredCurrency } = usePreferredCurrency();
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? '');
   const [currency, setCurrency] = useState(initial?.currency ?? preferredCurrency);
-  const [amount, setAmount] = useState(initial?.amount?.toString() ?? '');
+  const [amount, setAmount] = useState(
+    toAmountInput(initial?.amountMinor, initial?.currency ?? preferredCurrency),
+  );
   const [date, setDate] = useState(
     initial?.date ? toDateInputValue(initial.date) : toDateInputValue(new Date()),
   );
@@ -42,19 +45,23 @@ export function SimpleExpenseForm({
     e.preventDefault();
     setError(null);
 
-    const numericAmount = Number(amount);
+    const parsed = parseAmount(amount, currency);
     if (!categoryId) {
       setError('Please select a category.');
       return;
     }
-    if (!numericAmount || numericAmount <= 0) {
+    if ('error' in parsed) {
+      setError(parsed.error);
+      return;
+    }
+    if (parsed.amountMinor === 0) {
       setError('Amount must be a positive number.');
       return;
     }
 
     setPending(true);
     try {
-      await onSubmit({ categoryId, amount: numericAmount, date, currency, notes });
+      await onSubmit({ categoryId, amountMinor: parsed.amountMinor, date, currency, notes });
       router.push('/expenses');
       router.refresh();
     } catch {
@@ -88,7 +95,7 @@ export function SimpleExpenseForm({
             id="simple-amount"
             type="number"
             min={0}
-            step="0.01"
+            step={amountStep(currency)}
             required
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
