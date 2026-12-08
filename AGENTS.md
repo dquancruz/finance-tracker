@@ -44,7 +44,7 @@ finance-tracker/
 ├── packages/
 │   ├── shared/           → TypeScript types (user, category, expense, analytics, notification, account, pagination, transaction, debt)
 │   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency
-├── docs/                 → PLAN.md, deployment notes, assets
+├── docs/                 → PLAN.md, deployment notes, assets; adr/, pending/, log/, specs/ (engkit)
 └── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js
 ```
 
@@ -148,6 +148,13 @@ Typical pipeline: solutions-expert → (backend|frontend) → test-engineer → 
 > `code-reviewer-pro` = general review with light scanning (always).
 > `security-expert` = deep escalation: only when touching auth, sensitive data, crypto, secrets, network, or IaC.
 > Before `pr-manager` opens a PR, the `pr-review-gate` skill gates it: zero BLOCKER findings from code-reviewer-pro (coherence, performance, reusability, security) and zero missing critical-path coverage from test-engineer, plus security-expert sign-off when escalated. `pr-manager` refuses `auto-pr` until that's clean, and batches any comments from the external AI reviewer into one fix instead of reacting one at a time.
+
+## Way of working (engkit)
+Documents are managed with [engkit](https://github.com/dquancruz/engineering-toolkit) ≥ 0.16.0 (`.engkit.json`). `docs/PLAN.md` stays the roadmap; this adds:
+- A PLAN item that is not trivial starts with the `task-plan` skill (`engkit new spec "<title>"` in `docs/specs/`) and ends with `task-done` (`engkit spec close`), before `pr-manager`.
+- New architecture decisions → `engkit new adr` (`docs/adr/`, index in `docs/DECISIONS.md`); the decisions already in PLAN.md stay there.
+- Open project-wide questions → `engkit new pendiente`; facts checked outside the code → `engkit new entrada`. Query them with `engkit pending list` and `engkit log --since 30d` instead of reading the folders.
+- `engkit check` must pass before a PR that touches `docs/`.
 
 ## Critical Rules
 - NEVER push directly to `main`.
