@@ -45,3 +45,8 @@ coverage/
 
 # Written by `next dev`; the project instructions live in the root AGENTS.md
 apps/web/AGENTS.md
+
+# Personal settings (engkit, team profile)
+CLAUDE.local.md
+.claude/settings.local.json
+.engkit.local.json
