@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.1] - 2026-12-08
+
+- docs: manage ADRs, specs, pending items and the log with engkit (#81)
+
+
 ## [0.14.0] - 2026-12-02
 
 - feat(shared,api): deudas con pagos y resumen (PR-2.3) (#75)
