@@ -39,10 +39,10 @@ Registrar desde la web ingresos, egresos, transferencias y movimientos recurrent
 
 ## Verification
 
-- [ ] lint, type-check, test, build y E2E web pasan en Node 24
-- [ ] Contra una API real: crear, editar y borrar los tres tipos cambia los saldos de Cuentas
-- [ ] Una regla que empieza hoy crea su movimiento al momento y el job diario no lo duplica
-- [ ] Pausar, reanudar, editar y borrar una regla funciona
+- [x] lint, type-check, test, build y E2E web pasan en Node 24
+- [x] Contra una API real: crear, editar y borrar los tres tipos cambia los saldos de Cuentas
+- [ ] Una regla que empieza hoy crea su movimiento al momento y el job diario no lo duplica (al momento: visto contra una API real; la no duplicación solo por pruebas unitarias e índice único)
+- [x] Pausar, reanudar, editar y borrar una regla funciona
 - [ ] Sin desbordes a 360 px; claro, oscuro y móvil revisados por Daniel
 
 ## Open questions

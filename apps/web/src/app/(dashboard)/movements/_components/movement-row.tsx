@@ -22,10 +22,13 @@ export function MovementRow({
   transaction,
   accounts,
   categories,
+  onDeleted,
 }: {
   transaction: ITransaction;
   accounts: IAccountWithBalance[];
   categories: ICategory[];
+  /** The row and its focused button are gone. */
+  onDeleted: () => void;
 }) {
   const remove = useDeleteTransaction();
   const { editing, setEditing, error, editButton, run } = useRow();
@@ -38,7 +41,10 @@ export function MovementRow({
       ? 'Delete this payment? The installment becomes unpaid again.'
       : `Delete "${name}"?`;
     if (!window.confirm(question)) return;
-    void run(() => remove.mutateAsync(transaction._id));
+    void run(async () => {
+      await remove.mutateAsync(transaction._id);
+      onDeleted();
+    });
   }
 
   if (editing) {

@@ -33,6 +33,7 @@ import {
   transactionValues,
   TYPE_LABELS,
   usableAccounts,
+  withAccount,
   type MovementFormValues,
 } from '@/lib/movement-form';
 import { FIELD, LABEL, PRIMARY } from './styles';
@@ -177,7 +178,11 @@ export function MovementForm({
         id={id(field)}
         value={current[field]}
         disabled={isDebtPayment}
-        onChange={(e) => set(field)(e.target.value)}
+        // editing: the type cannot take focus
+        autoFocus={field === 'accountId' && Boolean(editing)}
+        onChange={(e) =>
+          setValues((previous) => withAccount(previous, field, e.target.value))
+        }
         className={FIELD}
       >
         {field === 'toAccountId' && <option value="">Choose…</option>}
@@ -243,7 +248,7 @@ export function MovementForm({
           <select
             id={id('type')}
             // the button that opened the form is gone
-            autoFocus
+            autoFocus={!editing}
             value={current.type}
             disabled={Boolean(editing)}
             onChange={(e) =>
@@ -280,6 +285,7 @@ export function MovementForm({
           <input
             id={id('date')}
             type="date"
+            autoFocus={isDebtPayment}
             value={current.date}
             disabled={Boolean(rule)}
             onChange={(e) => set('date')(e.target.value)}

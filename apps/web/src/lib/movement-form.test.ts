@@ -1,20 +1,24 @@
 import type {
   IAccountWithBalance,
   ICategory,
+  IRecurringRule,
   ITransaction,
 } from '@finance-tracker/shared';
 import { describe, expect, it } from 'vitest';
 import {
   backfill,
+  backfillMessage,
   categoriesFor,
   emptyValues,
   isCrossCurrency,
+  ruleValues,
   toRuleInput,
   toRuleUpdate,
   toTransactionInput,
   toTransactionUpdate,
   transactionValues,
   usableAccounts,
+  withAccount,
 } from './movement-form';
 
 const account = (id: string, currency = 'GTQ', archived = false) =>
@@ -181,5 +185,102 @@ describe('options', () => {
     ] as ICategory[];
     expect(categoriesFor(categories, 'expense')).toEqual([categories[0]]);
     expect(categoriesFor(categories, 'income')).toEqual([categories[1]]);
+  });
+});
+
+describe('saving an edit without changes keeps what was stored', () => {
+  it('of an expense with category and note', () => {
+    const stored = {
+      type: 'expense',
+      accountId: 'cash',
+      amountMinor: 1250,
+      categoryId: 'food',
+      notes: 'Lunch',
+      date: new Date('2026-12-01'),
+    } as ITransaction;
+
+    expect(
+      toTransactionUpdate(transactionValues(stored, accounts), accounts, false),
+    ).toEqual({
+      input: {
+        accountId: 'cash',
+        amountMinor: 1250,
+        categoryId: 'food',
+        notes: 'Lunch',
+        date: '2026-12-01',
+      },
+    });
+  });
+
+  it('of a transfer between currencies', () => {
+    const stored = {
+      type: 'transfer',
+      accountId: 'cash',
+      toAccountId: 'usd',
+      amountMinor: 1250,
+      toAmountMinor: 160,
+      date: new Date('2026-12-01'),
+    } as ITransaction;
+
+    expect(
+      toTransactionUpdate(transactionValues(stored, accounts), accounts, false),
+    ).toEqual({
+      input: {
+        accountId: 'cash',
+        toAccountId: 'usd',
+        amountMinor: 1250,
+        toAmountMinor: 160,
+        notes: null,
+        date: '2026-12-01',
+      },
+    });
+  });
+
+  it('of a rule with an end date', () => {
+    const stored = {
+      description: 'Gym',
+      frequency: 'weekly',
+      startDate: new Date('2026-12-01'),
+      endDate: new Date('2027-03-01'),
+      template: {
+        type: 'expense',
+        accountId: 'cash',
+        amountMinor: 1250,
+        categoryId: 'health',
+        notes: 'Monthly fee',
+      },
+    } as IRecurringRule;
+
+    expect(toRuleUpdate(ruleValues(stored, accounts), accounts)).toEqual({
+      input: {
+        description: 'Gym',
+        frequency: 'weekly',
+        endDate: '2027-03-01',
+        template: stored.template,
+      },
+    });
+  });
+});
+
+describe('backfillMessage', () => {
+  it('says how many, and when some are left for later', () => {
+    expect(backfillMessage({ count: 1, more: false })).toContain(
+      'creates 1 movement now.',
+    );
+    expect(backfillMessage({ count: 100, more: true })).toContain(
+      '100 movements now and the rest',
+    );
+  });
+});
+
+describe('withAccount', () => {
+  it('drops the amount received when either account changes', () => {
+    for (const field of ['accountId', 'toAccountId'] as const) {
+      expect(withAccount(transfer, field, 'bank')).toMatchObject({
+        [field]: 'bank',
+        toAmount: '',
+        amount: '12.50',
+      });
+    }
   });
 });

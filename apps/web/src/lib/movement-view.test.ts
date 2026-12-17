@@ -34,6 +34,19 @@ describe('movementView', () => {
     });
   });
 
+  it('signs an income and says when it has no category', () => {
+    expect(
+      movementView(
+        { type: 'income', accountId: 'q', amountMinor: 500 },
+        accounts,
+        categories,
+      ),
+    ).toMatchObject({
+      title: 'Uncategorized',
+      amount: `+${formatCurrency(500, 'GTQ')}`,
+    });
+  });
+
   it('shows both sides of a transfer between currencies', () => {
     expect(
       movementView(
@@ -64,6 +77,9 @@ describe('ruleStatus', () => {
 
   it('tells active, paused and finished apart', () => {
     expect(ruleStatus(rule({}))).toBe('active');
+    expect(ruleStatus(rule({ endDate: new Date('2027-01-01') }))).toBe(
+      'active',
+    );
     expect(ruleStatus(rule({ isActive: false }))).toBe('paused');
     expect(
       ruleStatus(rule({ isActive: false, endDate: new Date('2026-12-31') })),

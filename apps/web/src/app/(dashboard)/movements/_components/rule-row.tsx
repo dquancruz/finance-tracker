@@ -20,10 +20,13 @@ export function RuleRow({
   rule,
   accounts,
   categories,
+  onDeleted,
 }: {
   rule: IRecurringRule;
   accounts: IAccountWithBalance[];
   categories: ICategory[];
+  /** The row and its focused button are gone. */
+  onDeleted: () => void;
 }) {
   const update = useUpdateRecurringRule();
   const remove = useDeleteRecurringRule();
@@ -45,7 +48,10 @@ export function RuleRow({
     ) {
       return;
     }
-    void run(() => remove.mutateAsync(rule._id));
+    void run(async () => {
+      await remove.mutateAsync(rule._id);
+      onDeleted();
+    });
   }
 
   if (editing) {

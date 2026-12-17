@@ -1,4 +1,7 @@
-import { occurrenceOnOrAfter } from '@finance-tracker/finance-utils';
+import {
+  MAX_CATCH_UP,
+  occurrenceOnOrAfter,
+} from '@finance-tracker/finance-utils';
 import type {
   IAccountWithBalance,
   ICategory,
@@ -70,6 +73,15 @@ export function emptyValues(today: string): MovementFormValues {
 
 const currencyOf = (accounts: IAccountWithBalance[], id: string) =>
   accounts.find((account) => account._id === id)?.currency;
+
+/** What arrives was typed for one pair of accounts: another one clears it. */
+export function withAccount(
+  values: MovementFormValues,
+  field: 'accountId' | 'toAccountId',
+  accountId: string,
+): MovementFormValues {
+  return { ...values, [field]: accountId, toAmount: '' };
+}
 
 /** Whether a transfer also needs the amount that arrives. */
 export function isCrossCurrency(
@@ -270,9 +282,6 @@ export function categoriesFor(categories: ICategory[], type: TransactionType) {
   );
 }
 
-/** Most the API creates for one rule at a time. */
-const MAX_PER_RUN = 100;
-
 /**
  * For a rule that starts before today: how many movements creating it makes at
  * once. `more` when the rest are left for the following days. `null` otherwise.
@@ -288,7 +297,7 @@ export function backfill(
   const until = new Date(endDate && endDate < today ? endDate : today);
   let due = start;
   let count = 0;
-  while (due <= until && count < MAX_PER_RUN) {
+  while (due <= until && count < MAX_CATCH_UP) {
     count += 1;
     due = occurrenceOnOrAfter(start, frequency, new Date(due.getTime() + 1));
   }

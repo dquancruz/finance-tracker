@@ -45,6 +45,9 @@ export default function MovementsPage() {
     wasOpen.current = formOpen;
   }, [formOpen]);
 
+  const historyHeading = useRef<HTMLHeadingElement>(null);
+  const focusHistory = () => historyHeading.current?.focus();
+
   const ready = accounts.data && categories.data;
   const noAccounts = ready && usableAccounts(accounts.data).length === 0;
   const rows = transactions.data?.pages.flatMap((page) => page.data);
@@ -115,6 +118,7 @@ export default function MovementsPage() {
                 rule={rule}
                 accounts={accounts.data}
                 categories={categories.data}
+                onDeleted={focusHistory}
               />
             ))}
           </ul>
@@ -122,7 +126,12 @@ export default function MovementsPage() {
       )}
 
       <section aria-labelledby="history-heading">
-        <h2 id="history-heading" className={HEADING}>
+        <h2
+          id="history-heading"
+          ref={historyHeading}
+          tabIndex={-1}
+          className={HEADING}
+        >
           History
         </h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -198,6 +207,7 @@ export default function MovementsPage() {
                 transaction={transaction}
                 accounts={accounts.data}
                 categories={categories.data}
+                onDeleted={focusHistory}
               />
             ))}
           </ul>

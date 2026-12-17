@@ -75,7 +75,7 @@ describe('RecurringRulesService', () => {
     found(charged);
 
     await expect(create()).resolves.toBe(charged);
-    expect(processor.processRule).toHaveBeenCalledTimes(1);
+    expect(processor.processRule).toHaveBeenCalledWith(saved);
   });
 
   it('keeps the rule when creating what is due fails', async () => {
@@ -84,6 +84,24 @@ describe('RecurringRulesService', () => {
     const rule = await create();
 
     expect(rule.nextDueDate).toEqual(day('2026-01-31'));
+  });
+
+  it('moves past the paused period before charging anything', async () => {
+    const rule = stored({ isActive: false });
+    found(rule);
+    const save = jest.spyOn(rule, 'save');
+    let dueWhenCharged: unknown;
+    let savesBefore = 0;
+    processor.processRule.mockImplementation(() => {
+      dueWhenCharged = rule.nextDueDate;
+      savesBefore = save.mock.calls.length;
+      return Promise.resolve(0);
+    });
+
+    await service.update('id', 'user-1', { isActive: true });
+
+    expect(dueWhenCharged).toEqual(day('2026-12-31'));
+    expect(savesBefore).toBe(1);
   });
 
   it('charges on resuming, not on other changes', async () => {
