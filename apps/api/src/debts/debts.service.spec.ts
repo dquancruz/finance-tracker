@@ -59,9 +59,12 @@ describe('DebtsService', () => {
   );
   const accounts = { findOne: jest.fn() };
   const saveTransaction = jest.fn();
-  const transactions = jest.fn((fields: object) => ({
-    save: () => saveTransaction(fields) as Promise<object>,
-  }));
+  const transactions = Object.assign(
+    jest.fn((fields: object) => ({
+      save: () => saveTransaction(fields) as Promise<object>,
+    })),
+    { updateMany: jest.fn() },
+  );
   const entries = { resolve: jest.fn() };
   const service = new DebtsService(
     debts as never,
@@ -79,6 +82,7 @@ describe('DebtsService', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: day('2026-12-02T18:00:00Z') });
     jest.clearAllMocks();
+    transactions.updateMany.mockReturnValue(exec({}));
     debts.updateOne.mockReturnValue(exec({ matchedCount: 1 }));
     saveTransaction.mockImplementation((t: object) => Promise.resolve(t));
     entries.resolve.mockImplementation((_: string, entry: object) =>
@@ -106,6 +110,36 @@ describe('DebtsService', () => {
         [3, 334],
       ]);
       expect(debt.schedule[1].dueDate).toEqual(day('2026-03-31'));
+    });
+
+    it('marks the first installments of a debt already started', async () => {
+      const debt = await service.create('user-1', {
+        ...dto,
+        paidInstallments: 2,
+      });
+
+      expect(debt.schedule.map((r) => [r.paidExternally, r.paidAt])).toEqual([
+        [true, debt.schedule[0].dueDate],
+        [true, debt.schedule[1].dueDate],
+        [undefined, undefined],
+      ]);
+      expect(debt.closedAt).toBeUndefined();
+      expect(saveTransaction).not.toHaveBeenCalled();
+    });
+
+    it('closes a debt that arrives fully paid', async () => {
+      const debt = await service.create('user-1', {
+        ...dto,
+        paidInstallments: 3,
+      });
+
+      expect(debt.closedAt).toEqual(debt.schedule[2].dueDate);
+    });
+
+    it('rejects more paid installments than there are', async () => {
+      await expect(
+        service.create('user-1', { ...dto, paidInstallments: 4 }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('charges interest on the principal', async () => {
@@ -215,6 +249,11 @@ describe('DebtsService', () => {
     const debt = await service.softDelete('d', 'user-1');
 
     expect(debt.deletedAt).toBeInstanceOf(Date);
+    // its payments stay, no longer tied to it
+    expect(transactions.updateMany).toHaveBeenCalledWith(
+      { userId: 'user-1', debtId: 'd' },
+      { $unset: { debtId: 1 } },
+    );
   });
 
   describe('update', () => {
@@ -229,7 +268,12 @@ describe('DebtsService', () => {
     };
 
     it('recalculates only unpaid rows, if nothing changed meanwhile', async () => {
-      const paid = row(1, { paidAt: day('2026-11-02'), transactionId: 't' });
+      const paid = row(1, {
+        paidAt: day('2026-11-02'),
+        transactionId: 't',
+        paidMinor: 3035,
+        paidExternally: true,
+      });
 
       const [filter, changes] = await written(
         { interestType: 'simple', interestRate: 0.12 },
@@ -246,6 +290,8 @@ describe('DebtsService', () => {
         n: 1,
         interestMinor: 0,
         transactionId: 't',
+        paidMinor: 3035,
+        paidExternally: true,
       });
       expect(rows[1]).toMatchObject({
         n: 2,
@@ -299,6 +345,47 @@ describe('DebtsService', () => {
     });
   });
 
+  describe('unpay', () => {
+    it('reopens only an installment marked as paid', async () => {
+      found(stored());
+
+      await service.unpay('d', 'user-1', { installment: 1 });
+
+      expect(debts.updateOne).toHaveBeenCalledWith(
+        {
+          _id: 'd',
+          ...owned,
+          schedule: { $elemMatch: { n: 1, paidExternally: true } },
+        },
+        {
+          $unset: {
+            'schedule.$.paidAt': 1,
+            'schedule.$.paidExternally': 1,
+            closedAt: 1,
+          },
+        },
+      );
+    });
+
+    it('rejects a payment made with an expense', async () => {
+      found(stored());
+      debts.updateOne.mockReturnValue(exec({ matchedCount: 0 }));
+
+      await expect(
+        service.unpay('d', 'user-1', { installment: 1 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('answers 404 to a debt of someone else', async () => {
+      found(null);
+
+      await expect(
+        service.unpay('d', 'user-2', { installment: 1 }),
+      ).rejects.toThrow(NotFoundException);
+      expect(debts.updateOne).not.toHaveBeenCalled();
+    });
+  });
+
   describe('pay', () => {
     it('claims the installment before creating its expense', async () => {
       found(stored({ schedule: [row(1, { paidAt: new Date() }), row(2)] }));
@@ -336,6 +423,7 @@ describe('DebtsService', () => {
       expect(changes.$set).toEqual({
         'schedule.$.paidAt': day('2026-12-02'),
         'schedule.$.transactionId': transaction._id.toHexString(),
+        'schedule.$.paidMinor': 3000,
       });
       expect(debts.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
         saveTransaction.mock.invocationCallOrder[0],
@@ -380,6 +468,7 @@ describe('DebtsService', () => {
           $unset: {
             'schedule.$.paidAt': 1,
             'schedule.$.transactionId': 1,
+            'schedule.$.paidMinor': 1,
             closedAt: 1,
           },
         },
@@ -420,6 +509,83 @@ describe('DebtsService', () => {
       ]);
     });
 
+    it('records what was really paid, when it differs from the schedule', async () => {
+      found(stored());
+
+      await service.pay('d', 'user-1', { amountMinor: 3035 });
+
+      expect(transactions).toHaveBeenCalledWith(
+        expect.objectContaining({ amountMinor: 3035 }),
+      );
+      expect(debts.updateOne.mock.calls[0]).toEqual([
+        expect.anything(),
+        {
+          $set: expect.objectContaining({
+            'schedule.$.paidMinor': 3035,
+          }) as object,
+        },
+      ]);
+    });
+
+    it('does not compare an amount in another currency with the schedule', async () => {
+      found(stored());
+      entries.resolve.mockResolvedValue({
+        entry: { amountMinor: 400 },
+        currency: 'USD',
+      });
+
+      await service.pay('d', 'user-1', { accountId: 'usd', amountMinor: 400 });
+
+      const [, changes] = debts.updateOne.mock.calls[0] as [object, object];
+      expect(changes).not.toHaveProperty(['$set', 'schedule.$.paidMinor']);
+    });
+
+    it('marks an installment paid without creating an expense', async () => {
+      found(stored());
+
+      const result = await service.pay('d', 'user-1', { paidExternally: true });
+
+      expect(result.transaction).toBeUndefined();
+      expect(saveTransaction).not.toHaveBeenCalled();
+      expect(entries.resolve).not.toHaveBeenCalled();
+      expect(debts.updateOne.mock.calls[0]).toEqual([
+        expect.anything(),
+        {
+          $set: {
+            'schedule.$.paidAt': day('2026-11-02'),
+            'schedule.$.paidExternally': true,
+          },
+        },
+      ]);
+    });
+
+    it('closes the debt when the last one is marked, on the date sent', async () => {
+      found(stored({ schedule: [row(1, { paidAt: new Date() }), row(2)] }));
+
+      await service.pay('d', 'user-1', {
+        paidExternally: true,
+        date: '2026-11-25',
+      });
+
+      expect(debts.updateOne).toHaveBeenLastCalledWith(
+        expect.objectContaining({ closedAt: { $exists: false } }),
+        { $set: { closedAt: day('2026-11-25') } },
+      );
+    });
+
+    it.each([
+      ['an account', { accountId: 'card' }],
+      ['an amount', { amountMinor: 5 }],
+      ['a category', { categoryId: 'c' }],
+    ])('rejects marking it paid with %s', async (_, extra) => {
+      found(stored());
+
+      await expect(
+        service.pay('d', 'user-1', { paidExternally: true, ...extra }),
+      ).rejects.toThrow(BadRequestException);
+      expect(debts.updateOne).not.toHaveBeenCalled();
+    });
+
     it('takes what leaves an account in another currency', async () => {
       found(stored());
       entries.resolve.mockResolvedValue({ entry: {}, currency: 'USD' });
@@ -436,7 +602,6 @@ describe('DebtsService', () => {
     });
 
     it.each([
-      ['another amount in the same currency', { amountMinor: 1 }, {}],
       ['an installment already paid', { installment: 1 }, { paid: true }],
       ['a debt fully paid', {}, { all: true }],
       ['a loan without an account', {}, { noAccount: true }],

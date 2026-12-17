@@ -24,7 +24,12 @@ import {
   Transaction,
   TransactionDocument,
 } from '../transactions/schemas/transaction.schema';
-import { CreateDebtDto, PayDebtDto, UpdateDebtDto } from './dto/debt.dto';
+import {
+  CreateDebtDto,
+  PayDebtDto,
+  UnpayDebtDto,
+  UpdateDebtDto,
+} from './dto/debt.dto';
 import { Debt, DebtDocument, DebtInstallment } from './schemas/debt.schema';
 
 const RATE_REQUIRED = 'A debt with interest needs an interestRate';
@@ -116,16 +121,30 @@ export class DebtsService {
       interestType,
       startDate,
     ).map(toRow);
-    assertPayable(schedule);
+    const { paidInstallments = 0, ...fields } = dto;
+    if (paidInstallments > dto.numInstallments) {
+      throw new BadRequestException(
+        'paidInstallments cannot exceed numInstallments',
+      );
+    }
+    const rows = schedule.map((row, index) =>
+      index < paidInstallments
+        ? { ...row, paidAt: row.dueDate, paidExternally: true }
+        : row,
+    );
+    assertPayable(rows);
 
     return new this.debtModel({
-      ...dto,
+      ...fields,
       userId,
       currency,
       interestType,
       interestRate,
       startDate,
-      schedule,
+      schedule: rows,
+      ...(paidInstallments === dto.numInstallments && {
+        closedAt: rows[rows.length - 1].dueDate,
+      }),
     }).save();
   }
 
@@ -187,6 +206,8 @@ export class DebtsService {
         totalDueMinor: row.totalDueMinor,
         paidAt: row.paidAt,
         transactionId: row.transactionId,
+        paidExternally: row.paidExternally,
+        paidMinor: row.paidMinor,
       }));
       const schedule = rescheduleRemaining(
         rows,
@@ -215,7 +236,12 @@ export class DebtsService {
   async softDelete(id: string, userId: string): Promise<DebtDocument> {
     const debt = await this.findOwned(id, userId);
     debt.deletedAt = new Date();
-    return debt.save();
+    const deleted = await debt.save();
+    // With no debt to reopen, its payments become ordinary expenses
+    await this.transactionModel
+      .updateMany({ userId, debtId: id }, { $unset: { debtId: 1 } })
+      .exec();
+    return deleted;
   }
 
   /**
@@ -227,7 +253,7 @@ export class DebtsService {
     id: string,
     userId: string,
     dto: PayDebtDto,
-  ): Promise<{ debt: DebtDocument; transaction: TransactionDocument }> {
+  ): Promise<{ debt: DebtDocument; transaction?: TransactionDocument }> {
     const debt = await this.findOwned(id, userId);
     const row = dto.installment
       ? debt.schedule.find((r) => r.n === dto.installment)
@@ -239,6 +265,17 @@ export class DebtsService {
     }
     if (row.paidAt) {
       throw new BadRequestException('That installment is already paid');
+    }
+    if (dto.paidExternally) {
+      if (dto.accountId || dto.amountMinor || dto.categoryId) {
+        throw new BadRequestException(
+          'paidExternally creates no expense: send no account, amount or category',
+        );
+      }
+      const paidAt = dto.date ? new Date(dto.date) : row.dueDate;
+      await this.claim(id, userId, row, { paidAt, paidExternally: true });
+      await this.closeIfPaid(id, paidAt);
+      return { debt: await this.findOwned(id, userId) };
     }
     const accountId = dto.accountId ?? debt.accountId;
     if (!accountId) {
@@ -257,40 +294,15 @@ export class DebtsService {
         'Send amountMinor when the account has another currency',
       );
     }
-    if (currency === debt.currency && dto.amountMinor !== undefined) {
-      throw new BadRequestException(
-        'amountMinor is only for an account in another currency',
-      );
-    }
 
     const date = dto.date ? new Date(dto.date) : calendarToday();
     const transactionId = new Types.ObjectId();
-    const claim = await this.debtModel
-      .updateOne(
-        {
-          _id: id,
-          userId,
-          deletedAt: { $exists: false },
-          schedule: {
-            $elemMatch: {
-              n: row.n,
-              paidAt: { $exists: false },
-              // not recalculated since it was read
-              totalDueMinor: row.totalDueMinor,
-            },
-          },
-        },
-        {
-          $set: {
-            'schedule.$.paidAt': date,
-            'schedule.$.transactionId': String(transactionId),
-          },
-        },
-      )
-      .exec();
-    if (claim.matchedCount === 0) {
-      throw new ConflictException('The debt changed meanwhile: try again');
-    }
+    await this.claim(id, userId, row, {
+      paidAt: date,
+      transactionId: String(transactionId),
+      // comparable with the schedule only in the debt's own currency
+      ...(currency === debt.currency && { paidMinor: entry.amountMinor }),
+    });
 
     let transaction: TransactionDocument;
     try {
@@ -310,6 +322,7 @@ export class DebtsService {
             $unset: {
               'schedule.$.paidAt': 1,
               'schedule.$.transactionId': 1,
+              'schedule.$.paidMinor': 1,
               // another payment may have closed it meanwhile
               closedAt: 1,
             },
@@ -319,6 +332,78 @@ export class DebtsService {
       throw error;
     }
 
+    await this.closeIfPaid(id, date);
+    return { debt: await this.findOwned(id, userId), transaction };
+  }
+
+  /** Reopens an installment that was only marked as paid. */
+  async unpay(
+    id: string,
+    userId: string,
+    dto: UnpayDebtDto,
+  ): Promise<DebtDocument> {
+    await this.findOwned(id, userId);
+    const reopened = await this.debtModel
+      .updateOne(
+        {
+          _id: id,
+          userId,
+          deletedAt: { $exists: false },
+          schedule: {
+            $elemMatch: { n: dto.installment, paidExternally: true },
+          },
+        },
+        {
+          $unset: {
+            'schedule.$.paidAt': 1,
+            'schedule.$.paidExternally': 1,
+            closedAt: 1,
+          },
+        },
+      )
+      .exec();
+    if (reopened.matchedCount === 0) {
+      throw new BadRequestException(
+        'Only an installment marked as paid can be unmarked; delete the expense of a payment instead',
+      );
+    }
+    return this.findOwned(id, userId);
+  }
+
+  /** Marks an unpaid installment in one atomic write. */
+  private async claim(
+    id: string,
+    userId: string,
+    row: DebtInstallment,
+    paid: Partial<DebtInstallment>,
+  ): Promise<void> {
+    const set = Object.fromEntries(
+      Object.entries(paid).map(([key, value]) => [`schedule.$.${key}`, value]),
+    );
+    const claim = await this.debtModel
+      .updateOne(
+        {
+          _id: id,
+          userId,
+          deletedAt: { $exists: false },
+          schedule: {
+            $elemMatch: {
+              n: row.n,
+              paidAt: { $exists: false },
+              // not recalculated since it was read
+              totalDueMinor: row.totalDueMinor,
+            },
+          },
+        },
+        { $set: set },
+      )
+      .exec();
+    if (claim.matchedCount === 0) {
+      throw new ConflictException('The debt changed meanwhile: try again');
+    }
+  }
+
+  private async closeIfPaid(id: string, date: Date): Promise<void> {
     await this.debtModel
       .updateOne(
         {
@@ -329,6 +414,5 @@ export class DebtsService {
         { $set: { closedAt: date } },
       )
       .exec();
-    return { debt: await this.findOwned(id, userId), transaction };
   }
 }

@@ -201,6 +201,7 @@ export class TransactionsService implements OnModuleInit {
             $unset: {
               'schedule.$.paidAt': 1,
               'schedule.$.transactionId': 1,
+              'schedule.$.paidMinor': 1,
               closedAt: 1,
             },
           },

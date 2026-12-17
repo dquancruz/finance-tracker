@@ -9,6 +9,7 @@ import {
   type InterestType,
 } from '@finance-tracker/shared';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsNumber,
@@ -71,6 +72,13 @@ export class CreateDebtDto {
   /** The first installment is due one month later. */
   @IsCalendarDate()
   startDate: string;
+
+  /** The first ones, paid before the app: no expense is created for them. */
+  @IfSent()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_INSTALLMENTS)
+  paidInstallments?: number;
 }
 
 /** Amounts, dates and currency are fixed: delete and create again. */
@@ -105,12 +113,20 @@ export class PayDebtDto {
   @Max(MAX_INSTALLMENTS)
   installment?: number;
 
+  /** Only marks it paid: nothing leaves any account. */
+  @IfSent()
+  @IsBoolean()
+  paidExternally?: boolean;
+
   /** The account that pays; the debt's card when not sent. */
   @IfSent()
   @IsObjectIdField()
   accountId?: string;
 
-  /** What leaves the account, only when it has another currency. */
+  /**
+   * What leaves the account; the installment's total when not sent. Required
+   * when the account has another currency.
+   */
   @IfSent()
   @IsInt()
   @Min(1)
@@ -124,4 +140,11 @@ export class PayDebtDto {
   @IfSent()
   @IsObjectIdField()
   categoryId?: string;
+}
+
+export class UnpayDebtDto {
+  @IsInt()
+  @Min(1)
+  @Max(MAX_INSTALLMENTS)
+  installment: number;
 }

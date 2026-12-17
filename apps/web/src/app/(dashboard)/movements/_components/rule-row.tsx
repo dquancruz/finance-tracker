@@ -13,8 +13,8 @@ import {
 import { FREQUENCY_LABELS } from '@/lib/movement-form';
 import { movementView, ruleStatus } from '@/lib/movement-view';
 import { MovementForm } from './movement-form';
-import { ACTION_DANGER, ACTION_PLAIN, ACTION_PRIMARY } from './styles';
-import { useRow } from './use-row';
+import { ACTION_DANGER, ACTION_PLAIN, ACTION_PRIMARY } from '@/components/list-styles';
+import { useRow } from '@/lib/hooks/use-row';
 
 export function RuleRow({
   rule,

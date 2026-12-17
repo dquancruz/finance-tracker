@@ -36,7 +36,7 @@ import {
   withAccount,
   type MovementFormValues,
 } from '@/lib/movement-form';
-import { FIELD, LABEL, PRIMARY } from './styles';
+import { FIELD, LABEL, PRIMARY } from '@/components/list-styles';
 
 interface MovementFormProps {
   /** Archived ones included: an edited movement may use one. */

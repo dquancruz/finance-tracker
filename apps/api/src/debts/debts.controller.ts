@@ -16,7 +16,12 @@ import { CursorQueryDto } from '../common/cursor-pagination';
 import { ObjectIdPipe } from '../common/object-id';
 import { DebtSummaryService } from './debt-summary.service';
 import { DebtsService } from './debts.service';
-import { CreateDebtDto, PayDebtDto, UpdateDebtDto } from './dto/debt.dto';
+import {
+  CreateDebtDto,
+  PayDebtDto,
+  UnpayDebtDto,
+  UpdateDebtDto,
+} from './dto/debt.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('debts')
@@ -63,6 +68,15 @@ export class DebtsController {
     @CurrentUser('userId') userId: string,
   ) {
     return this.debtsService.pay(id, userId, dto);
+  }
+
+  @Post(':id/unpay')
+  unpay(
+    @Param('id', ObjectIdPipe) id: string,
+    @Body() dto: UnpayDebtDto,
+    @CurrentUser('userId') userId: string,
+  ) {
+    return this.debtsService.unpay(id, userId, dto);
   }
 
   @Patch(':id')

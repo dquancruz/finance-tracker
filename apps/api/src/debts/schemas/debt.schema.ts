@@ -31,6 +31,12 @@ export class DebtInstallment {
 
   @Prop()
   transactionId?: string;
+
+  @Prop()
+  paidExternally?: boolean;
+
+  @Prop({ validate: MINOR_UNITS })
+  paidMinor?: number;
 }
 export const DebtInstallmentSchema =
   SchemaFactory.createForClass(DebtInstallment);
