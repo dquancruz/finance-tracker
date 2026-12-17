@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.2] - 2026-12-17
+
+- chore(deps-dev): bump tailwindcss from 4.3.3 to 4.3.5 (#78)
+- chore(deps-dev): bump jest and @types/jest (#77)
+- refactor(api): usar el día de calendario para la clave mensual de alertas (#76)
+
+
 ## [0.14.1] - 2026-12-08
 
 - docs: manage ADRs, specs, pending items and the log with engkit (#81)
