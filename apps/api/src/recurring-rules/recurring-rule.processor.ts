@@ -70,7 +70,8 @@ export class RecurringRuleProcessor {
     return created;
   }
 
-  private async processRule(rule: RecurringRuleDocument): Promise<number> {
+  /** Creates what one rule has due; also run when a rule is created or resumed. */
+  async processRule(rule: RecurringRuleDocument): Promise<number> {
     if (!(await this.usersService.findById(rule.userId))) return 0;
 
     const ruleId = String(rule._id);

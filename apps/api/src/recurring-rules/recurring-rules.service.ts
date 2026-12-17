@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -20,6 +21,7 @@ import {
   CreateRecurringRuleDto,
   UpdateRecurringRuleDto,
 } from './dto/recurring-rule.dto';
+import { RecurringRuleProcessor } from './recurring-rule.processor';
 import {
   RecurringRule,
   RecurringRuleDocument,
@@ -29,11 +31,35 @@ const END_BEFORE_START = 'endDate cannot be before startDate';
 
 @Injectable()
 export class RecurringRulesService {
+  private readonly logger = new Logger(RecurringRulesService.name);
+
   constructor(
     @InjectModel(RecurringRule.name)
     private readonly ruleModel: Model<RecurringRuleDocument>,
     private readonly entryService: EntryService,
+    private readonly processor: RecurringRuleProcessor,
   ) {}
+
+  /**
+   * Creates what is already due, so that it does not wait for the daily job,
+   * and returns the rule as that left it. If it fails the rule stays saved and
+   * the job tries again.
+   */
+  private async chargeDue(
+    rule: RecurringRuleDocument,
+  ): Promise<RecurringRuleDocument> {
+    try {
+      await this.processor.processRule(rule);
+    } catch (error) {
+      this.logger.error(
+        `Could not process recurring rule ${String(rule._id)}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return rule;
+    }
+    return this.findOwned(String(rule._id), rule.userId);
+  }
 
   private async findOwned(
     id: string,
@@ -56,7 +82,7 @@ export class RecurringRulesService {
     if (endDate && endDate < startDate) {
       throw new BadRequestException(END_BEFORE_START);
     }
-    return new this.ruleModel({
+    const rule = await new this.ruleModel({
       userId,
       description: dto.description,
       template: entry,
@@ -65,6 +91,7 @@ export class RecurringRulesService {
       nextDueDate: startDate,
       endDate,
     }).save();
+    return this.chargeDue(rule);
   }
 
   async findAllForUser(
@@ -136,7 +163,8 @@ export class RecurringRulesService {
         from,
       );
     }
-    return rule.save();
+    const saved = await rule.save();
+    return resuming ? this.chargeDue(saved) : saved;
   }
 
   async softDelete(id: string, userId: string): Promise<RecurringRuleDocument> {
