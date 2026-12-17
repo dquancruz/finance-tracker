@@ -76,6 +76,27 @@ Logo (SVG, viewBox 0 0 64 64). Las variables de color cambian por modo:
 
 ---
 
+## Orden vigente: desplegar y usar (desde 2026-12-17)
+
+Aprobado por Daniel. La prioridad es usar la app en producción con datos reales. Este orden manda sobre el de las fases; el alcance de cada PR sigue siendo el de su sección. Un PR por paso.
+
+| # | Paso | Estado |
+| --- | --- | --- |
+| 1 | **Registro restringido:** `ALLOWED_EMAILS` en registro y login, y límite de login por cliente | Hecho (#82, #83) |
+| 2 | **Deploy** en Railway + Atlas (lo hace Daniel, ver `docs/deployment/railway.md`) | Pendiente |
+| 3 | **Pantalla de Cuentas** (lista y CRUD), estilo actual | En curso |
+| 4 | **Pantalla de Movimientos**, con recurrentes | Pendiente |
+| 5 | **Pantalla de Deudas**, incluido registrar un préstamo ya empezado | Pendiente |
+| 6 | **PR-2.5** analytics y dashboard sobre el modelo nuevo | Pendiente |
+| 7 | **PR-2.4** migración de `expenses` | Pendiente |
+
+- Las pantallas 3–5 adelantan una parte de PR-5.3 sin el rebrand. Los montos viajan en unidades menores y se muestran en la moneda de la cuenta.
+- Préstamo ya empezado (paso 5): las cuotas anteriores a la app se marcan como pagadas sin crear un egreso (p. ej. `paidExternally: true` en el `schedule`). No cuentan como egreso en analytics y sí descuentan del saldo pendiente.
+- PR-2.4 va al final porque deja `expenses` en solo lectura: antes, las pantallas nuevas y el dashboard tienen que cubrirlo.
+- Esperan: rebrand (Fase 5), Fase 3, Fase 4 e iOS.
+
+---
+
 ## Fase 0: Orden y documentación
 
 **PR-0.1 · docs: poner al día los archivos de contexto**
