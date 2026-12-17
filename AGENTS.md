@@ -97,6 +97,7 @@ CORS_ORIGIN=
 # Optional: omit the line entirely if unused (empty values fail validation)
 # THROTTLE_TTL_MS=
 # THROTTLE_LIMIT=
+# ALLOWED_EMAILS=   (comma separated; only these may register or use Google)
 # ADMIN_EMAIL=
 # ADMIN_PASSWORD=
 # ADMIN_NAME=

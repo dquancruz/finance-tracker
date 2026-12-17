@@ -4,6 +4,7 @@ import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
+import { loginErrorMessage } from "@/lib/google-exchange";
 import { safeAuthRedirect } from "@/lib/safe-redirect";
 
 export default function LoginPage() {
@@ -24,7 +25,9 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    loginErrorMessage(searchParams.get("error")),
+  );
   const [pending, setPending] = useState(false);
 
   async function handleCredentialsSubmit(e: FormEvent<HTMLFormElement>) {
