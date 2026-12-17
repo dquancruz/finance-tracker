@@ -53,6 +53,37 @@ describe('NotificationsProcessor', () => {
     processor = module.get<NotificationsProcessor>(NotificationsProcessor);
   });
 
+  it.each([
+    // the tests run in America/Guatemala, six hours behind UTC
+    ['2026-12-01T02:00:00Z', '2026-11'],
+    ['2026-12-01T06:00:00Z', '2026-12'],
+  ])('dedupes a budget alert at %s under %s', async (now, month) => {
+    jest.useFakeTimers({ now: new Date(now) });
+    analyticsService.getBudgetStatus.mockResolvedValue([
+      {
+        categoryId: 'cat-1',
+        categoryName: 'Groceries',
+        currency: 'GTQ',
+        budgetLimitMinor: 10000,
+        spentMinor: 12000,
+        remainingMinor: -2000,
+        unconvertedCount: 0,
+        percentage: 120,
+      },
+    ]);
+
+    try {
+      await processor.handleChecks();
+    } finally {
+      jest.useRealTimers();
+    }
+
+    expect(notificationsService.createDeduped).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ dedupeKey: `budget:cat-1:${month}` }),
+    );
+  });
+
   it('creates a budget_overrun notification when a category is at/over 100%', async () => {
     analyticsService.getBudgetStatus.mockResolvedValue([
       {

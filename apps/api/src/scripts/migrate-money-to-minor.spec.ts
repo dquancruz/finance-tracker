@@ -21,7 +21,7 @@ describe('planExpense', () => {
   });
 
   it('converts every field of an installment plan and keeps the rest', () => {
-    const paidAt = new Date(2026, 0, 1);
+    const paidAt = new Date('2026-01-01');
     const change = planExpense({
       currency: 'GTQ',
       amount: 100,
@@ -259,7 +259,7 @@ describe('runMigration', () => {
   });
 
   it('skips a document that changed while it was migrating', async () => {
-    const updatedAt = new Date(2026, 0, 1);
+    const updatedAt = new Date('2026-01-01');
     const doc: Row = { _id: '1', currency: 'GTQ', amount: 10, updatedAt };
     const { db, updateOne } = fakeDb({ expenses: [doc] });
 
@@ -267,7 +267,7 @@ describe('runMigration', () => {
       dryRun: false,
       // someone saves the document between the read and the write
       log: (line) => {
-        if (line.startsWith('  1 ')) doc.updatedAt = new Date(2026, 0, 2);
+        if (line.startsWith('  1 ')) doc.updatedAt = new Date('2026-01-02');
       },
     });
 

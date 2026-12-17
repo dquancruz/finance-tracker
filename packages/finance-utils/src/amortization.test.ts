@@ -1,6 +1,6 @@
 import { buildAmortizationSchedule, rescheduleRemaining } from './amortization';
 
-const START_DATE = new Date(2024, 0, 1); // Jan 1, 2024 (local time)
+const START_DATE = new Date('2024-01-01'); // Jan 1, 2024, a calendar date
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
@@ -150,7 +150,7 @@ describe('buildAmortizationSchedule — interest rounds to the nearest unit', ()
 
 describe('rescheduleRemaining', () => {
   const plan = buildAmortizationSchedule(120000, 12, 0, 'none', START_DATE);
-  const paidAt = new Date(2024, 3, 1);
+  const paidAt = new Date('2024-04-01');
   const withPaid = (...numbers: number[]) =>
     plan.map((r) => (numbers.includes(r.installmentNumber) ? { ...r, paidAt } : { ...r }));
 

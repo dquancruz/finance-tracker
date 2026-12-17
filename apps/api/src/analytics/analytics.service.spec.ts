@@ -68,7 +68,7 @@ describe('AnalyticsService', () => {
 
     service = module.get<AnalyticsService>(AnalyticsService);
 
-    jest.useFakeTimers().setSystemTime(new Date(2026, 0, 15));
+    jest.useFakeTimers().setSystemTime(new Date('2026-01-15T18:00:00Z'));
   });
 
   afterEach(() => {
@@ -274,7 +274,7 @@ describe('AnalyticsService', () => {
               description: 'Netflix',
               amountMinor: 15,
               currency: 'USD',
-              nextDueDate: new Date(2026, 0, 20),
+              nextDueDate: new Date('2026-01-20'),
             },
           ]),
         })
@@ -287,21 +287,21 @@ describe('AnalyticsService', () => {
               paymentSchedule: [
                 {
                   installmentNumber: 1,
-                  dueDate: new Date(2026, 0, 18),
+                  dueDate: new Date('2026-01-18'),
                   totalDueMinor: 100,
                   paidAt: undefined,
                 },
                 {
                   installmentNumber: 2,
-                  dueDate: new Date(2026, 1, 18),
+                  dueDate: new Date('2026-02-18'),
                   totalDueMinor: 100,
                   paidAt: undefined,
                 },
                 {
                   installmentNumber: 3,
-                  dueDate: new Date(2026, 0, 10),
+                  dueDate: new Date('2026-01-10'),
                   totalDueMinor: 100,
-                  paidAt: new Date(2026, 0, 10),
+                  paidAt: new Date('2026-01-10'),
                 },
               ],
             },
@@ -361,7 +361,7 @@ describe('AnalyticsService', () => {
               _id: { toString: () => 'exp-1' },
               amountMinor: 900,
               currency: 'XYZ',
-              nextDueDate: new Date(2026, 0, 20),
+              nextDueDate: new Date('2026-01-20'),
             },
           ]),
         })
@@ -397,7 +397,7 @@ describe('AnalyticsService', () => {
         JPY: 150,
         KWD: 0.3,
       });
-      const due = new Date(2026, 0, 20);
+      const due = new Date('2026-01-20');
       const row = { dueDate: due, totalDueMinor: 300 };
       expenseModelMock.find
         .mockReturnValueOnce({

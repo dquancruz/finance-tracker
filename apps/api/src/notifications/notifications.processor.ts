@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { DEFAULT_CURRENCY, formatMoney } from '@finance-tracker/finance-utils';
+import {
+  calendarToday,
+  DEFAULT_CURRENCY,
+  formatMoney,
+} from '@finance-tracker/finance-utils';
 import type { IBudgetStatus, IUpcomingItem } from '@finance-tracker/shared';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -18,8 +22,9 @@ const UPCOMING_PAYMENT_WINDOW_DAYS = 3;
 /** Budget usage percentage at (or above) which a category counts as "over budget". */
 const BUDGET_OVERRUN_THRESHOLD = 100;
 
-function monthKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+/** The calendar month "today" falls in, like the budgets it dedupes. */
+function monthKey(): string {
+  return calendarToday().toISOString().slice(0, 7);
 }
 
 function formatAmount(amountMinor: number, currency: string): string {
@@ -113,7 +118,7 @@ export class NotificationsProcessor {
     userId: string,
     overrun: IBudgetStatus,
   ): Promise<boolean> {
-    const dedupeKey = `budget:${overrun.categoryId}:${monthKey(new Date())}`;
+    const dedupeKey = `budget:${overrun.categoryId}:${monthKey()}`;
 
     const { notification, created } =
       await this.notificationsService.createDeduped(userId, {
