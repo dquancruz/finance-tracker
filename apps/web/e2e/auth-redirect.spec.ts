@@ -21,6 +21,12 @@ test.describe("route protection", () => {
     await expect(page).toHaveURL(/callbackUrl=%2Fexpenses/);
   });
 
+  test("protects the accounts screen", async ({ page }) => {
+    await page.goto("/accounts");
+
+    await expect(page).toHaveURL(/\/login\?callbackUrl=%2Faccounts$/);
+  });
+
   test("does not redirect away from the public /login and /register pages", async ({
     page,
   }) => {
