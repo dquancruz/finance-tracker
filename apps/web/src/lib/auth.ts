@@ -3,11 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { isApiAuthResponse } from "./api-auth-response";
 import { assertProductionAuthSecret } from "./auth-secret";
-import {
-  EMAIL_NOT_ALLOWED_PATH,
-  EmailNotAllowedError,
-  exchangeGoogleToken,
-} from "./google-exchange";
+import { exchangeGoogleToken, googleSignInFailure } from "./google-exchange";
 
 assertProductionAuthSecret(
   process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
@@ -80,9 +76,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         user.accessToken = data.user.accessToken;
         return true;
       } catch (error) {
-        return error instanceof EmailNotAllowedError
-          ? EMAIL_NOT_ALLOWED_PATH
-          : false;
+        return googleSignInFailure(error);
       }
     },
     async jwt({ token, user }) {

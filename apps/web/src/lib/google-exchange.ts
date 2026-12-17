@@ -1,7 +1,5 @@
 import { isApiAuthResponse, type ApiAuthResponse } from "./api-auth-response";
-
-/** Where NextAuth sends a Google sign-in that the API's allowlist refused. */
-export const EMAIL_NOT_ALLOWED_PATH = "/login?error=EmailNotAllowed";
+import { EMAIL_NOT_ALLOWED_PATH } from "./login-error";
 
 export class EmailNotAllowedError extends Error {}
 
@@ -26,8 +24,7 @@ export async function exchangeGoogleToken(
   return body;
 }
 
-export function loginErrorMessage(code: string | null): string | null {
-  return code === "EmailNotAllowed"
-    ? "This email is not allowed to access this app."
-    : null;
+/** What the NextAuth `signIn` callback returns when the exchange fails. */
+export function googleSignInFailure(error: unknown): string | false {
+  return error instanceof EmailNotAllowedError ? EMAIL_NOT_ALLOWED_PATH : false;
 }

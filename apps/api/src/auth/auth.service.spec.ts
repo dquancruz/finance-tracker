@@ -41,7 +41,10 @@ describe('AuthService', () => {
     service = new AuthService(
       usersService as unknown as UsersService,
       jwtService as unknown as JwtService,
-      { get: () => allowedEmails } as unknown as ConfigService,
+      {
+        get: (key: string) =>
+          key === 'ALLOWED_EMAILS' ? allowedEmails : undefined,
+      } as unknown as ConfigService,
     );
   });
 
@@ -155,8 +158,8 @@ describe('AuthService', () => {
     });
 
     it('rejects an unlisted registration without looking the account up', async () => {
-      await expect(register('intruder@example.com')).rejects.toBeInstanceOf(
-        ForbiddenException,
+      await expect(register('intruder@example.com')).rejects.toThrow(
+        new ForbiddenException('This email is not allowed to access this app.'),
       );
       expect(usersService.findByEmail).not.toHaveBeenCalled();
       expect(usersService.create).not.toHaveBeenCalled();

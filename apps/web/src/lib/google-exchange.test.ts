@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   EmailNotAllowedError,
   exchangeGoogleToken,
-  loginErrorMessage,
+  googleSignInFailure,
 } from "./google-exchange";
+import { EMAIL_NOT_ALLOWED_PATH, loginErrorMessage } from "./login-error";
 
 describe("exchangeGoogleToken", () => {
   beforeEach(() => vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.test"));
@@ -18,6 +19,20 @@ describe("exchangeGoogleToken", () => {
       vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })),
     );
 
+  it("returns the API user and rejects a malformed body", async () => {
+    const user = {
+      id: "1",
+      email: "a@example.com",
+      name: "A",
+      accessToken: "token",
+    };
+    respond(201, { user });
+    await expect(exchangeGoogleToken("t")).resolves.toEqual({ user });
+
+    respond(201, {});
+    await expect(exchangeGoogleToken("t")).rejects.toThrow(/invalid user/);
+  });
+
   it("tells a refused email apart from other failures", async () => {
     respond(403);
     await expect(exchangeGoogleToken("t")).rejects.toBeInstanceOf(
@@ -28,6 +43,15 @@ describe("exchangeGoogleToken", () => {
     await expect(exchangeGoogleToken("t")).rejects.not.toBeInstanceOf(
       EmailNotAllowedError,
     );
+  });
+});
+
+describe("googleSignInFailure", () => {
+  it("explains a refused email and fails closed on anything else", () => {
+    expect(googleSignInFailure(new EmailNotAllowedError())).toBe(
+      EMAIL_NOT_ALLOWED_PATH,
+    );
+    expect(googleSignInFailure(new Error("boom"))).toBe(false);
   });
 });
 

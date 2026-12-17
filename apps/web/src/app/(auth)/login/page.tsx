@@ -4,7 +4,7 @@ import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
-import { loginErrorMessage } from "@/lib/google-exchange";
+import { loginErrorMessage } from "@/lib/login-error";
 import { safeAuthRedirect } from "@/lib/safe-redirect";
 
 export default function LoginPage() {
