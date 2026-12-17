@@ -18,7 +18,7 @@ import { monthOptions, monthRange } from '@/lib/movement-view';
 import { MovementForm } from './_components/movement-form';
 import { MovementRow } from './_components/movement-row';
 import { RuleRow } from './_components/rule-row';
-import { FIELD, LABEL, PRIMARY } from './_components/styles';
+import { FIELD, LABEL, PRIMARY } from '@/components/list-styles';
 
 const MUTED = 'mt-4 text-sm text-zinc-500 dark:text-zinc-400';
 const HEADING = 'mt-8 text-lg font-semibold text-zinc-900 dark:text-zinc-50';

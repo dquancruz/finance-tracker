@@ -56,7 +56,7 @@ export function useRecurringRules() {
   });
 }
 
-/** Anything written here can move balances, the list and the rules. */
+/** Anything written here can move balances, lists, rules and debt payments. */
 function useMovementMutation<TVariables>(
   run: (variables: TVariables, token?: string) => Promise<unknown>,
 ) {
@@ -68,7 +68,7 @@ function useMovementMutation<TVariables>(
     // awaited, and also after a failure: a rule may be saved half-way
     onSettled: () =>
       Promise.all(
-        ['transactions', 'accounts', 'recurring-rules'].map((key) =>
+        ['transactions', 'accounts', 'recurring-rules', 'debts'].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ),

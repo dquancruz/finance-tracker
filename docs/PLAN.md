@@ -86,7 +86,7 @@ Aprobado por Daniel. La prioridad es usar la app en producción con datos reales
 | 2 | **Deploy** en Railway + Atlas (lo hace Daniel, ver `docs/deployment/railway.md`) | Pendiente |
 | 3 | **Pantalla de Cuentas** (lista y CRUD), estilo actual | Hecho (#84) |
 | 4 | **Pantalla de Movimientos**, con recurrentes | Hecho (#90) |
-| 5 | **Pantalla de Deudas**, incluido registrar un préstamo ya empezado | Pendiente |
+| 5 | **Pantalla de Deudas**, incluido registrar un préstamo ya empezado | En curso |
 | 6 | **PR-2.5** analytics y dashboard sobre el modelo nuevo | Pendiente |
 | 7 | **PR-2.4** migración de `expenses` | Pendiente |
 

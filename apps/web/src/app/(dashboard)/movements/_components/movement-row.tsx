@@ -9,8 +9,8 @@ import { formatDate } from '@/lib/format';
 import { useDeleteTransaction } from '@/lib/hooks/use-movements';
 import { movementView } from '@/lib/movement-view';
 import { MovementForm } from './movement-form';
-import { ACTION_DANGER, ACTION_PRIMARY } from './styles';
-import { useRow } from './use-row';
+import { ACTION_DANGER, ACTION_PRIMARY } from '@/components/list-styles';
+import { useRow } from '@/lib/hooks/use-row';
 
 const TONES = {
   income: 'text-teal-700 dark:text-teal-400',
