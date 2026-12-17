@@ -139,4 +139,10 @@ describe('env.validation', () => {
       ).toThrow(/ALLOWED_EMAILS/);
     },
   );
+
+  it('rejects a short INTERNAL_API_SECRET', () => {
+    expect(() =>
+      validate({ ...validBaseEnv, INTERNAL_API_SECRET: 'short' }),
+    ).toThrow(/INTERNAL_API_SECRET/);
+  });
 });

@@ -1,8 +1,10 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
+import { headers } from "next/headers";
 import { isApiAuthResponse } from "./api-auth-response";
 import { assertProductionAuthSecret } from "./auth-secret";
+import { forwardedClientHeaders } from "./forwarded-client";
 import { exchangeGoogleToken, googleSignInFailure } from "./google-exchange";
 
 assertProductionAuthSecret(
@@ -29,7 +31,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (!credentials?.email || !credentials?.password) return null;
 
         try {
@@ -37,7 +39,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             `${process.env.NEXT_PUBLIC_API_URL}/auth/login`,
             {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                ...forwardedClientHeaders(request.headers),
+                "Content-Type": "application/json",
+              },
               body: JSON.stringify({
                 email: credentials.email,
                 password: credentials.password,
@@ -70,7 +75,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!account.id_token) return false;
 
       try {
-        const data = await exchangeGoogleToken(account.id_token);
+        const data = await exchangeGoogleToken(
+          account.id_token,
+          forwardedClientHeaders(await headers()),
+        );
         if (!isApiAuthResponse(data)) return false;
         user.id = data.user.id;
         user.accessToken = data.user.accessToken;

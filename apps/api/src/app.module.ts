@@ -3,13 +3,14 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AccountsModule } from './accounts/accounts.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
+import { ClientThrottlerGuard } from './common/client-throttler.guard';
 import { DebtsModule } from './debts/debts.module';
 import { validate } from './config/env.validation';
 import { ExpensesModule } from './expenses/expenses.module';
@@ -70,7 +71,7 @@ import { UsersModule } from './users/users.module';
     // Global rate limiting guard — every route is throttled by default;
     // override per-route with @Throttle()/@SkipThrottle() (see AuthController
     // for stricter limits on login/register).
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: ClientThrottlerGuard },
   ],
 })
 export class AppModule {}

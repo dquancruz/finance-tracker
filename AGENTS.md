@@ -97,7 +97,8 @@ CORS_ORIGIN=
 # Optional: omit the line entirely if unused (empty values fail validation)
 # THROTTLE_TTL_MS=
 # THROTTLE_LIMIT=
-# ALLOWED_EMAILS=   (comma separated; only these may register or use Google)
+# ALLOWED_EMAILS=   (comma separated; only these may register or sign in)
+# INTERNAL_API_SECRET=   (32+ chars, same in the web; per-visitor sign-in limits)
 # ADMIN_EMAIL=
 # ADMIN_PASSWORD=
 # ADMIN_NAME=
@@ -109,6 +110,7 @@ CORS_ORIGIN=
 NEXTAUTH_SECRET=        # AUTH_SECRET is also accepted
 NEXTAUTH_URL=http://localhost:3000
 # AUTH_TRUST_HOST=true  # required in production outside Vercel (e.g. Railway)
+# INTERNAL_API_SECRET=  # server only, same as the API
 NEXT_PUBLIC_API_URL=http://localhost:3001
 NEXT_PUBLIC_WS_URL=http://localhost:3001
 GOOGLE_CLIENT_ID=

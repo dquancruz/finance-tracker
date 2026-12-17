@@ -90,7 +90,8 @@ anywhere:
 | `MONGODB_URI` | Atlas SRV connection string | See §4 for network-access considerations |
 | `JWT_SECRET` | Signs/verifies API JWTs (`auth`, `realtime` gateway handshake) | Same secret already used by `AuthModule` and the new `RealtimeModule` (`apps/api/src/realtime/realtime.module.ts`) — Socket.io auth reuses it, no new secret needed |
 | `PORT` | HTTP port | Railway injects this automatically; do **not** hardcode it — `main.ts` reads it and falls back to 3001 |
-| `ALLOWED_EMAILS` | Who may register or sign in with Google | Comma separated, case does not matter. **Set it in production**: without it anyone with the URL can create an account. A rejected email gets a 403 and a message in the web. An empty or malformed value stops the boot. It does not affect password sign-in of accounts that already exist, nor sessions already issued. It does not verify email ownership, so register your own accounts right after the first deploy |
+| `ALLOWED_EMAILS` | Who may register or sign in | Comma separated, case does not matter. **Set it in production**: without it anyone with the URL can create an account. A rejected email gets a 403 and a message in the web. An empty or malformed value stops the boot. Password sign-in of an unlisted account that already exists fails like a wrong password (this includes `ADMIN_EMAIL`, so list it too). Sessions already issued last until they expire. It does not verify email ownership, so register your own accounts right after the first deploy |
+| `INTERNAL_API_SECRET` | Lets the web server say which visitor a sign-in call is for | 32+ characters, **same value on the API and web services**. Without it all web sign-ins share one 5/min limit |
 | `GOOGLE_CLIENT_ID` | Audience for verifying Google ID tokens | Required for Google sign-in; same client ID as the web service |
 | `TZ` | Whose calendar decides what "today" and "this month" are | Set `America/Guatemala`. Unset means UTC, where the month changes at 18:00 Guatemala time on its last day. Stored dates do not depend on it |
 
@@ -184,6 +185,23 @@ needed — this runs entirely in the Node process. If the API ever scales to
 multiple Railway replicas, the in-memory throttler storage becomes
 per-instance (each replica gets its own 5-req budget); switch to
 `@nestjs/throttler`'s Redis storage adapter at that point.
+
+**Which client is counted** (`apps/api/src/common/client-ip.ts`): the IP the web
+server forwards with `INTERNAL_API_SECRET`, else `X-Real-IP` when running on
+Railway, else the socket address. Railway documents `X-Real-IP` as the client's
+address but not what its edge does with one sent by the client, so check it
+after the first deploy:
+
+```bash
+for i in 1 2 3 4 5 6 7; do
+  curl -s -o /dev/null -w "%{http_code} " -X POST https://<api>/auth/login \
+    -H "X-Real-IP: 203.0.113.$i" -H 'Content-Type: application/json' \
+    -d '{"email":"nobody@example.com","password":"wrong-password"}'
+done; echo
+```
+
+Expect `401` five times and then `429`. Seven `401` means the edge passes the
+header through, and the limit can be dodged by forging it.
 
 ## 9. Open items
 
