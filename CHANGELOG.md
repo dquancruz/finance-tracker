@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.17.0] - 2026-12-17
+
+- feat(api,web): pantalla de movimientos con recurrentes (#90)
+
+
 ## [0.16.1] - 2026-12-17
 
 - fix(web): detalles de la pantalla de cuentas (#89)
