@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.1] - 2026-12-17
+
+- fix(api,web): límite de login por cliente y lista también en login (#83)
+
+
 ## [0.15.0] - 2026-12-17
 
 - feat(api,web): registro restringido con ALLOWED_EMAILS (#82)
