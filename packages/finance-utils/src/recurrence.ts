@@ -102,3 +102,6 @@ export function occurrenceOnOrAfter(
   }
   return date;
 }
+
+/** Most transactions one recurring rule creates at a time. */
+export const MAX_CATCH_UP = 100;

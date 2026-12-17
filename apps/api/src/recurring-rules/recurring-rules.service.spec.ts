@@ -27,12 +27,18 @@ const stored = (fields: object = {}) =>
   });
 
 describe('RecurringRulesService', () => {
+  let saved: unknown;
   const model = Object.assign(
-    jest.fn((fields: Record<string, unknown>) => saving(fields)),
+    jest.fn((fields: Record<string, unknown>) => (saved = saving(fields))),
     { findOne: jest.fn(), find: jest.fn() },
   );
   const entries = { resolve: jest.fn() };
-  const service = new RecurringRulesService(model as never, entries as never);
+  const processor = { processRule: jest.fn() };
+  const service = new RecurringRulesService(
+    model as never,
+    entries as never,
+    processor as never,
+  );
   const found = (doc: unknown) =>
     model.findOne.mockReturnValue({ exec: () => Promise.resolve(doc) });
 
@@ -42,6 +48,9 @@ describe('RecurringRulesService', () => {
     entries.resolve.mockImplementation((_: string, entry: object) =>
       Promise.resolve({ entry, currency: 'GTQ' }),
     );
+    processor.processRule.mockResolvedValue(0);
+    // reading back after charging returns what was just saved
+    model.findOne.mockReturnValue({ exec: () => Promise.resolve(saved) });
   });
   afterEach(() => jest.useRealTimers());
 
@@ -59,6 +68,51 @@ describe('RecurringRulesService', () => {
 
     expect(rule.nextDueDate).toEqual(day('2026-01-31'));
     expect(entries.resolve).toHaveBeenCalledWith('user-1', template);
+  });
+
+  it('creates what is due at once and returns the rule as that left it', async () => {
+    const charged = stored({ nextDueDate: day('2026-12-31') });
+    found(charged);
+
+    await expect(create()).resolves.toBe(charged);
+    expect(processor.processRule).toHaveBeenCalledWith(saved);
+  });
+
+  it('keeps the rule when creating what is due fails', async () => {
+    processor.processRule.mockRejectedValue(new Error('boom'));
+
+    const rule = await create();
+
+    expect(rule.nextDueDate).toEqual(day('2026-01-31'));
+  });
+
+  it('moves past the paused period before charging anything', async () => {
+    const rule = stored({ isActive: false });
+    found(rule);
+    const save = jest.spyOn(rule, 'save');
+    let dueWhenCharged: unknown;
+    let savesBefore = 0;
+    processor.processRule.mockImplementation(() => {
+      dueWhenCharged = rule.nextDueDate;
+      savesBefore = save.mock.calls.length;
+      return Promise.resolve(0);
+    });
+
+    await service.update('id', 'user-1', { isActive: true });
+
+    expect(dueWhenCharged).toEqual(day('2026-12-31'));
+    expect(savesBefore).toBe(1);
+  });
+
+  it('charges on resuming, not on other changes', async () => {
+    found(stored());
+    await service.update('id', 'user-1', { description: 'New' });
+    await service.update('id', 'user-1', { isActive: false });
+    expect(processor.processRule).not.toHaveBeenCalled();
+
+    found(stored({ isActive: false }));
+    await service.update('id', 'user-1', { isActive: true });
+    expect(processor.processRule).toHaveBeenCalledTimes(1);
   });
 
   it('rejects an end before the start', async () => {

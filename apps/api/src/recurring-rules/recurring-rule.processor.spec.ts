@@ -1,9 +1,7 @@
+import { MAX_CATCH_UP } from '@finance-tracker/finance-utils';
 import { calendarDayEnd } from '@finance-tracker/finance-utils';
 import { Logger } from '@nestjs/common';
-import {
-  MAX_CATCH_UP,
-  RecurringRuleProcessor,
-} from './recurring-rule.processor';
+import { RecurringRuleProcessor } from './recurring-rule.processor';
 
 const day = (date: string) => new Date(date);
 const rule = (fields: object = {}) => ({

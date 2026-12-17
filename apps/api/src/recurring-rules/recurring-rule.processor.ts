@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   calendarDayEnd,
+  MAX_CATCH_UP,
   occurrenceOnOrAfter,
 } from '@finance-tracker/finance-utils';
 import { Model } from 'mongoose';
@@ -16,9 +17,6 @@ import {
   RecurringRule,
   RecurringRuleDocument,
 } from './schemas/recurring-rule.schema';
-
-/** Most transactions one rule creates in a run; the rest wait for the next. */
-export const MAX_CATCH_UP = 100;
 
 const isDuplicateKey = (error: unknown): boolean =>
   (error as { code?: unknown } | null)?.code === 11000;
@@ -70,7 +68,8 @@ export class RecurringRuleProcessor {
     return created;
   }
 
-  private async processRule(rule: RecurringRuleDocument): Promise<number> {
+  /** Creates what one rule has due; also run when a rule is created or resumed. */
+  async processRule(rule: RecurringRuleDocument): Promise<number> {
     if (!(await this.usersService.findById(rule.userId))) return 0;
 
     const ruleId = String(rule._id);
