@@ -35,8 +35,8 @@ The web gets an /accounts screen on top of the existing `/accounts` API, so real
 
 <!-- How to show it is done: tests, commands or criteria someone can observe. -->
 
-- [ ] lint, type-check, test, build and web E2E pass on Node 24
-- [ ] Create, edit, archive, restore and delete work against a real API
+- [x] lint, type-check, test, build and web E2E pass on Node 24
+- [x] Create, edit, archive, restore and delete work against a real API
 - [ ] Looks right in light, dark and mobile width (Daniel: no screenshots without permission)
 
 ## Open questions
@@ -49,6 +49,6 @@ The web gets an /accounts screen on top of the existing `/accounts` API, so real
 
 <!-- What has to outlive the spec. `engkit spec close` does not delete it while a box is unticked. -->
 
-- [ ] New decisions are in an ADR (`engkit new adr`).
-- [ ] Changes to components or boundaries are in the current design.
-- [ ] Questions still open are in the pending items (`engkit new pendiente`).
+- [x] New decisions are in an ADR (`engkit new adr`).
+- [x] Changes to components or boundaries are in the current design.
+- [x] Questions still open are in the pending items (`engkit new pendiente`).

@@ -102,6 +102,8 @@ export function AccountForm({
           </label>
           <input
             id={id('name')}
+            // opened from the Edit button, which unmounts
+            autoFocus={Boolean(account)}
             value={values.name}
             onChange={(e) => set('name')(e.target.value)}
             maxLength={60}
@@ -118,9 +120,15 @@ export function AccountForm({
           <select
             id={id('type')}
             value={values.type}
-            onChange={(e) =>
-              setValues((previous) => withType(previous, e.target.value as AccountType))
-            }
+            onChange={(e) => {
+              const type = e.target.value as AccountType;
+              // a new account has no stored money: what was typed stays as typed
+              setValues((previous) =>
+                account
+                  ? withType({ ...previous, currency: current.currency }, type)
+                  : { ...previous, type },
+              );
+            }}
             className={FIELD}
           >
             {ACCOUNT_TYPES.map((type) => (

@@ -10,7 +10,10 @@ import {
   type CreateAccountInput,
   type UpdateAccountInput,
 } from '../api/accounts';
-import { sessionIdentity } from '../session-identity';
+import {
+  keepPreviousDataForIdentity,
+  sessionIdentity,
+} from '../session-identity';
 
 const ACCOUNTS_KEY = ['accounts'] as const;
 
@@ -23,6 +26,8 @@ export function useAccounts(includeArchived: boolean) {
     queryKey: [...ACCOUNTS_KEY, identity, includeArchived],
     queryFn: () => fetchAccounts(includeArchived, token),
     enabled: Boolean(token),
+    // toggling "archived" must not unmount the list and an open editor
+    placeholderData: keepPreviousDataForIdentity(identity),
   });
 }
 
@@ -34,9 +39,8 @@ function useAccountMutation<TVariables>(
 
   return useMutation({
     mutationFn: (variables: TVariables) => run(variables, session?.accessToken),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
-    },
+    // awaited: the editor must not reopen with the values from before the save
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY }),
   });
 }
 

@@ -43,18 +43,25 @@ export function toFormValues(account: IAccountWithBalance): AccountFormValues {
   };
 }
 
-/** Changes the type keeping the money: crossing to or from a card flips the sign shown. */
+/**
+ * For an account being edited: changes the type keeping the stored money, so
+ * crossing to or from a card flips the sign shown.
+ */
 export function withType(
   values: AccountFormValues,
   type: AccountType,
 ): AccountFormValues {
-  const flip = isCard(values.type) !== isCard(type) && Number(values.balance);
+  const balance = parseBalance(values.balance, values.currency);
+  const flip =
+    isCard(values.type) !== isCard(type) &&
+    'amountMinor' in balance &&
+    balance.amountMinor !== 0;
   if (!flip) return { ...values, type };
   const text = values.balance.trim();
   return {
     ...values,
     type,
-    balance: text.startsWith('-') ? text.slice(1) : `-${text}`,
+    balance: text.startsWith('-') ? text.slice(1).trim() : `-${text}`,
   };
 }
 

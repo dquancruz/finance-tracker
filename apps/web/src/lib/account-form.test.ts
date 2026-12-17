@@ -105,6 +105,20 @@ describe('toUpdateInput', () => {
   });
 });
 
+describe('toUpdateInput errors and trimming', () => {
+  it('reports a bad amount and trims the institution', () => {
+    expect(toUpdateInput({ ...card, creditLimit: 'x' })).toEqual({
+      error: expect.stringMatching(/valid amount/),
+    });
+    expect(toUpdateInput({ ...values, institution: ' BI ' })).toMatchObject({
+      input: { institution: 'BI' },
+    });
+    expect(toCreateInput({ ...values, institution: ' BI ' })).toMatchObject({
+      input: { institution: 'BI' },
+    });
+  });
+});
+
 describe('editing', () => {
   it('shows what a card owes as positive and round-trips', () => {
     const form = toFormValues(account({ creditLimitMinor: 500000 }));
@@ -120,6 +134,11 @@ describe('editing', () => {
     expect(withType(asCash, 'credit_card').balance).toBe('250');
     expect(withType(values, 'savings').balance).toBe('1500.50');
     expect(withType({ ...card, balance: '0.00' }, 'cash').balance).toBe('0.00');
+    const spaced = withType({ ...values, balance: '- 5' }, 'credit_card');
+    expect(spaced.balance).toBe('5');
+    expect(toCreateInput(spaced)).toMatchObject({
+      input: { openingBalanceMinor: -500 },
+    });
   });
 });
 
@@ -135,6 +154,15 @@ describe('balanceView', () => {
       label: 'In your favor',
       negative: false,
     });
+  });
+
+  it('handles a card over its limit, at zero and without a limit', () => {
+    expect(
+      balanceView(account({ creditLimitMinor: 10000 })).available,
+    ).toBe(formatCurrency(-15000, 'GTQ'));
+    const zero = balanceView(account({ balanceMinor: 0 }));
+    expect(zero).toMatchObject({ label: 'Owed', negative: false });
+    expect(zero).not.toHaveProperty('available');
   });
 
   it('keeps the sign and the currency of other accounts', () => {

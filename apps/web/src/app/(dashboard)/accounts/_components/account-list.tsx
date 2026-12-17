@@ -1,7 +1,7 @@
 'use client';
 
 import type { IAccountWithBalance } from '@finance-tracker/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ACCOUNT_TYPE_LABELS, balanceView } from '@/lib/account-form';
 import { ApiError } from '@/lib/api-client';
 import { useDeleteAccount, useUpdateAccount } from '@/lib/hooks/use-accounts';
@@ -32,7 +32,15 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
   const deleteAccount = useDeleteAccount();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   const archived = Boolean(account.archivedAt);
+
+  // closing the editor unmounts the focused control: go back to where it started
+  useEffect(() => {
+    if (wasEditing.current && !editing) editButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
   const balance = balanceView(account);
   const busy = updateAccount.isPending || deleteAccount.isPending;
 
@@ -101,6 +109,7 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
 
       <div className="mt-2 flex flex-wrap gap-2">
         <button
+          ref={editButton}
           type="button"
           onClick={() => setEditing(true)}
           aria-label={`Edit ${account.name}`}
