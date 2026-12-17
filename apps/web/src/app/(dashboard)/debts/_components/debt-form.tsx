@@ -219,7 +219,11 @@ export function DebtForm({
             : `${overdue} installments are already past due.`}
           <button
             type="button"
-            onClick={() => set('paidInstallments')(String(overdue))}
+            onClick={() => {
+              set('paidInstallments')(String(overdue));
+              // this button goes away
+              document.getElementById(id('paidInstallments'))?.focus();
+            }}
             className="min-h-11 rounded-md px-3 font-medium text-teal-600 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-teal-400"
           >
             Mark {overdue} as paid

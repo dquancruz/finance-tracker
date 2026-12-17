@@ -59,9 +59,12 @@ describe('DebtsService', () => {
   );
   const accounts = { findOne: jest.fn() };
   const saveTransaction = jest.fn();
-  const transactions = jest.fn((fields: object) => ({
-    save: () => saveTransaction(fields) as Promise<object>,
-  }));
+  const transactions = Object.assign(
+    jest.fn((fields: object) => ({
+      save: () => saveTransaction(fields) as Promise<object>,
+    })),
+    { updateMany: jest.fn() },
+  );
   const entries = { resolve: jest.fn() };
   const service = new DebtsService(
     debts as never,
@@ -79,6 +82,7 @@ describe('DebtsService', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: day('2026-12-02T18:00:00Z') });
     jest.clearAllMocks();
+    transactions.updateMany.mockReturnValue(exec({}));
     debts.updateOne.mockReturnValue(exec({ matchedCount: 1 }));
     saveTransaction.mockImplementation((t: object) => Promise.resolve(t));
     entries.resolve.mockImplementation((_: string, entry: object) =>
@@ -245,6 +249,11 @@ describe('DebtsService', () => {
     const debt = await service.softDelete('d', 'user-1');
 
     expect(debt.deletedAt).toBeInstanceOf(Date);
+    // its payments stay, no longer tied to it
+    expect(transactions.updateMany).toHaveBeenCalledWith(
+      { userId: 'user-1', debtId: 'd' },
+      { $unset: { debtId: 1 } },
+    );
   });
 
   describe('update', () => {

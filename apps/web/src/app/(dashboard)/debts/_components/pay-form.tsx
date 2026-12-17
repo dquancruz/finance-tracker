@@ -35,10 +35,12 @@ export function PayForm({
   const pay = usePayDebt();
   const options = usableAccounts(accounts);
   const [values, setValues] = useState({
+    // an archived card is not replaced on the quiet: the person chooses
     accountId:
-      options.find((a) => a._id === debt.accountId)?._id ??
-      options.find((a) => a.currency === debt.currency)?._id ??
-      '',
+      (debt.accountId
+        ? options.find((a) => a._id === debt.accountId)
+        : options.find((a) => a.currency === debt.currency)
+      )?._id ?? '',
     // `null` while untouched: it follows the account
     amount: null as string | null,
     date: todayInputValue(),

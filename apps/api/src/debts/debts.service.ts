@@ -236,7 +236,12 @@ export class DebtsService {
   async softDelete(id: string, userId: string): Promise<DebtDocument> {
     const debt = await this.findOwned(id, userId);
     debt.deletedAt = new Date();
-    return debt.save();
+    const deleted = await debt.save();
+    // With no debt to reopen, its payments become ordinary expenses
+    await this.transactionModel
+      .updateMany({ userId, debtId: id }, { $unset: { debtId: 1 } })
+      .exec();
+    return deleted;
   }
 
   /**

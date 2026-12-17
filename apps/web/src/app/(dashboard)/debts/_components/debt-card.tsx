@@ -5,7 +5,7 @@ import type {
   ICategory,
   IDebt,
 } from '@finance-tracker/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ACTION_DANGER,
   ACTION_PLAIN,
@@ -42,9 +42,7 @@ export function DebtCard({
   const {
     editing,
     setEditing,
-    error: editError,
     editButton,
-    run: runEdit,
   } = useRow();
   const {
     editing: paying,
@@ -54,11 +52,14 @@ export function DebtCard({
     run: runPayment,
   } = useRow();
   const [open, setOpen] = useState(false);
+  // the installment being paid: it must not move to the next one while saving
+  const [payingNumber, setPayingNumber] = useState<number>();
+  const scheduleButton = useRef<HTMLButtonElement>(null);
   const { paid, total, next, outstandingMinor } = debtProgress(debt);
+  const payingRow = debt.schedule.find((row) => row.n === payingNumber);
   const card = accounts.find((account) => account._id === debt.accountId);
   const money = (minor: number) => formatCurrency(minor, debt.currency);
   const busy = markPaid.isPending || unmark.isPending || remove.isPending;
-  const error = editError ?? payError;
 
   function handleDelete() {
     if (
@@ -68,7 +69,7 @@ export function DebtCard({
     ) {
       return;
     }
-    void runEdit(async () => {
+    void runPayment(async () => {
       await remove.mutateAsync(debt._id);
       onDeleted();
     });
@@ -123,7 +124,10 @@ export function DebtCard({
             ref={payButton}
             type="button"
             disabled={busy}
-            onClick={() => setPaying(true)}
+            onClick={() => {
+              setPayingNumber(next.n);
+              setPaying(true);
+            }}
             aria-label={`Pay ${debt.name}`}
             className={ACTION_PRIMARY}
           >
@@ -135,24 +139,27 @@ export function DebtCard({
             type="button"
             disabled={busy}
             onClick={() =>
-              void runPayment(() =>
-                markPaid.mutateAsync({
+              void runPayment(async () => {
+                await markPaid.mutateAsync({
                   id: debt._id,
                   input: { installment: next.n, paidExternally: true },
-                }),
-              )
+                });
+                // on the last one this button goes away
+                scheduleButton.current?.focus();
+              })
             }
-            aria-label={`Mark installment ${next.n} of ${debt.name} paid without an expense`}
+            aria-label={`Mark #${next.n} paid (no expense), ${debt.name}`}
             className={ACTION_PLAIN}
           >
             Mark #{next.n} paid (no expense)
           </button>
         )}
         <button
+          ref={scheduleButton}
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          aria-label={`Schedule of ${debt.name}`}
+          aria-label={`${open ? 'Hide' : 'Show'} schedule of ${debt.name}`}
           className={ACTION_PLAIN}
         >
           {open ? 'Hide schedule' : 'Show schedule'}
@@ -176,18 +183,16 @@ export function DebtCard({
           Delete
         </button>
       </div>
-      {error && (
+      {payError && (
         <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
-          {error}
+          {payError}
         </p>
       )}
 
-      {next && paying && (
+      {paying && payingRow && (
         <PayForm
-          // another installment starts a clean form
-          key={next.n}
           debt={debt}
-          row={next}
+          row={payingRow}
           accounts={accounts}
           categories={categories}
           onClose={() => setPaying(false)}
@@ -202,9 +207,10 @@ export function DebtCard({
           today={todayInputValue()}
           busy={busy}
           onUnmark={(installment) =>
-            void runPayment(() =>
-              unmark.mutateAsync({ id: debt._id, installment }),
-            )
+            void runPayment(async () => {
+              await unmark.mutateAsync({ id: debt._id, installment });
+              scheduleButton.current?.focus();
+            })
           }
         />
       )}
