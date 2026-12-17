@@ -550,6 +550,20 @@ describe('DebtsService', () => {
       ]);
     });
 
+    it('closes the debt when the last one is marked, on the date sent', async () => {
+      found(stored({ schedule: [row(1, { paidAt: new Date() }), row(2)] }));
+
+      await service.pay('d', 'user-1', {
+        paidExternally: true,
+        date: '2026-11-25',
+      });
+
+      expect(debts.updateOne).toHaveBeenLastCalledWith(
+        expect.objectContaining({ closedAt: { $exists: false } }),
+        { $set: { closedAt: day('2026-11-25') } },
+      );
+    });
+
     it.each([
       ['an account', { accountId: 'card' }],
       ['an amount', { amountMinor: 5 }],

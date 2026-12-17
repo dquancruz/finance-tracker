@@ -80,6 +80,20 @@ describe('a new debt', () => {
     expect(built).not.toHaveProperty('input.paidInstallments');
   });
 
+  it('reads amounts in the currency of the card, not the one picked', () => {
+    const yen = { ...card, currency: 'JPY' };
+    const built = toDebtInput(
+      {
+        ...withKind(loan, 'card_installment'),
+        accountId: 'visa',
+        currency: 'GTQ',
+      },
+      [yen],
+    );
+
+    expect(built).toMatchObject({ input: { principalMinor: 100000 } });
+  });
+
   it.each([
     { name: ' ' },
     { principal: '0' },
@@ -101,6 +115,26 @@ describe('editing', () => {
     interestType: 'compound',
     interestRate: 0.12,
   } as IDebt;
+
+  it('rejects an empty name or rate, and sends no rate without interest', () => {
+    const values = debtEditValues(debt);
+
+    expect(toDebtUpdate({ ...values, name: ' ' }, debt)).toHaveProperty(
+      'error',
+    );
+    expect(toDebtUpdate({ ...values, rate: '' }, debt)).toHaveProperty('error');
+    expect(
+      toDebtUpdate({ ...values, interestType: 'none' }, debt),
+    ).not.toHaveProperty('input.interestRate');
+  });
+
+  it('keeps a stored rate with more digits than the input shows', () => {
+    const precise = { ...debt, interestRate: 0.123456789012 };
+
+    expect(toDebtUpdate(debtEditValues(precise), precise)).toMatchObject({
+      input: { interestRate: 0.123456789012 },
+    });
+  });
 
   it('sends the stored rate untouched and clears an emptied lender', () => {
     expect(

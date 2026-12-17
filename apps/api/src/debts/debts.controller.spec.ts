@@ -33,6 +33,7 @@ describe('DebtsController', () => {
     update: ok(),
     softDelete: ok(),
     pay: ok(),
+    unpay: ok(),
   };
   const summary = { summarize: ok() };
   const calls = () =>
@@ -89,6 +90,7 @@ describe('DebtsController', () => {
     ['get', `/debts/${ID}`],
     ['post', '/debts'],
     ['post', `/debts/${ID}/pay`],
+    ['post', `/debts/${ID}/unpay`],
     ['patch', `/debts/${ID}`],
     ['delete', `/debts/${ID}`],
   ] as Array<[Verb, string]>)('%s %s needs a token', async (verb, url) => {
@@ -102,6 +104,9 @@ describe('DebtsController', () => {
     await send('get', `/debts/${ID}`).expect(200);
     await send('post', '/debts').send(debt).expect(201);
     await send('post', `/debts/${ID}/pay`).send({}).expect(201);
+    await send('post', `/debts/${ID}/unpay`)
+      .send({ installment: 1 })
+      .expect(201);
     await send('patch', `/debts/${ID}`).send({}).expect(200);
     await send('delete', `/debts/${ID}`).expect(200);
 
@@ -110,6 +115,9 @@ describe('DebtsController', () => {
     expect(service.findOneForUser).toHaveBeenCalledWith(ID, 'user-1');
     expect(service.create).toHaveBeenCalledWith('user-1', expect.anything());
     expect(service.pay).toHaveBeenCalledWith(ID, 'user-1', {});
+    expect(service.unpay).toHaveBeenCalledWith(ID, 'user-1', {
+      installment: 1,
+    });
     expect(service.update).toHaveBeenCalledWith(ID, 'user-1', {});
     expect(service.softDelete).toHaveBeenCalledWith(ID, 'user-1');
   });
@@ -127,6 +135,13 @@ describe('DebtsController', () => {
     ['post', `/debts/${ID}/pay`, { amountMinor: 1.5 }],
     ['post', `/debts/${ID}/pay`, { installment: 0 }],
     ['post', `/debts/${ID}/pay`, { accountId: 'x' }],
+    ['post', `/debts/${ID}/pay`, { paidExternally: 'false' }],
+    ['post', '/debts', { ...debt, paidInstallments: -1 }],
+    ['post', '/debts', { ...debt, paidInstallments: 1.5 }],
+    ['post', `/debts/${ID}/unpay`, {}],
+    ['post', `/debts/${ID}/unpay`, { installment: 0 }],
+    ['post', `/debts/${ID}/unpay`, { installment: 1.5 }],
+    ['post', `/debts/${ID}/unpay`, { installment: 1, userId: 'x' }],
   ] as Array<[Verb, string, object]>)(
     '%s %s rejects %j',
     async (verb, url, body) => {
