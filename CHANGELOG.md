@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.0] - 2026-12-17
+
+- feat(api,web): registro restringido con ALLOWED_EMAILS (#82)
+
+
 ## [0.14.3] - 2026-12-17
 
 - chore(deps-dev): bump globals from 17.11.0 to 17.15.0 (#79)
