@@ -1,8 +1,9 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
-import { isApiAuthResponse, type ApiAuthResponse } from "./api-auth-response";
+import { isApiAuthResponse } from "./api-auth-response";
 import { assertProductionAuthSecret } from "./auth-secret";
+import { exchangeGoogleToken, googleSignInFailure } from "./google-exchange";
 
 assertProductionAuthSecret(
   process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
@@ -19,24 +20,6 @@ declare module "next-auth" {
   interface User {
     accessToken?: string;
   }
-}
-
-async function exchangeGoogleToken(idToken: string): Promise<ApiAuthResponse> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-  if (!apiUrl) throw new Error("NEXT_PUBLIC_API_URL is not configured");
-
-  const response = await fetch(`${apiUrl}/auth/google`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken }),
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("Google API identity exchange failed");
-  const body: unknown = await response.json();
-  if (!isApiAuthResponse(body)) {
-    throw new Error("Google API identity exchange returned an invalid user");
-  }
-  return body;
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -92,8 +75,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         user.id = data.user.id;
         user.accessToken = data.user.accessToken;
         return true;
-      } catch {
-        return false;
+      } catch (error) {
+        return googleSignInFailure(error);
       }
     },
     async jwt({ token, user }) {

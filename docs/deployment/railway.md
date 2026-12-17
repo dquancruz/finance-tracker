@@ -90,6 +90,7 @@ anywhere:
 | `MONGODB_URI` | Atlas SRV connection string | See §4 for network-access considerations |
 | `JWT_SECRET` | Signs/verifies API JWTs (`auth`, `realtime` gateway handshake) | Same secret already used by `AuthModule` and the new `RealtimeModule` (`apps/api/src/realtime/realtime.module.ts`) — Socket.io auth reuses it, no new secret needed |
 | `PORT` | HTTP port | Railway injects this automatically; do **not** hardcode it — `main.ts` reads it and falls back to 3001 |
+| `ALLOWED_EMAILS` | Who may register or sign in with Google | Comma separated, case does not matter. **Set it in production**: without it anyone with the URL can create an account. A rejected email gets a 403 and a message in the web. An empty or malformed value stops the boot. It does not affect password sign-in of accounts that already exist, nor sessions already issued. It does not verify email ownership, so register your own accounts right after the first deploy |
 | `GOOGLE_CLIENT_ID` | Audience for verifying Google ID tokens | Required for Google sign-in; same client ID as the web service |
 | `TZ` | Whose calendar decides what "today" and "this month" are | Set `America/Guatemala`. Unset means UTC, where the month changes at 18:00 Guatemala time on its last day. Stored dates do not depend on it |
 

@@ -1,7 +1,13 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { UserRole } from '@finance-tracker/shared';
 import * as argon2 from 'argon2';
+import { parseAllowedEmails } from '../config/allowed-emails';
 import { UsersService } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
 import type { VerifiedGoogleIdentity } from './google-identity.service';
@@ -19,6 +25,7 @@ export class AuthService {
   constructor(
     private usersService: UsersService,
     private jwtService: JwtService,
+    private config: ConfigService,
   ) {}
 
   async validateUser(email: string, password: string) {
@@ -32,6 +39,8 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
     const email = dto.email.toLowerCase().trim();
+    // before the lookup, so a rejected address learns nothing about accounts
+    this.assertEmailAllowed(email);
     const existing = await this.usersService.findByEmail(email);
     if (existing) throw new ConflictException('Email already registered');
     const passwordHash = await argon2.hash(dto.password);
@@ -49,8 +58,20 @@ export class AuthService {
   }
 
   async loginWithGoogle(identity: VerifiedGoogleIdentity) {
+    this.assertEmailAllowed(identity.email);
     const user = await this.usersService.findOrCreateGoogleUser(identity);
     return this.buildAuthResponse(user);
+  }
+
+  private assertEmailAllowed(email: string): void {
+    const allowed = parseAllowedEmails(
+      this.config.get<string>('ALLOWED_EMAILS'),
+    );
+    if (allowed && !allowed.includes(email.toLowerCase().trim())) {
+      throw new ForbiddenException(
+        'This email is not allowed to access this app.',
+      );
+    }
   }
 
   // Shaped as `{ user: { ...accessToken } }` to match what the web app's

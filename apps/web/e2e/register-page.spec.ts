@@ -45,4 +45,23 @@ test.describe('register page', () => {
     await page.getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/login$/);
   });
+
+  test('shows the API message when the email is not allowed', async ({
+    page,
+  }) => {
+    const message = 'This email is not allowed to access this app.';
+    await page.route('**/auth/register', (route) =>
+      route.fulfill({
+        status: 403,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { message },
+      }),
+    );
+    await page.getByLabel('Full name').fill('Jane Smith');
+    await page.getByLabel('Email').fill('jane@example.com');
+    await page.getByLabel('Password').fill('password12');
+    await page.getByRole('button', { name: 'Create account' }).click();
+
+    await expect(page.getByText(message)).toBeVisible();
+  });
 });

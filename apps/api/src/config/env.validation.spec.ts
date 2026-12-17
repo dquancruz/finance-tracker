@@ -121,4 +121,22 @@ describe('env.validation', () => {
       validate({ ...validBaseEnv, ADMIN_PASSWORD: 'password12' }),
     ).toThrow(/ADMIN_EMAIL is required/);
   });
+
+  it('accepts a list of emails in ALLOWED_EMAILS', () => {
+    const result = validate({
+      ...validBaseEnv,
+      ALLOWED_EMAILS: 'a@example.com, B@Example.com,',
+    });
+
+    expect(result.ALLOWED_EMAILS).toBe('a@example.com, B@Example.com,');
+  });
+
+  it.each(['', ' , ', 'not-an-email', 'a@example.com;b@example.com'])(
+    'refuses to start with ALLOWED_EMAILS=%j',
+    (value) => {
+      expect(() =>
+        validate({ ...validBaseEnv, ALLOWED_EMAILS: value }),
+      ).toThrow(/ALLOWED_EMAILS/);
+    },
+  );
 });
