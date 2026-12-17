@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   debtProgress,
   installmentStatus,
+  isDue,
   scheduleDifference,
 } from './debt-view';
 import { formatCurrency } from './format';
@@ -48,6 +49,14 @@ describe('installmentStatus', () => {
         '2027-01-01',
       ),
     ).toBe('Paid outside the app');
+  });
+});
+
+describe('isDue', () => {
+  it('is true from the due date on', () => {
+    expect(isDue(row({}), '2026-12-14')).toBe(false);
+    expect(isDue(row({}), '2026-12-15')).toBe(true);
+    expect(isDue(row({}), '2026-12-16')).toBe(true);
   });
 });
 

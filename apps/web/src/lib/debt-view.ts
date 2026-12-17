@@ -20,6 +20,11 @@ export function installmentStatus(row: IDebtInstallment, today: string) {
     : 'Pending';
 }
 
+/** Whether its date has come: `today` is `YYYY-MM-DD`. */
+export function isDue(row: IDebtInstallment, today: string): boolean {
+  return new Date(row.dueDate).toISOString().slice(0, 10) <= today;
+}
+
 /** How a payment differed from the table, e.g. insurance the bank adds. */
 export function scheduleDifference(
   row: IDebtInstallment,

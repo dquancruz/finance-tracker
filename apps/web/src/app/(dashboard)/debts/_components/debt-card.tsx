@@ -12,7 +12,7 @@ import {
   ACTION_PRIMARY,
 } from '@/components/list-styles';
 import { KIND_LABELS } from '@/lib/debt-form';
-import { debtProgress } from '@/lib/debt-view';
+import { debtProgress, isDue } from '@/lib/debt-view';
 import { formatCurrency, formatDate, todayInputValue } from '@/lib/format';
 import {
   useDeleteDebt,
@@ -60,6 +60,17 @@ export function DebtCard({
   const card = accounts.find((account) => account._id === debt.accountId);
   const money = (minor: number) => formatCurrency(minor, debt.currency);
   const busy = markPaid.isPending || unmark.isPending || remove.isPending;
+
+  function mark(installment: number) {
+    void runPayment(async () => {
+      await markPaid.mutateAsync({
+        id: debt._id,
+        input: { installment, paidExternally: true },
+      });
+      // the button that was pressed goes away
+      scheduleButton.current?.focus();
+    });
+  }
 
   function handleDelete() {
     if (
@@ -134,20 +145,12 @@ export function DebtCard({
             Pay
           </button>
         )}
-        {next && (
+        {/* a later one only from the table, not to skip its expense */}
+        {next && isDue(next, todayInputValue()) && (
           <button
             type="button"
             disabled={busy}
-            onClick={() =>
-              void runPayment(async () => {
-                await markPaid.mutateAsync({
-                  id: debt._id,
-                  input: { installment: next.n, paidExternally: true },
-                });
-                // on the last one this button goes away
-                scheduleButton.current?.focus();
-              })
-            }
+            onClick={() => mark(next.n)}
             aria-label={`Mark #${next.n} paid (no expense), ${debt.name}`}
             className={ACTION_PLAIN}
           >
@@ -199,6 +202,11 @@ export function DebtCard({
         />
       )}
 
+      {open && next && (
+        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+          “Mark paid” records no expense.
+        </p>
+      )}
       {open && (
         <ScheduleTable
           label={`Installments of ${debt.name}`}
@@ -206,6 +214,7 @@ export function DebtCard({
           currency={debt.currency}
           today={todayInputValue()}
           busy={busy}
+          onMark={mark}
           onUnmark={(installment) =>
             void runPayment(async () => {
               await unmark.mutateAsync({ id: debt._id, installment });
