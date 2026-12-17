@@ -165,6 +165,8 @@ service (config file `railway.web.json`):
 - `AUTH_TRUST_HOST` → `true` (without it NextAuth rejects requests with
   `UntrustedHost` outside Vercel)
 - `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- `INTERNAL_API_SECRET` → the same value as on the API (server only, see §8).
+  Use the `https://` API URL above, since the secret travels to it
 
 The `NEXT_PUBLIC_*` values are inlined at build time, so changing them requires
 a rebuild (see the build `ARG`s in `apps/web/Dockerfile`).
@@ -202,6 +204,11 @@ done; echo
 
 Expect `401` five times and then `429`. Seven `401` means the edge passes the
 header through, and the limit can be dodged by forging it.
+
+That only checks direct calls. A missing or different secret on the web service
+fails silently, so also check the web path: enter a wrong password seven times
+in the web from your home network, then sign in from another one (mobile data).
+The second sign-in must work.
 
 ## 9. Open items
 

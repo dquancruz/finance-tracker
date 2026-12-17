@@ -71,4 +71,30 @@ describe('ClientThrottlerGuard', () => {
     await login({ 'x-real-ip': '203.0.113.1' }).expect(429);
     await login({ 'x-real-ip': '203.0.113.2' }).expect(201);
   });
+
+  // production: the web server's own x-real-ip arrives next to the forwarded IP
+  it('prefers the forwarded IP over x-real-ip on Railway', async () => {
+    process.env['RAILWAY_ENVIRONMENT_NAME'] = 'production';
+    const viaWeb = (ip: string) => fromWeb(ip).set('x-real-ip', '198.51.100.1');
+
+    await viaWeb('203.0.113.1').expect(201);
+    await viaWeb('203.0.113.1').expect(201);
+    await viaWeb('203.0.113.1').expect(429);
+    await viaWeb('203.0.113.2').expect(201);
+  });
+
+  it('counts an IPv6 /64 as one client', async () => {
+    await fromWeb('2001:db8:1:1::1').expect(201);
+    await fromWeb('2001:db8:1:1::2').expect(201);
+    await fromWeb('2001:db8:1:1:ffff::3').expect(429);
+    await fromWeb('2001:db8:1:2::1').expect(201);
+  });
+
+  it('falls back when the forwarded or real IP is not an address', async () => {
+    process.env['RAILWAY_ENVIRONMENT_NAME'] = 'production';
+
+    await fromWeb('abc').expect(201);
+    await fromWeb('203.0.113.1, 203.0.113.2').expect(201);
+    await login({ 'x-real-ip': 'nonsense' }).expect(429);
+  });
 });
