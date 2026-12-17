@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.3] - 2026-12-17
+
+- chore(deps-dev): bump globals from 17.11.0 to 17.15.0 (#79)
+
+
 ## [0.14.2] - 2026-12-17
 
 - chore(deps-dev): bump tailwindcss from 4.3.3 to 4.3.5 (#78)
