@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.0] - 2026-12-17
+
+- feat(api,web): pantalla de deudas (#91)
+
+
 ## [0.17.0] - 2026-12-17
 
 - feat(api,web): pantalla de movimientos con recurrentes (#90)
