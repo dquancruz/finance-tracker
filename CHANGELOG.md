@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.16.1] - 2026-12-17
+
+- fix(web): detalles de la pantalla de cuentas (#89)
+
+
 ## [0.16.0] - 2026-12-17
 
 - feat(web): pantalla de cuentas (#84)
