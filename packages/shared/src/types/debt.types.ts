@@ -14,6 +14,10 @@ export interface IDebtInstallment {
   paidAt?: Date;
   /** The expense that paid it. */
   transactionId?: string;
+  /** Paid before or outside the app: no expense was created. */
+  paidExternally?: boolean;
+  /** What that expense was, when it is in the debt's currency. */
+  paidMinor?: number;
 }
 
 /** Every `*Minor` field is in the minor units of `currency`. */
