@@ -65,19 +65,24 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
   if (editing) {
     return (
       <li>
-        <AccountForm account={account} onDone={() => setEditing(false)} />
+        <AccountForm
+          account={account}
+          autoFocus
+          onDone={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
       </li>
     );
   }
 
   return (
     <li className="rounded-lg border border-zinc-200 bg-surface px-4 py-3 dark:border-zinc-800">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0">
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">
             {account.name}
           </p>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="break-words text-xs text-zinc-500 dark:text-zinc-400">
             {[
               ACCOUNT_TYPE_LABELS[account.type],
               account.institution,
@@ -88,7 +93,7 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
               .join(' · ')}
           </p>
         </div>
-        <div className="text-right tabular-nums">
+        <div className="shrink-0 text-right tabular-nums">
           <p className="text-xs text-zinc-500 dark:text-zinc-400">{balance.label}</p>
           <p
             className={`text-base font-semibold ${
