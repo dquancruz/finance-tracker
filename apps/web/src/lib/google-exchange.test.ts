@@ -33,6 +33,20 @@ describe("exchangeGoogleToken", () => {
     await expect(exchangeGoogleToken("t")).rejects.toThrow(/invalid user/);
   });
 
+  it("passes the client headers on to the API", async () => {
+    respond(403);
+    await expect(
+      exchangeGoogleToken("t", { "x-client-ip": "203.0.113.7" }),
+    ).rejects.toThrow();
+
+    expect(fetch).toHaveBeenCalledWith(
+      "http://api.test/auth/google",
+      expect.objectContaining({
+        headers: expect.objectContaining({ "x-client-ip": "203.0.113.7" }),
+      }),
+    );
+  });
+
   it("tells a refused email apart from other failures", async () => {
     respond(403);
     await expect(exchangeGoogleToken("t")).rejects.toBeInstanceOf(

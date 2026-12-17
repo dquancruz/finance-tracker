@@ -89,6 +89,17 @@ class EnvironmentVariables {
   @IsString()
   ALLOWED_EMAILS?: string;
 
+  /**
+   * Shared with the web server, which then may say which client a sign-in call
+   * is for. Without it, every web sign-in counts against one rate limit.
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(32, {
+    message: 'INTERNAL_API_SECRET must be at least 32 characters long',
+  })
+  INTERNAL_API_SECRET?: string;
+
   /** Optional bootstrap admin — both email and password must be set together. */
   @IsOptional()
   @IsEmail()

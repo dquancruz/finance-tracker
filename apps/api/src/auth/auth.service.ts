@@ -29,9 +29,11 @@ export class AuthService {
   ) {}
 
   async validateUser(email: string, password: string) {
-    const user = await this.usersService.findByEmail(
-      email.toLowerCase().trim(),
-    );
+    const normalized = email.toLowerCase().trim();
+    // also covers accounts created before the list was set; the answer is the
+    // same as for a wrong password
+    if (!this.isEmailAllowed(normalized)) return null;
+    const user = await this.usersService.findByEmail(normalized);
     if (!user || !user.passwordHash) return null;
     const valid = await argon2.verify(user.passwordHash, password);
     return valid ? user : null;
@@ -63,11 +65,15 @@ export class AuthService {
     return this.buildAuthResponse(user);
   }
 
-  private assertEmailAllowed(email: string): void {
+  private isEmailAllowed(email: string): boolean {
     const allowed = parseAllowedEmails(
       this.config.get<string>('ALLOWED_EMAILS'),
     );
-    if (allowed && !allowed.includes(email.toLowerCase().trim())) {
+    return !allowed || allowed.includes(email.toLowerCase().trim());
+  }
+
+  private assertEmailAllowed(email: string): void {
+    if (!this.isEmailAllowed(email)) {
       throw new ForbiddenException(
         'This email is not allowed to access this app.',
       );

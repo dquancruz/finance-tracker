@@ -157,6 +157,19 @@ describe('AuthService', () => {
       await expect(google('OTHER@example.com')).resolves.toBeDefined();
     });
 
+    it('rejects the password of an existing account that is not listed', async () => {
+      usersService.findByEmail.mockResolvedValue(user);
+      (argon2.verify as jest.Mock).mockResolvedValue(true);
+
+      await expect(
+        service.validateUser('intruder@example.com', 'password'),
+      ).resolves.toBeNull();
+      expect(usersService.findByEmail).not.toHaveBeenCalled();
+      await expect(
+        service.validateUser(' PERSON@Example.com ', 'password'),
+      ).resolves.toBe(user);
+    });
+
     it('rejects an unlisted registration without looking the account up', async () => {
       await expect(register('intruder@example.com')).rejects.toThrow(
         new ForbiddenException('This email is not allowed to access this app.'),

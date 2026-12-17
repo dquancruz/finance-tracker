@@ -5,13 +5,14 @@ export class EmailNotAllowedError extends Error {}
 
 export async function exchangeGoogleToken(
   idToken: string,
+  clientHeaders: Record<string, string> = {},
 ): Promise<ApiAuthResponse> {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL;
   if (!apiUrl) throw new Error("NEXT_PUBLIC_API_URL is not configured");
 
   const response = await fetch(`${apiUrl}/auth/google`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...clientHeaders, "Content-Type": "application/json" },
     body: JSON.stringify({ idToken }),
     cache: "no-store",
   });
