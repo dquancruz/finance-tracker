@@ -135,6 +135,47 @@ export function toUpdateInput(
   };
 }
 
+export interface CurrencyTotal {
+  currency: string;
+  amount: string;
+  negative: boolean;
+}
+
+/**
+ * Sum of the active balances of each currency. Balances are signed, so what a
+ * card owes is already subtracted. Currencies are never mixed.
+ */
+export function totalsByCurrency(
+  accounts: IAccountWithBalance[],
+): CurrencyTotal[] {
+  const totals = new Map<string, number>();
+  for (const { archivedAt, currency, balanceMinor } of accounts) {
+    if (archivedAt) continue;
+    totals.set(currency, (totals.get(currency) ?? 0) + balanceMinor);
+  }
+  return [...totals]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, total]) => ({
+      currency,
+      amount: formatCurrency(total, currency),
+      negative: total < 0,
+    }));
+}
+
+/**
+ * Whether the new-account form and the button that opens it are shown. With no
+ * active account the form is always open; nothing shows until they load.
+ */
+export function newAccountForm(
+  accounts: IAccountWithBalance[] | undefined,
+  opened: boolean,
+) {
+  if (!accounts) return { show: false, button: false, cancellable: false };
+  const cancellable = accounts.some((account) => !account.archivedAt);
+  const show = opened || !cancellable;
+  return { show, button: !show, cancellable };
+}
+
 export interface BalanceView {
   label: 'Balance' | 'Owed' | 'In your favor';
   amount: string;

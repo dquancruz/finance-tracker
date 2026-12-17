@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   balanceView,
   toCreateInput,
+  newAccountForm,
   toFormValues,
+  totalsByCurrency,
   toUpdateInput,
   withType,
   type AccountFormValues,
@@ -171,5 +173,59 @@ describe('balanceView', () => {
         account({ type: 'cash', currency: 'USD', balanceMinor: -1234 }),
       ),
     ).toEqual({ label: 'Balance', amount: '-$12.34', negative: true });
+  });
+});
+
+describe('totalsByCurrency', () => {
+  it('subtracts card debt and keeps currencies apart, without archived', () => {
+    expect(
+      totalsByCurrency([
+        account({ type: 'cash', balanceMinor: 10000 }),
+        account({ balanceMinor: -25000 }),
+        account({ type: 'savings', currency: 'USD', balanceMinor: 500 }),
+        account({ balanceMinor: 99999, archivedAt: new Date() }),
+      ]),
+    ).toEqual([
+      { currency: 'GTQ', amount: formatCurrency(-15000, 'GTQ'), negative: true },
+      { currency: 'USD', amount: formatCurrency(500, 'USD'), negative: false },
+    ]);
+  });
+
+  it('is empty with no active accounts', () => {
+    expect(totalsByCurrency([account({ archivedAt: new Date() })])).toEqual([]);
+  });
+});
+
+describe('newAccountForm', () => {
+  const active = account({});
+  const archived = account({ archivedAt: new Date() });
+
+  it('shows nothing until the accounts load', () => {
+    expect(newAccountForm(undefined, true)).toMatchObject({
+      show: false,
+      button: false,
+    });
+  });
+
+  it('stays open, without cancel, while there is no active account', () => {
+    for (const accounts of [[], [archived]]) {
+      expect(newAccountForm(accounts, false)).toEqual({
+        show: true,
+        button: false,
+        cancellable: false,
+      });
+    }
+  });
+
+  it('collapses behind a button, and can be closed once opened', () => {
+    expect(newAccountForm([active], false)).toMatchObject({
+      show: false,
+      button: true,
+    });
+    expect(newAccountForm([active], true)).toEqual({
+      show: true,
+      button: false,
+      cancellable: true,
+    });
   });
 });

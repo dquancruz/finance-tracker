@@ -30,10 +30,15 @@ const EMPTY = {
 /** Creates an account, or edits `account` when given. */
 export function AccountForm({
   account,
+  autoFocus,
   onDone,
+  onCancel,
 }: {
   account?: IAccountWithBalance;
+  /** When a button opened the form and went away with it. */
+  autoFocus?: boolean;
   onDone?: () => void;
+  onCancel?: () => void;
 }) {
   const createAccount = useCreateAccount();
   const updateAccount = useUpdateAccount();
@@ -102,8 +107,7 @@ export function AccountForm({
           </label>
           <input
             id={id('name')}
-            // opened from the Edit button, which unmounts
-            autoFocus={Boolean(account)}
+            autoFocus={autoFocus}
             value={values.name}
             onChange={(e) => set('name')(e.target.value)}
             maxLength={60}
@@ -211,10 +215,10 @@ export function AccountForm({
         >
           {pending ? 'Saving…' : account ? 'Save changes' : 'Add account'}
         </button>
-        {account && (
+        {onCancel && (
           <button
             type="button"
-            onClick={onDone}
+            onClick={onCancel}
             className="min-h-11 rounded-lg px-4 py-2 text-sm text-zinc-500 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-zinc-400 dark:hover:bg-zinc-800"
           >
             Cancel
