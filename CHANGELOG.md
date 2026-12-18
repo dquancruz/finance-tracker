@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.6] - 2026-12-18
+
+- chore(deps-dev): bump typescript-eslint from 8.74.0 to 8.76.0 (#98)
+
+
 ## [0.18.5] - 2026-12-18
 
 - chore(deps): bump the production-patches group with 6 updates (#95)
