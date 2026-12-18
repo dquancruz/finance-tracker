@@ -103,12 +103,23 @@ railway ssh
 node apps/api/dist/scripts/sync-indexes.js
 ```
 
-It prints `no changes` for each model **even when it creates indexes**. Check in
-Atlas (Browse Collections → Indexes) that these exist:
+It prints one line per model with the indexes it created or dropped (the first
+time, `User: created email_1`), or `no changes`.
+
+**Before registering, confirm the unique email index.** In Atlas, Browse
+Collections → `<db>` → `users` → Indexes: there must be an index on `email`
+marked **unique**. Or, with `mongosh "<connection string>"`:
+
+```js
+db.users.getIndexes()
+// must include { key: { email: 1 }, name: 'email_1', unique: true }
+```
+
+If it is missing, do not register: run the script again and read its error.
+These indexes must exist too:
 
 | Collection | Index |
 |---|---|
-| `users` | `email_1` |
 | `notifications` | `userId_1_dedupeKey_1` |
 | `category_budget_overrides` | `userId_1_categoryId_1` |
 | `transactions` | `recurringRuleId_1_dueDate_1` |
