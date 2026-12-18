@@ -1,5 +1,7 @@
 # Deploying `apps/api` to Railway
 
+To deploy, follow [deploy-guide.md](deploy-guide.md); this file is the background.
+
 Status: **nothing is deployed right now.** The project ran on Railway and was
 taken down while it was on hold. The target setup is Railway for both
 `apps/api` (`railway.json`) and `apps/web` (`railway.web.json`), plus MongoDB
