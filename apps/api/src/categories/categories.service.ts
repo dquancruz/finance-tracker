@@ -1,10 +1,15 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import {
+  currencyExponent,
+  DEFAULT_CURRENCY,
+} from '@finance-tracker/finance-utils';
 import { SYSTEM_CATEGORIES } from '@finance-tracker/shared';
 import { Model } from 'mongoose';
 import { Category, CategoryDocument } from './schemas/category.schema';
@@ -15,8 +20,10 @@ import {
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 
+const INCOME_BUDGET_ERROR = 'Income categories have no budget';
+
 const BUDGET_FIELDS = [
-  'budgetLimit',
+  'budgetLimitMinor',
   'budgetPeriod',
   'budgetCurrency',
 ] as const;
@@ -71,7 +78,7 @@ export class CategoriesService implements OnModuleInit {
     override: CategoryBudgetOverrideDocument | null,
   ): CategoryDocument {
     if (override) {
-      category.budgetLimit = override.budgetLimit;
+      category.budgetLimitMinor = override.budgetLimitMinor;
       category.budgetPeriod = override.budgetPeriod;
       category.budgetCurrency = override.budgetCurrency;
     }
@@ -119,8 +126,15 @@ export class CategoriesService implements OnModuleInit {
     userId: string,
     dto: CreateCategoryDto,
   ): Promise<CategoryDocument> {
+    if (dto.kind === 'income' && dto.budgetLimitMinor !== undefined) {
+      throw new BadRequestException(INCOME_BUDGET_ERROR);
+    }
     const category = new this.categoryModel({
       ...dto,
+      // A budget is meaningless without the currency its integer is in
+      ...(dto.budgetLimitMinor !== undefined && {
+        budgetCurrency: dto.budgetCurrency ?? DEFAULT_CURRENCY,
+      }),
       userId,
       isSystem: false,
     });
@@ -134,8 +148,14 @@ export class CategoriesService implements OnModuleInit {
   ): Promise<CategoryDocument> {
     const category = await this.findRawForUser(id, userId);
 
+    // A ValidationPipe-transformed DTO carries every declared field as an own
+    // property (undefined when absent), so only the provided ones count.
+    const changes = Object.fromEntries(
+      Object.entries(dto).filter(([, value]) => value !== undefined),
+    ) as UpdateCategoryDto;
+
     if (category.isSystem) {
-      const hasNonBudgetField = Object.keys(dto).some(
+      const hasNonBudgetField = Object.keys(changes).some(
         (key) => !(BUDGET_FIELDS as readonly string[]).includes(key),
       );
       if (hasNonBudgetField) {
@@ -146,12 +166,16 @@ export class CategoriesService implements OnModuleInit {
           { userId, categoryId: id },
           {
             $set: {
-              budgetLimit: dto.budgetLimit,
-              budgetPeriod: dto.budgetLimit ? dto.budgetPeriod : undefined,
-              budgetCurrency: dto.budgetLimit ? dto.budgetCurrency : undefined,
+              budgetLimitMinor: changes.budgetLimitMinor,
+              budgetPeriod: changes.budgetLimitMinor
+                ? changes.budgetPeriod
+                : undefined,
+              budgetCurrency: changes.budgetLimitMinor
+                ? (changes.budgetCurrency ?? DEFAULT_CURRENCY)
+                : undefined,
             },
           },
-          { upsert: true, new: true },
+          { upsert: true, returnDocument: 'after' },
         )
         .exec();
       return this.applyOverride(category, override);
@@ -160,7 +184,24 @@ export class CategoriesService implements OnModuleInit {
     if (category.userId !== userId) {
       throw new ForbiddenException('Cannot modify a system category');
     }
-    Object.assign(category, dto);
+    const currency = category.budgetCurrency ?? DEFAULT_CURRENCY;
+    if (
+      changes.budgetCurrency !== undefined &&
+      changes.budgetLimitMinor === undefined &&
+      category.budgetLimitMinor != null &&
+      currencyExponent(changes.budgetCurrency) !== currencyExponent(currency)
+    ) {
+      throw new BadRequestException(
+        'Send budgetLimitMinor when changing to a currency with different decimals',
+      );
+    }
+    if (category.kind === 'income' && changes.budgetLimitMinor !== undefined) {
+      throw new BadRequestException(INCOME_BUDGET_ERROR);
+    }
+    Object.assign(category, changes);
+    if (category.budgetLimitMinor != null) {
+      category.budgetCurrency ??= DEFAULT_CURRENCY;
+    }
     return category.save();
   }
 

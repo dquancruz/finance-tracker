@@ -19,7 +19,7 @@ export function useDashboardSummary(displayCurrency?: string) {
   const identity = sessionIdentity(session);
 
   return useQuery({
-    queryKey: [...ANALYTICS_KEY, identity, 'summary', displayCurrency ?? 'USD'],
+    queryKey: [...ANALYTICS_KEY, identity, 'summary', displayCurrency],
     queryFn: () => fetchDashboardSummary(displayCurrency, token),
     enabled: Boolean(token),
   });

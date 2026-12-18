@@ -1,6 +1,6 @@
 {
   "name": "finance-tracker",
-  "version": "0.10.8",
+  "version": "0.18.1",
   "private": true,
   "license": "UNLICENSED",
   "workspaces": [
@@ -27,8 +27,18 @@
     "husky": "^9.1.7",
     "minimist": "^1.2.8"
   },
-  "engines": {
-    "node": ">=20"
+  "allowScripts": {
+    "argon2@0.45.2": true,
+    "@parcel/watcher": false,
+    "fsevents": false,
+    "unrs-resolver": false
   },
-  "packageManager": "npm@10.9.2"
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "npm@11.21.3",
+  "overrides": {
+    "@types/node": "^24.0.0",
+    "ws": "^8.23.0"
+  }
 }

@@ -71,11 +71,16 @@ test('creates the PR against main and applies the default metadata', (t) => {
     body: { title: 'feat: change', body: 'Body', head: 'feature', base: 'main', draft: false },
   });
   assert.deepEqual(requests[1].body, { labels: ['enhancement'] });
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 2);
 });
 
 test('exits 1 and adds no metadata when PR creation fails', (t) => {
   const { result, requests } = run(t, 422);
   assert.equal(result.status, 1);
   assert.equal(requests.length, 1);
+});
+
+test('requests no reviewer unless asked to', (t) => {
+  const { requests } = run(t, 201);
+  assert.ok(!requests.some((r) => r.path.endsWith('/requested_reviewers')));
 });

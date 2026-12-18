@@ -1,13 +1,16 @@
 import {
   IsIn,
-  IsNumber,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
+import { MAX_AMOUNT_MINOR } from '@finance-tracker/finance-utils';
 import type { BudgetPeriod } from '@finance-tracker/shared';
 
 // Not using @nestjs/mapped-types PartialType here since it is not a
@@ -32,15 +35,17 @@ export class UpdateCategoryDto {
   color?: string;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(0)
-  budgetLimit?: number;
+  @Max(MAX_AMOUNT_MINOR)
+  budgetLimitMinor?: number;
 
   @IsOptional()
   @IsIn(['monthly', 'yearly'])
   budgetPeriod?: BudgetPeriod;
 
-  @IsOptional()
+  // Not @IsOptional: an explicit null must be rejected
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Matches(/^[A-Z]{3}$/, {
     message: 'budgetCurrency must be a 3-letter ISO code',

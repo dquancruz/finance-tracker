@@ -1,6 +1,6 @@
 import type {
   IBudgetStatus,
-  ICategorySpend,
+  ICategoryBreakdown,
   IDashboardSummary,
   IMonthlyTrend,
   IUpcomingItem,
@@ -20,13 +20,13 @@ export function fetchDashboardSummary(
 export function fetchCategoryBreakdown(
   params: { year?: number; month?: number } = {},
   token?: string,
-): Promise<ICategorySpend[]> {
+): Promise<ICategoryBreakdown> {
   const query = new URLSearchParams();
   if (params.year) query.set('year', String(params.year));
   if (params.month) query.set('month', String(params.month));
   const qs = query.toString();
 
-  return apiClient<ICategorySpend[]>(
+  return apiClient<ICategoryBreakdown>(
     `/analytics/category-breakdown${qs ? `?${qs}` : ''}`,
     undefined,
     token,

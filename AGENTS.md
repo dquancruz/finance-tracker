@@ -8,7 +8,7 @@ The work plan, including the rename to Rumbo, lives in `docs/PLAN.md`; the code
 still uses the `finance-tracker` name until that plan says otherwise.
 
 ## Tech Stack
-- Runtime: Node.js 20 (CI and Docker images)
+- Runtime: Node.js 24 LTS (`.nvmrc`; CI and Docker images)
 - Monorepo: Turborepo + npm workspaces (`apps/web`, `apps/api`, `packages/shared`, `packages/finance-utils`)
 - Web: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, TanStack Query
 - API: NestJS 11, TypeScript, Socket.io (WebSockets)
@@ -39,22 +39,31 @@ still uses the `finance-tracker` name until that plan says otherwise.
 finance-tracker/
 ├── apps/
 │   ├── web/              → Next.js 16 (src/app/, src/components/, src/lib/, src/middleware.ts; e2e/)
-│   └── api/              → NestJS (src/analytics, auth, categories, config, exchange-rates,
+│   └── api/              → NestJS (src/accounts, analytics, auth, categories, common, debts, recurring-rules, transactions, config, exchange-rates,
 │                             expenses, notifications, realtime, scripts, users)
 ├── packages/
-│   ├── shared/           → TypeScript types (user, category, expense, analytics, notification)
+│   ├── shared/           → TypeScript types (user, category, expense, analytics, notification, account, pagination, transaction, debt)
 │   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency
-├── docs/                 → PLAN.md, deployment notes, assets
+├── docs/                 → PLAN.md, deployment notes, assets; adr/, pending/, log/, specs/ (engkit)
 └── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js
 ```
 
-API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analytics`,
+API routes have no global prefix: `/accounts`, `/debts`, `/transactions`, `/recurring-rules`, `/auth`, `/expenses`, `/categories`, `/analytics`,
 `/notifications`, `/exchange-rates`, `/health`.
 
 ## Expense Types (Core Model)
-- **Simple**: one-time payment (amount, date, category)
-- **Recurring**: subscription (amount, frequency, nextDueDate, isActive)
-- **Installment**: installment/loan (totalAmount, numInstallments, interestRate, interestType: none|simple|compound, paymentSchedule[])
+- **Simple**: one-time payment (amountMinor, date, category)
+- **Recurring**: subscription (amountMinor, frequency, nextDueDate, isActive)
+- **Installment**: installment/loan (totalAmountMinor, numInstallments, interestRate, interestType: none|simple|compound, paymentSchedule[]). `interestRate` is an annual fraction (0.18 = 18%); web forms take and show percentages
+
+## Accounts
+`type`: cash|checking|savings|credit_card|investment. `currency` is fixed at creation. `balanceMinor` is derived (not stored) and signed: what a credit card owes is negative. `GET /accounts` uses cursor pagination (`cursor`, `limit`, `includeArchived`).
+
+## Transactions and recurring rules
+`Transaction` (income|expense|transfer) will replace expenses (PR-2.4 migrates them; until then both exist and analytics still read expenses). `amountMinor` is positive and always in its account's currency; a transfer between currencies also carries `toAmountMinor`. Dates are `YYYY-MM-DD`. `GET /transactions` pages by cursor, newest first. A daily job creates one transaction per due date of each `RecurringRule` (at most 100 per rule per run), unique on `(recurringRuleId, dueDate)`; creating or resuming a rule does the same at once for that rule, so the web asks for confirmation when the start date is past; legacy recurring expenses only move their dates. Categories have `kind: income|expense`, fixed at creation. An account with transactions or rules can only be archived.
+
+## Debts
+`kind`: loan|card_installment (only the latter has an `accountId`, a credit card). In one `currency`. `POST /debts/:id/pay` creates an expense `Transaction` with `debtId` and marks the installment paid; deleting that transaction reopens it. `amountMinor` may differ from the schedule (the row keeps `paidMinor`). With `paidExternally` it creates no transaction, only marks the row (`POST /debts/:id/unpay` reopens those); `paidInstallments` does the same at creation for a debt already started. Deleting a debt leaves its payments as ordinary expenses. `GET /debts/summary` reports outstanding principal, this month's installments and the share of income committed.
 
 ## Conventions
 - Path-scoped rules live in `.claude/rules/` (source); `.cursor/rules/` is generated from them
@@ -64,7 +73,9 @@ API routes have no global prefix: `/auth`, `/expenses`, `/categories`, `/analyti
 - Mongoose discriminators (`discriminatorKey: 'type'`) for expense types in the single `expenses` collection
 - `GET /expenses` uses offset pagination (`page`, `limit`); cursor pagination is the target for new collection endpoints
 - Conventional Commits (see `semantic-versioning` skill)
-- Money is currently a floating-point `number`; Phase 1 of `docs/PLAN.md` moves it to integer minor units
+- Money is stored and sent as integers in the currency's ISO 4217 minor unit, in `*Minor` fields (`amountMinor`, `budgetLimitMinor`, …). Use `packages/finance-utils` to convert and format; an amount that cannot be converted is excluded visibly, never counted as zero
+- Default currency for new users and documents is `GTQ`
+- Calendar dates (`YYYY-MM-DD`) are stored as UTC midnight: group and move them with the UTC methods, never the local ones. "Today" comes from `calendarToday()`, which reads the server clock (`TZ`); in the web, a form's default date is `todayInputValue()` (the person's clock). Tests run in `America/Guatemala`
 - No explicit `any` — TypeScript strict mode
 
 ## Real-time (Socket.io)
@@ -86,9 +97,12 @@ CORS_ORIGIN=
 # Optional: omit the line entirely if unused (empty values fail validation)
 # THROTTLE_TTL_MS=
 # THROTTLE_LIMIT=
+# ALLOWED_EMAILS=   (comma separated; only these may register or sign in)
+# INTERNAL_API_SECRET=   (32+ chars, same in the web; per-visitor sign-in limits)
 # ADMIN_EMAIL=
 # ADMIN_PASSWORD=
 # ADMIN_NAME=
+# TZ=America/Guatemala   (whose calendar decides "today")
 ```
 
 `apps/web/.env.local` (from `apps/web/.env.example`):
@@ -96,6 +110,7 @@ CORS_ORIGIN=
 NEXTAUTH_SECRET=        # AUTH_SECRET is also accepted
 NEXTAUTH_URL=http://localhost:3000
 # AUTH_TRUST_HOST=true  # required in production outside Vercel (e.g. Railway)
+# INTERNAL_API_SECRET=  # server only, same as the API
 NEXT_PUBLIC_API_URL=http://localhost:3001
 NEXT_PUBLIC_WS_URL=http://localhost:3001
 GOOGLE_CLIENT_ID=
@@ -136,6 +151,13 @@ Typical pipeline: solutions-expert → (backend|frontend) → test-engineer → 
 > `code-reviewer-pro` = general review with light scanning (always).
 > `security-expert` = deep escalation: only when touching auth, sensitive data, crypto, secrets, network, or IaC.
 > Before `pr-manager` opens a PR, the `pr-review-gate` skill gates it: zero BLOCKER findings from code-reviewer-pro (coherence, performance, reusability, security) and zero missing critical-path coverage from test-engineer, plus security-expert sign-off when escalated. `pr-manager` refuses `auto-pr` until that's clean, and batches any comments from the external AI reviewer into one fix instead of reacting one at a time.
+
+## Way of working (engkit)
+Documents are managed with [engkit](https://github.com/dquancruz/engineering-toolkit) ≥ 0.16.0 (`.engkit.json`). `docs/PLAN.md` stays the roadmap; this adds:
+- A PLAN item that is not trivial starts with the `task-plan` skill (`engkit new spec "<title>"` in `docs/specs/`) and ends with `task-done` (`engkit spec close`), before `pr-manager`.
+- New architecture decisions → `engkit new adr` (`docs/adr/`, index in `docs/DECISIONS.md`); the decisions already in PLAN.md stay there.
+- Open project-wide questions → `engkit new pendiente`; facts checked outside the code → `engkit new entrada`. Query them with `engkit pending list` and `engkit log --since 30d` instead of reading the folders.
+- `engkit check` must pass before a PR that touches `docs/`.
 
 ## Critical Rules
 - NEVER push directly to `main`.

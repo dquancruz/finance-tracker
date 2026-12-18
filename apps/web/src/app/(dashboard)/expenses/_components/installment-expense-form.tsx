@@ -1,10 +1,13 @@
 'use client';
 
 import type { InterestType } from '@finance-tracker/shared';
+import { MAX_INSTALLMENTS } from '@finance-tracker/finance-utils';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { CurrencySelect } from '@/components/currency-select';
-import { toDateInputValue } from '@/lib/format';
+import { toDateInputValue, todayInputValue } from '@/lib/format';
+import { rateToSubmit, toPercentInput } from '@/lib/interest-input';
+import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { CategorySelect } from './category-select';
 
@@ -13,7 +16,7 @@ const INTEREST_TYPES: InterestType[] = ['none', 'simple', 'compound'];
 export interface InstallmentCreateValues {
   categoryId: string;
   description: string;
-  totalAmount: number;
+  totalAmountMinor: number;
   numInstallments: number;
   currency?: string;
   interestRate?: number;
@@ -49,19 +52,20 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
   const [currency, setCurrency] = useState(initial?.currency ?? preferredCurrency);
   const [description, setDescription] = useState(initial?.description ?? '');
   const [totalAmount, setTotalAmount] = useState(
-    initial?.totalAmount?.toString() ?? '',
+    toAmountInput(initial?.totalAmountMinor, initial?.currency ?? preferredCurrency),
   );
   const [numInstallments, setNumInstallments] = useState(
     initial?.numInstallments?.toString() ?? '12',
   );
+  // typed and shown as a percentage
   const [interestRate, setInterestRate] = useState(
-    initial?.interestRate?.toString() ?? '',
+    toPercentInput(initial?.interestRate),
   );
   const [interestType, setInterestType] = useState<InterestType>(
     initial?.interestType ?? 'none',
   );
   const [startDate, setStartDate] = useState(
-    initial?.startDate ? toDateInputValue(initial.startDate) : toDateInputValue(new Date()),
+    initial?.startDate ? toDateInputValue(initial.startDate) : todayInputValue(),
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -71,24 +75,27 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
     setError(null);
 
     if (props.mode === 'create') {
-      const total = Number(totalAmount);
+      const total = parseAmount(totalAmount, currency);
       const installments = Number(numInstallments);
       if (!categoryId) return setError('Please select a category.');
       if (!description.trim()) return setError('Description is required.');
-      if (!total || total <= 0) return setError('Total amount must be positive.');
-      if (!installments || installments < 1) {
-        return setError('Number of installments must be at least 1.');
+      if ('error' in total) return setError(total.error);
+      if (total.amountMinor === 0) return setError('Total amount must be positive.');
+      if (!Number.isInteger(installments) || installments < 1 || installments > MAX_INSTALLMENTS) {
+        return setError(`Number of installments must be a whole number from 1 to ${MAX_INSTALLMENTS}.`);
       }
+      const parsedRate = rateToSubmit(interestType, interestRate);
+      if ('error' in parsedRate) return setError(parsedRate.error);
 
       setPending(true);
       try {
         await props.onSubmit({
           categoryId,
           description: description.trim(),
-          totalAmount: total,
+          totalAmountMinor: total.amountMinor,
           numInstallments: installments,
           currency,
-          interestRate: interestRate ? Number(interestRate) : undefined,
+          interestRate: parsedRate.rate,
           interestType,
           startDate,
         });
@@ -103,12 +110,14 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
     }
 
     if (!description.trim()) return setError('Description is required.');
+    const parsedRate = rateToSubmit(interestType, interestRate, initial?.interestRate);
+    if ('error' in parsedRate) return setError(parsedRate.error);
 
     setPending(true);
     try {
       await props.onSubmit({
         description: description.trim(),
-        interestRate: interestRate ? Number(interestRate) : undefined,
+        interestRate: parsedRate.rate,
         interestType,
       });
       router.push('/expenses');
@@ -161,7 +170,7 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
               id="inst-total"
               type="number"
               min={0}
-              step="0.01"
+              step={amountStep(currency)}
               required
               value={totalAmount}
               onChange={(e) => setTotalAmount(e.target.value)}
@@ -211,17 +220,17 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
         </div>
         <div>
           <label htmlFor="inst-interest-rate" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            Annual interest rate
+            Annual interest rate (%)
           </label>
           <input
             id="inst-interest-rate"
             type="number"
             min={0}
-            step="0.0001"
+            step="any"
             disabled={interestType === 'none'}
             value={interestRate}
             onChange={(e) => setInterestRate(e.target.value)}
-            placeholder="e.g. 0.15 for 15%"
+            placeholder="e.g. 18 for 18% a year"
             className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm disabled:opacity-50 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-zinc-700"
           />
         </div>
@@ -245,8 +254,8 @@ export function InstallmentExpenseForm(props: InstallmentExpenseFormProps) {
 
       {props.mode === 'edit' && (
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Changing the interest type/rate rebuilds the schedule for
-          installments that haven&apos;t been paid yet.
+          Changing the interest type/rate recalculates the installments that
+          haven&apos;t been paid yet on the outstanding balance.
         </p>
       )}
 

@@ -21,6 +21,8 @@ const minimist = require('minimist');
 // CONFIGURATION
 // ============================================================================
 
+const { SECRET_PATTERNS, QUOTED_LITERAL, TEST_FILE } = require('./secret-patterns');
+
 const config = {
   validateTests: true,
   validateLint: true,
@@ -28,8 +30,9 @@ const config = {
   validateSecrets: true,
   signCommits: process.env.GPG_KEY_ID ? true : false,
   maxCommitMessageLength: 72,
-  gitAuthorName: process.env.GIT_AUTHOR_NAME || 'Auto Agent',
-  gitAuthorEmail: process.env.GIT_AUTHOR_EMAIL || 'agent@company.com',
+  // Unset means git decides, from the repository's or the user's git config
+  gitAuthorName: process.env.GIT_AUTHOR_NAME,
+  gitAuthorEmail: process.env.GIT_AUTHOR_EMAIL,
 };
 
 // ============================================================================
@@ -104,24 +107,6 @@ function validateTypes() {
     return false;
   }
 }
-
-// Match secret *values*, not mere mentions of variable names, so that code and
-// docs referring to e.g. MONGODB_URI can still be committed.
-const SECRET_PATTERNS = [
-  /gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}/,
-  /AKIA[0-9A-Z]{16}/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /mongodb(\+srv)?:\/\/[^\s:\/<>$]+:[^\s@<>$]+@/,
-  // NAME=value / name: "value", where the value is long and contains a digit.
-  /(api[_-]?key|secret|password|token)\w*["']?\s*[:=]\s*["']?(?=[A-Za-z0-9+\/_-]*\d)[A-Za-z0-9+\/_-]{16,}/i
-];
-
-// Any quoted literal assigned to such a name (code, JSON or YAML). Values that
-// start like a path or a version range are not secrets. Test files are exempt
-// because they are full of fake credentials; the patterns above still apply.
-const QUOTED_LITERAL =
-  /(api[_-]?key|secret|password|token)\w*["']?\s*[:=]\s*["'](?![\/^~])[^"'\s$<{]{8,}["']/i;
-const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?\t?$/;
 
 /** Scans the lines added by the staged changes. Blocks if it cannot scan. */
 function validateSecrets() {
@@ -230,10 +215,9 @@ function createCommit(message) {
 
   try {
     // Arguments are passed without a shell, so the message is never evaluated
-    const gitArgs = [
-      '-c', `user.name=${config.gitAuthorName}`,
-      '-c', `user.email=${config.gitAuthorEmail}`
-    ];
+    const gitArgs = [];
+    if (config.gitAuthorName) gitArgs.push('-c', `user.name=${config.gitAuthorName}`);
+    if (config.gitAuthorEmail) gitArgs.push('-c', `user.email=${config.gitAuthorEmail}`);
 
     if (config.signCommits) {
       gitArgs.push('-c', `user.signingkey=${process.env.GPG_KEY_ID}`);

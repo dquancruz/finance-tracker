@@ -1,14 +1,17 @@
 # Plan: finance-tracker → Rumbo
 
 > Plan de trabajo para ejecutar con Claude Code en `dquancruz/finance-tracker`.
-> Ponlo en `docs/PLAN.md` y pídele a Claude Code: *"Lee docs/PLAN.md y ejecuta la Fase N. Un PR por cada ítem marcado como PR."*
+> Este archivo es la **única fuente de verdad** del plan: se edita aquí, por PR, y no se reemplaza con copias de fuera del repo.
+> Pídele a Claude Code: *"Lee docs/PLAN.md y ejecuta la Fase N. Un PR por cada ítem marcado como PR."*
 
 ## Cómo usar este plan (instrucciones para Claude Code)
 
 - Trabaja **una fase a la vez** y **un PR por cada ítem `PR-x`**. No adelantes fases.
 - Sigue las reglas del repo (`AGENTS.md`): nunca push a `main`, Conventional Commits, `npm run lint`, `npm test`, `npm run type-check` y `npm run build` en verde antes de cada PR, y pasa por `pr-review-gate`.
-- Pipeline por PR (si los agentes de `~/.claude/agents/` o la skill `pr-review-gate` no existen en el entorno, implementa tú y usa subagentes genéricos con contexto limpio como revisores de tests, código y seguridad; anótalo en el PR): solutions-expert (solo si hay diseño abierto) → backend-expert / frontend-expert → test-engineer → code-reviewer-pro → pr-manager. Escala a **security-expert** en todo lo de la Fase 4 y en cualquier cambio de auth.
-- Convenciones que se mantienen: soft deletes (`deletedAt`), `createdAt`/`updatedAt` en todos los modelos, sin `any`, TypeScript strict, paginación por cursor, Server Components por defecto.
+- Pipeline por PR: solutions-expert (solo si hay diseño abierto) → backend-expert / frontend-expert → test-engineer → code-reviewer-pro → pr-manager. Escala a **security-expert** en todo lo de la Fase 4 y en cualquier cambio de auth.
+- Convenciones que se mantienen: soft deletes (`deletedAt`), `createdAt`/`updatedAt` en todos los modelos, sin `any`, TypeScript strict, Server Components por defecto.
+- Paginación por cursor en los endpoints nuevos. Hoy `GET /expenses` pagina por offset (`page`, `limit`).
+- **Alternativa si los subagentes especializados o `pr-review-gate` no están instalados:** implementa en la sesión principal y usa subagentes genéricos con contexto limpio como revisores (tests, código y, cuando toque, seguridad), con el criterio de `AGENTS.md`: cero hallazgos BLOCKER y cero cobertura faltante del camino crítico antes de abrir el PR. Anota en cada PR que no se usaron los agentes especializados ni `pr-review-gate`.
 - Si algo del plan choca con el código real, **para y pregunta**; no improvises un cambio de alcance.
 - Los puntos marcados **🛑 DECISIÓN** requieren confirmación de Daniel antes de empezar.
 
@@ -23,6 +26,10 @@
 | Modo oscuro | Paleta **Índigo y lima** |
 | Tipografía | Space Grotesk (montos y títulos) + Inter (UI). En iOS nativo: SF Pro para la UI. |
 | Moneda por defecto | GTQ (`Q`) |
+| Despliegue | Hoy **no hay nada desplegado** (estuvo en Railway y se bajó al quedar parado el proyecto). Destino: Railway (web y API) + MongoDB Atlas. Sin link de demo por ahora. |
+| Licencia | **All rights reserved**: sin archivo `LICENSE` y `"license": "UNLICENSED"` en todos los `package.json`. |
+| `packages/ui` | Se elimina en la Fase 0; se recrea solo si la app móvil lo necesita. |
+| Jira | Se quita por completo (script, MCP, CI, hooks y opciones `--jira`). |
 | Referencia visual | Canvas "Propuesta de marca y pantallas — app de finanzas" (hoja de marca + 5 pantallas) |
 
 ### Tokens de diseño
@@ -69,30 +76,55 @@ Logo (SVG, viewBox 0 0 64 64). Las variables de color cambian por modo:
 
 ---
 
+## Orden vigente: desplegar y usar (desde 2026-12-17)
+
+Aprobado por Daniel. La prioridad es usar la app en producción con datos reales. Este orden manda sobre el de las fases; el alcance de cada PR sigue siendo el de su sección. Un PR por paso.
+
+| # | Paso | Estado |
+| --- | --- | --- |
+| 1 | **Registro restringido:** `ALLOWED_EMAILS` en registro y login, y límite de login por cliente | Hecho (#82, #83) |
+| 2 | **Deploy** en Railway + Atlas (lo hace Daniel, ver `docs/deployment/railway.md`) | Pendiente |
+| 3 | **Pantalla de Cuentas** (lista y CRUD), estilo actual | Hecho (#84) |
+| 4 | **Pantalla de Movimientos**, con recurrentes | Hecho (#90) |
+| 5 | **Pantalla de Deudas**, incluido registrar un préstamo ya empezado | Hecho (#91) |
+| 6 | **PR-2.5** analytics y dashboard sobre el modelo nuevo | Pendiente |
+| 7 | **PR-2.4** migración de `expenses` | Pendiente |
+
+- Las pantallas 3–5 adelantan una parte de PR-5.3 sin el rebrand. Los montos viajan en unidades menores y se muestran en la moneda de la cuenta.
+- Préstamo ya empezado (paso 5): las cuotas anteriores a la app se marcan como pagadas sin crear un egreso (p. ej. `paidExternally: true` en el `schedule`). No cuentan como egreso en analytics y sí descuentan del saldo pendiente.
+- PR-2.4 va al final porque deja `expenses` en solo lectura: antes, las pantallas nuevas y el dashboard tienen que cubrirlo.
+- Esperan: rebrand (Fase 5), Fase 3, Fase 4 e iOS.
+
+---
+
 ## Fase 0: Orden y documentación
 
 **PR-0.1 · docs: poner al día los archivos de contexto**
 - `CLAUDE.md` todavía es la **plantilla genérica** (`<Project Name>`, `<Next.js 15 / FastAPI>`…). Reemplázalo con el contenido real del proyecto.
-- Usa `AGENTS.md` como fuente única. `CLAUDE.md`, `GEMINI.md` y `.github/copilot-instructions.md` quedan como symlinks o como un archivo de una línea que apunte a `AGENTS.md`. Unifica también `.claude/rules/*` con `.cursor/rules/*` para que no se desincronicen.
+- Usa `AGENTS.md` como fuente única. `CLAUDE.md`, `GEMINI.md` y `.github/copilot-instructions.md` quedan como symlinks a `AGENTS.md`.
+- `.claude/rules/*` es la fuente de las reglas; `.cursor/rules/*` se genera con `npm run rules:sync` y el CI lo verifica con `npm run rules:check`. Las rutas apuntan a `apps/*/src/**`.
 - Corrige las versiones: el repo usa Next.js **16**, aunque los docs dicen 15 en varios lugares.
 - Saca `GIT_AUTHOR_EMAIL` y los datos personales de `AGENTS.md`.
 
 **PR-0.2 · chore: limpieza**
-- Elimina `scripts/auto-jira.js`, el servidor `jira` de `.mcp.json` y las referencias a Jira en el CI (`on-merge.yml`) si no se usan.
+- Quita Jira de todos lados: `scripts/auto-jira.js`, el servidor `jira` de `.mcp.json` y `.cursor/mcp.json`, el paso de `on-merge.yml`, el hook `prepare-commit-msg`, las opciones `--jira` de `auto-commit` y `auto-pr`, la sección de `dashboard`, el hook de secretos y la documentación. Verifica que `auto-commit`, `auto-pr` y el workflow sigan funcionando.
 - Elimina los SVG de plantilla en `apps/web/public/` (`next.svg`, `vercel.svg`, `globe.svg`, `window.svg`, `file.svg`) si no se usan.
-- `packages/ui` está vacío (`export {}`). **🛑 DECISIÓN:** llenarlo con los componentes base de Rumbo en la Fase 5, o eliminarlo. Recomendación: eliminarlo ahora y recrearlo solo si la app móvil lo necesita.
-- Agrega un `LICENSE` (MIT, salvo que Daniel diga otra cosa).
+- Elimina `packages/ui` (estaba vacío) y limpia sus referencias.
+- Licencia: sin archivo `LICENSE`; deja README y `package.json` coherentes con "All rights reserved" / `UNLICENSED`.
 
 **PR-0.3 · docs: README y roadmap**
-- README con nombre, logo, capturas o GIF, link al demo, stack real (Railway + Vercel + Atlas; quitar "AWS + CDK planned" si no aplica) y la estructura real de `apps/api/src`.
+- README con nombre, logo, stack real (destino Railway + Atlas, sin nada desplegado hoy; sin "AWS + CDK") y la estructura real de `apps/api/src`. Las capturas van después del rebrand (Fase 5) y el link al demo cuando exista.
 - Reescribe `PHASES.md`: lo que hoy dice "Complete" pasa a "v0 (completado)", y las fases nuevas son las de este plan.
 
-**PR-0.4 · chore: runtime y dependencias antes de la Fase 1**
+**PR-0.4 · chore: runtime y dependencias antes de la Fase 1** (un PR por tema)
 - **Node 24 LTS:** Node 20 llegó a fin de vida el 30/04/2026. Actualiza `engines`, `.nvmrc`, `actions/setup-node`, los Dockerfiles y Railway.
 - Después de Node 24, rehaz `google-auth-library` 11 (el antiguo #44, que exige Node 22 o superior).
 - `mongoose` 9 en su propio PR (cambiar `FilterQuery` por `QueryFilter`), **antes** de los scripts de migración de las Fases 1–2.
-- `vite`, `vitest` y `@vitejs/plugin-react` se actualizan juntos, o se elimina `@vitejs/plugin-react` si no se usa.
-- Habilitar protección de rama en `main`: CI obligatorio y nada de push directo.
+- `vite` y `vitest` se actualizan juntos, y se elimina `@vitejs/plugin-react`.
+- `@types/node` alineado a 24 en `packages/shared` y `packages/finance-utils`.
+- Autorizar en `package.json` (`allowScripts`) los scripts de instalación de npm que hagan falta.
+- Cambiar el release a **release-please**: un PR de release con la versión y el CHANGELOG, sin push directo a `main`. El release commitea también `package-lock.json`.
+- Protección de `main`, también para administradores: CI obligatorio, sin push directo y sin force push. Se activa cuando release-please ya esté en `main`.
 
 **PR-0.5 · fix: bugs encontrados en la Fase 0**
 - `PATCH` parcial de categoría devuelve 500; cambiar solo el presupuesto de una categoría del sistema devuelve 403.
@@ -108,12 +140,15 @@ Hoy los montos son `number` en coma flotante (`amount`, `totalAmount`, `principa
 
 **PR-1.1 · feat(finance-utils): utilidades de dinero**
 - Tipo `Money = { amountMinor: number; currency: string }`, donde `amountMinor` es un entero en la **unidad mínima de la moneda según ISO 4217**: centavos para GTQ y USD, unidades enteras para JPY (exponente 0), milésimas para KWD (exponente 3). Una tabla de exponentes por moneda vive en `finance-utils`. Funciones `toMinor`, `fromMinor`, `addMoney`, `formatMoney(locale = 'es-GT')` y división de un total en cuotas que cuadre al centavo (el residuo va en la última cuota).
-- Adapta `interest`, `amortization`, `recurrence` **y `currency.ts`** para trabajar en minor units. Incluye también la conversión con tipos de cambio (`apps/api/src/exchange-rates`, `apps/web/src/lib/exchange-rates.ts`): la tasa puede ser decimal, pero el resultado se redondea a un entero en minor units. Los tests existentes deben seguir pasando y hay que agregar casos de redondeo.
+- Adapta `interest`, `amortization` y `recurrence` para trabajar en minor units. Los tests existentes deben seguir pasando y hay que agregar casos de redondeo.
+- Adapta `currency.ts`: `convertCurrency` y `sumConvertedAmounts` reciben y devuelven minor units. Las tasas de cambio siguen siendo decimales; se redondea una vez a entero después de convertir cada monto, y las sumas se hacen sobre enteros.
+- Revisa los consumidores de los tipos de cambio (`apps/api/src/exchange-rates/` y `apps/web/src/lib/exchange-rates.ts`).
 
 **PR-1.2 · refactor(api,web): migrar montos a minor units**
-- Renombra en schemas y DTOs `amount` → `amountMinor` (y lo análogo en los demás campos). Valida que sean enteros con `@IsInt()`.
+- Renombra en schemas y DTOs `amount` → `amountMinor` (y lo análogo en los demás campos, incluidos `Category.budgetLimit` y `CategoryBudgetOverride.budgetLimit`, que vive en su propia colección). Valida que sean enteros con `@IsInt()`.
+- Ajusta analytics, notificaciones y los totales multimoneda de la web para usar `currency.ts` en minor units.
 - Default de moneda `GTQ` en `User.defaultCurrency` y en los nuevos documentos.
-- Script `apps/api/src/scripts/migrate-money-to-minor.ts`: **idempotente**, con flag `--dry-run`, que multiplique por 100 y redondee. Documenta en el PR que se debe hacer `mongodump` antes de correrlo.
+- Script `apps/api/src/scripts/migrate-money-to-minor.ts`: **idempotente**, con flag `--dry-run`, que multiplique cada monto por `10^exponente` de su moneda según ISO 4217 (nunca un ×100 fijo: JPY ×1, GTQ y USD ×100, KWD ×1000) y redondee. Incluye `Category.budgetLimit` y la colección `category_budget_overrides`. Documenta en el PR que se debe hacer `mongodump` antes de correrlo.
 
 ---
 
@@ -134,13 +169,16 @@ Account {
 **PR-2.2 · feat(shared,api): Transactions (reemplaza a Expense simple)**
 ```ts
 Transaction {
+  toAmountMinor?; dueDate?;                        // dueDate: vencimiento de la regla que la creó
   userId; accountId; type: 'income' | 'expense' | 'transfer';
   amountMinor; currency; date; categoryId?; toAccountId?;   // toAccountId solo en transfer
   recurringRuleId?; debtId?; notes?; createdAt; updatedAt; deletedAt?
 }
 ```
+- La transacción usa siempre la moneda de su cuenta; una transferencia entre monedas lleva además `toAmountMinor`.
+- Las tarjetas de doble moneda se modelan como dos cuentas, una por moneda.
 - Las categorías ahora tienen `kind: 'income' | 'expense'`.
-- `RecurringRule` (sale del `RecurringExpense` actual): guarda la plantilla de la transacción, `frequency`, `startDate`, `nextDueDate`, `endDate?` e `isActive`. El processor actual genera `Transaction`s en lugar de `Expense`s.
+- `RecurringRule` (sale del `RecurringExpense` actual): guarda la plantilla de la transacción, `frequency`, `startDate`, `nextDueDate`, `endDate?` e `isActive`. Un processor crea una `Transaction` por cada vencimiento de una `RecurringRule`, atrasados incluidos (con un tope por ejecución y aviso), idempotente con un índice único sobre `(recurringRuleId, dueDate)`. Los gastos recurrentes antiguos solo avanzan fechas hasta PR-2.4.
 - `/transactions` con filtros (tipo, cuenta, categoría, rango de fechas) y paginación por cursor.
 
 **PR-2.3 · feat(shared,api): Debts (préstamos y visacuotas)**
@@ -148,6 +186,7 @@ Transaction {
 Debt {
   userId; kind: 'loan' | 'card_installment';     // card_installment = visacuota
   name; lender?; accountId?;                     // tarjeta asociada, en visacuotas
+  currency;                                        // la de la tarjeta, si la hay
   principalMinor; interestRate?; interestType: 'none' | 'simple' | 'compound';
   numInstallments; startDate;
   schedule: { n; dueDate; principalMinor; interestMinor; totalDueMinor; paidAt?; transactionId? }[];
@@ -251,6 +290,11 @@ Alcance del MVP en cualquiera de los dos casos:
 - Inicio, nuevo movimiento, deudas y metas.
 - Notificaciones de próximos pagos vía APNs (agrega en la API el registro de device tokens).
 
+**Zona horaria por usuario** (la necesita la app, que no puede depender del reloj del servidor):
+- `User.timezone` (IANA, por defecto `America/Guatemala`).
+- "Hoy", "este mes", los vencimientos y las alertas se calculan con la zona del usuario. Las fechas siguen guardadas como días de calendario (medianoche UTC).
+- Hasta entonces decide el reloj del servidor (`TZ=America/Guatemala` en Railway).
+
 ---
 
 ## Fase 7 (futuro): Inversiones
@@ -268,3 +312,4 @@ Alcance del MVP en cualquiera de los dos casos:
 - Si el PR toca un modelo: script de migración idempotente con `--dry-run`, documentado en el PR.
 - Si toca UI: probado en modo claro y oscuro y en ancho de móvil.
 - Si cambia el contrato o la arquitectura: `AGENTS.md` y el README actualizados.
+- Si cambian las reglas de `.claude/rules`: `npm run rules:sync` ejecutado.

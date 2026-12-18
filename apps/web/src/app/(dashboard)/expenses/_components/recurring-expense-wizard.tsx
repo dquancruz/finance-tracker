@@ -5,7 +5,8 @@ import { computeNextDueDate } from '@finance-tracker/finance-utils';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CurrencySelect } from '@/components/currency-select';
-import { formatCurrency, formatDate, toDateInputValue } from '@/lib/format';
+import { formatCurrency, formatDate, todayInputValue } from '@/lib/format';
+import { amountStep, parseAmount } from '@/lib/money-input';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 import { CategorySelect } from './category-select';
@@ -13,7 +14,7 @@ import { CategorySelect } from './category-select';
 export interface RecurringExpenseValues {
   categoryId: string;
   description: string;
-  amount: number;
+  amountMinor: number;
   currency?: string;
   frequency: RecurringFrequency;
   startDate: string;
@@ -41,6 +42,11 @@ function nextOccurrences(
   return occurrences;
 }
 
+function formatParsed(text: string, currency: string): string {
+  const parsed = parseAmount(text, currency);
+  return 'error' in parsed ? '—' : formatCurrency(parsed.amountMinor, currency);
+}
+
 export function RecurringExpenseWizard({ onSubmit }: RecurringExpenseWizardProps) {
   const router = useRouter();
   const { data: categories } = useCategories();
@@ -54,7 +60,7 @@ export function RecurringExpenseWizard({ onSubmit }: RecurringExpenseWizardProps
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
-  const [startDate, setStartDate] = useState(toDateInputValue(new Date()));
+  const [startDate, setStartDate] = useState(todayInputValue());
   const [endDate, setEndDate] = useState('');
 
   const preview = useMemo(
@@ -68,9 +74,9 @@ export function RecurringExpenseWizard({ onSubmit }: RecurringExpenseWizardProps
     if (currentStep === 0) {
       if (!categoryId) return 'Please select a category.';
       if (!description.trim()) return 'Description is required.';
-      if (!Number(amount) || Number(amount) <= 0) {
-        return 'Amount must be a positive number.';
-      }
+      const parsed = parseAmount(amount, currency);
+      if ('error' in parsed) return parsed.error;
+      if (parsed.amountMinor === 0) return 'Amount must be a positive number.';
     }
     if (currentStep === 1 && !startDate) {
       return 'Start date is required.';
@@ -94,13 +100,15 @@ export function RecurringExpenseWizard({ onSubmit }: RecurringExpenseWizardProps
   }
 
   async function handleConfirm() {
+    const parsed = parseAmount(amount, currency);
+    if ('error' in parsed) return setError(parsed.error);
     setError(null);
     setPending(true);
     try {
       await onSubmit({
         categoryId,
         description: description.trim(),
-        amount: Number(amount),
+        amountMinor: parsed.amountMinor,
         currency,
         frequency,
         startDate,
@@ -175,7 +183,7 @@ export function RecurringExpenseWizard({ onSubmit }: RecurringExpenseWizardProps
                 id="rec-amount"
                 type="number"
                 min={0}
-                step="0.01"
+                step={amountStep(currency)}
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
@@ -265,7 +273,7 @@ export function RecurringExpenseWizard({ onSubmit }: RecurringExpenseWizardProps
           </p>
           <p className="tabular-nums">
             <span className="font-medium text-zinc-700 dark:text-zinc-300">Amount:</span>{' '}
-            {amount ? formatCurrency(Number(amount), currency) : '—'} / {frequency}
+            {formatParsed(amount, currency)} / {frequency}
           </p>
           <p>
             <span className="font-medium text-zinc-700 dark:text-zinc-300">Starts:</span> {formatDate(startDate)}

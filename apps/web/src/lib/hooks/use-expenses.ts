@@ -106,13 +106,13 @@ export function usePayInstallment() {
     mutationFn: ({
       id,
       installmentNumber,
-      paidAmount,
+      paidAmountMinor,
     }: {
       id: string;
       installmentNumber: number;
-      paidAmount?: number;
+      paidAmountMinor?: number;
     }) =>
-      payInstallment(id, installmentNumber, paidAmount, session?.accessToken),
+      payInstallment(id, installmentNumber, paidAmountMinor, session?.accessToken),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: EXPENSES_KEY });
     },

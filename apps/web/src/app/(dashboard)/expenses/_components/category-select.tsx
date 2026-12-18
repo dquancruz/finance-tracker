@@ -47,7 +47,12 @@ export function CategorySelect({
   emptyLabel = 'All categories',
   className = '',
 }: CategorySelectProps) {
-  const { data: categories, isLoading } = useCategories();
+  const { data: allCategories, isLoading } = useCategories();
+  // every form with this select records or filters expenses
+  const categories = useMemo(
+    () => allCategories?.filter((category) => category.kind !== 'income'),
+    [allCategories],
+  );
   const [open, setOpen] = useState(false);
   const [touched, setTouched] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);

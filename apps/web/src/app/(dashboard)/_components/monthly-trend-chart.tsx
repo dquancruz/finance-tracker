@@ -24,7 +24,8 @@ function monthTickLabel(month: string): string {
 }
 
 export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) {
-  const hasData = trends.some((t) => t.total > 0);
+  const hasData = trends.some((t) => t.totalMinor > 0);
+  const excluded = trends.reduce((sum, t) => sum + t.unconvertedCount, 0);
 
   return (
     <article
@@ -34,6 +35,7 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
       <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Monthly trend</p>
       <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
         Total spend over the last {trends.length} months
+        {excluded > 0 && ` · excludes ${excluded} expense(s) that could not be converted`}
       </p>
 
       {hasData ? (
@@ -53,7 +55,7 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
                 tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
                 axisLine={false}
                 tickLine={false}
-                width={72}
+                width={88}
               />
               <Tooltip
                 formatter={(value: number) => formatCurrency(value, currency)}
@@ -69,7 +71,7 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
               />
               <Line
                 type="monotone"
-                dataKey="total"
+                dataKey="totalMinor"
                 name="Total spend"
                 stroke="var(--chart-line)"
                 strokeWidth={2}

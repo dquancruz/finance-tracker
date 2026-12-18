@@ -22,14 +22,14 @@ interface BaseExpenseInput {
 
 export interface CreateSimpleExpenseInput extends BaseExpenseInput {
   type: 'simple';
-  amount: number;
+  amountMinor: number;
   date: string;
 }
 
 export interface CreateRecurringExpenseInput extends BaseExpenseInput {
   type: 'recurring';
   description: string;
-  amount: number;
+  amountMinor: number;
   frequency: RecurringFrequency;
   startDate: string;
   endDate?: string;
@@ -38,7 +38,7 @@ export interface CreateRecurringExpenseInput extends BaseExpenseInput {
 export interface CreateInstallmentExpenseInput extends BaseExpenseInput {
   type: 'installment';
   description: string;
-  totalAmount: number;
+  totalAmountMinor: number;
   numInstallments: number;
   interestRate?: number;
   interestType?: InterestType;
@@ -52,7 +52,7 @@ export type CreateExpenseInput =
 
 export type UpdateExpenseInput = Partial<
   BaseExpenseInput & {
-    amount: number;
+    amountMinor: number;
     date: string;
     description: string;
     frequency: RecurringFrequency;
@@ -108,12 +108,12 @@ export function deleteExpense(id: string, token?: string): Promise<IExpense> {
 export function payInstallment(
   id: string,
   installmentNumber: number,
-  paidAmount: number | undefined,
+  paidAmountMinor: number | undefined,
   token?: string,
 ): Promise<IExpense> {
   return apiClient<IExpense>(
     `/expenses/${id}/installments/${installmentNumber}/pay`,
-    { method: 'POST', body: JSON.stringify({ paidAmount }) },
+    { method: 'POST', body: JSON.stringify({ paidAmountMinor }) },
     token,
   );
 }

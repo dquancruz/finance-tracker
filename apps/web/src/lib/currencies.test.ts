@@ -18,8 +18,8 @@ describe('currencies', () => {
     expect(getCurrencyOption('XYZ')).toBeUndefined();
   });
 
-  it('defaults to USD', () => {
-    expect(DEFAULT_CURRENCY).toBe('USD');
-    expect(SUPPORTED_CURRENCIES[0]?.code).toBe('USD');
+  it('defaults to GTQ, which is a supported currency', () => {
+    expect(DEFAULT_CURRENCY).toBe('GTQ');
+    expect(SUPPORTED_CURRENCIES.map((c) => c.code)).toContain(DEFAULT_CURRENCY);
   });
 });

@@ -1,10 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { convertCurrency, daysUntilDue } from '@finance-tracker/finance-utils';
+import {
+  convertCurrency,
+  calendarDayEnd,
+  calendarToday,
+  daysUntilDue,
+  DEFAULT_CURRENCY,
+} from '@finance-tracker/finance-utils';
 import type { ExchangeRates } from '@finance-tracker/finance-utils';
 import type {
   IBudgetStatus,
+  ICategoryBreakdown,
   ICategorySpend,
   IDashboardSummary,
   IMonthlyTrend,
@@ -19,17 +26,31 @@ import {
   ExpenseDocument,
 } from '../expenses/schemas/expense.schema';
 
-interface CategorySpendRow {
-  _id: string;
-  amount: number;
+interface CategorySpend {
+  /** Converted spend per category, in minor units. */
+  byCategory: Map<string, number>;
+  /** Expenses per category that could not be converted. */
+  unconverted: Map<string, number>;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+/** A percentage, not money: two decimals. */
+function percent(part: number, total: number): number {
+  return total > 0 ? Math.round((part / total) * 10000) / 100 : 0;
+}
+
+function sum(values: Iterable<number>): number {
+  let total = 0;
+  for (const value of values) total += value;
+  return total;
 }
 
 function monthLabel(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  return date.toISOString().slice(0, 7);
+}
+
+/** First instant of a month in the UTC calendar of stored dates. */
+function monthStartOf(year: number, monthIndex: number): Date {
+  return new Date(Date.UTC(year, monthIndex, 1));
 }
 
 @Injectable()
@@ -51,20 +72,8 @@ export class AnalyticsService {
     return new Map(categories.map((c) => [c._id.toString(), c]));
   }
 
-  private convertAmount(
-    amount: number,
-    fromCurrency: string | undefined,
-    displayCurrency: string,
-    rates: ExchangeRates,
-  ): number {
-    return (
-      convertCurrency(amount, fromCurrency ?? 'USD', displayCurrency, rates) ??
-      0
-    );
-  }
-
   private normalizeDisplayCurrency(code?: string): string {
-    if (!code || !/^[A-Za-z]{3}$/.test(code)) return 'USD';
+    if (!code || !/^[A-Za-z]{3}$/.test(code)) return DEFAULT_CURRENCY;
     return code.toUpperCase();
   }
 
@@ -74,53 +83,56 @@ export class AnalyticsService {
     end: Date,
     displayCurrency: string,
     rates: ExchangeRates,
-  ): Promise<CategorySpendRow[]> {
+  ): Promise<CategorySpend> {
     const expenses = await this.expenseModel
       .find({
         userId,
         deletedAt: { $exists: false },
         date: { $gte: start, $lt: end },
       })
-      .select('categoryId amount currency')
+      .select('categoryId amountMinor currency')
       .lean()
       .exec();
 
-    const byCategory = new Map<string, number>();
+    const spend: CategorySpend = {
+      byCategory: new Map(),
+      unconverted: new Map(),
+    };
     for (const expense of expenses) {
       const categoryId = String(expense.categoryId);
-      const converted = this.convertAmount(
-        expense.amount,
-        expense.currency,
+      const converted = convertCurrency(
+        expense.amountMinor,
+        expense.currency ?? DEFAULT_CURRENCY,
         displayCurrency,
         rates,
       );
-      byCategory.set(categoryId, (byCategory.get(categoryId) ?? 0) + converted);
+      const [target, value] =
+        converted === null
+          ? [spend.unconverted, 1]
+          : [spend.byCategory, converted];
+      target.set(categoryId, (target.get(categoryId) ?? 0) + value);
     }
-
-    return Array.from(byCategory.entries()).map(([id, amount]) => ({
-      _id: id,
-      amount: round2(amount),
-    }));
+    return spend;
   }
 
   private buildCategoryBreakdown(
-    rows: CategorySpendRow[],
+    spend: CategorySpend,
     categoryMap: Map<string, CategoryDocument>,
   ): ICategorySpend[] {
-    const total = rows.reduce((sum, row) => sum + row.amount, 0);
+    const total = sum(spend.byCategory.values());
 
-    return rows
-      .map((row) => {
-        const category = categoryMap.get(row._id);
+    return Array.from(spend.byCategory.entries())
+      .map(([categoryId, amountMinor]) => {
+        const category = categoryMap.get(categoryId);
         return {
-          categoryId: row._id,
+          categoryId,
           categoryName: category?.name ?? 'Uncategorized',
           color: category?.color ?? '#6B7280',
-          amount: round2(row.amount),
-          percentage: total > 0 ? round2((row.amount / total) * 100) : 0,
+          amountMinor,
+          percentage: percent(amountMinor, total),
         };
       })
-      .sort((a, b) => b.amount - a.amount);
+      .sort((a, b) => b.amountMinor - a.amountMinor);
   }
 
   /**
@@ -130,24 +142,25 @@ export class AnalyticsService {
   async getCategoryBreakdown(
     userId: string,
     options: { year?: number; month?: number; displayCurrency?: string } = {},
-  ): Promise<ICategorySpend[]> {
-    const displayCurrency = options.displayCurrency ?? 'USD';
+  ): Promise<ICategoryBreakdown> {
+    const currency = this.normalizeDisplayCurrency(options.displayCurrency);
     const rates = await this.exchangeRatesService.getRates();
-    const now = new Date();
-    const year = options.year ?? now.getFullYear();
-    const start = options.month
-      ? new Date(year, options.month - 1, 1)
-      : new Date(year, 0, 1);
+    const year = options.year ?? calendarToday().getUTCFullYear();
+    const start = monthStartOf(year, options.month ? options.month - 1 : 0);
     const end = options.month
-      ? new Date(year, options.month, 1)
-      : new Date(year + 1, 0, 1);
+      ? monthStartOf(year, options.month)
+      : monthStartOf(year + 1, 0);
 
-    const [rows, categories] = await Promise.all([
-      this.aggregateCategorySpend(userId, start, end, displayCurrency, rates),
+    const [spend, categories] = await Promise.all([
+      this.aggregateCategorySpend(userId, start, end, currency, rates),
       this.categoriesForUser(userId),
     ]);
 
-    return this.buildCategoryBreakdown(rows, this.categoryMap(categories));
+    return {
+      currency,
+      items: this.buildCategoryBreakdown(spend, this.categoryMap(categories)),
+      unconvertedCount: sum(spend.unconverted.values()),
+    };
   }
 
   /** Monthly totals + per-category breakdown for the trailing N months (including the current one). */
@@ -155,22 +168,26 @@ export class AnalyticsService {
     userId: string,
     months = 6,
     categories?: CategoryDocument[],
-    displayCurrency = 'USD',
+    displayCurrency = DEFAULT_CURRENCY as string,
   ): Promise<IMonthlyTrend[]> {
     const rates = await this.exchangeRatesService.getRates();
     const cats = categories ?? (await this.categoriesForUser(userId));
     const categoryMap = this.categoryMap(cats);
 
-    const now = new Date();
-    const monthStarts = Array.from(
-      { length: months },
-      (_, i) =>
-        new Date(now.getFullYear(), now.getMonth() - (months - 1 - i), 1),
+    const today = calendarToday();
+    const monthStarts = Array.from({ length: months }, (_, i) =>
+      monthStartOf(
+        today.getUTCFullYear(),
+        today.getUTCMonth() - (months - 1 - i),
+      ),
     );
 
-    const rowsByMonth = await Promise.all(
+    const spendByMonth = await Promise.all(
       monthStarts.map((start) => {
-        const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+        const end = monthStartOf(
+          start.getUTCFullYear(),
+          start.getUTCMonth() + 1,
+        );
         return this.aggregateCategorySpend(
           userId,
           start,
@@ -182,33 +199,36 @@ export class AnalyticsService {
     );
 
     return monthStarts.map((start, i) => {
-      const breakdown = this.buildCategoryBreakdown(
-        rowsByMonth[i],
-        categoryMap,
-      );
-      const total = round2(breakdown.reduce((sum, c) => sum + c.amount, 0));
-      return { month: monthLabel(start), total, breakdown };
+      const spend = spendByMonth[i];
+      return {
+        month: monthLabel(start),
+        currency: displayCurrency,
+        totalMinor: sum(spend.byCategory.values()),
+        breakdown: this.buildCategoryBreakdown(spend, categoryMap),
+        unconvertedCount: sum(spend.unconverted.values()),
+      };
     });
   }
 
-  /** Budget vs. actual for every category that has a `budgetLimit` set. */
+  /** Budget vs. actual for every category that has a budget set. */
   async getBudgetStatus(
     userId: string,
     categories?: CategoryDocument[],
-    displayCurrency = 'USD',
+    displayCurrency = DEFAULT_CURRENCY as string,
   ): Promise<IBudgetStatus[]> {
     const rates = await this.exchangeRatesService.getRates();
     const cats = categories ?? (await this.categoriesForUser(userId));
-    const budgeted = cats.filter((c) => c.budgetLimit != null);
+    const budgeted = cats.filter((c) => c.budgetLimitMinor != null);
     if (budgeted.length === 0) return [];
 
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const yearStart = new Date(now.getFullYear(), 0, 1);
-    const yearEnd = new Date(now.getFullYear() + 1, 0, 1);
+    const today = calendarToday();
+    const year = today.getUTCFullYear();
+    const monthStart = monthStartOf(year, today.getUTCMonth());
+    const monthEnd = monthStartOf(year, today.getUTCMonth() + 1);
+    const yearStart = monthStartOf(year, 0);
+    const yearEnd = monthStartOf(year + 1, 0);
 
-    const [monthlyRows, yearlyRows] = await Promise.all([
+    const [monthly, yearly] = await Promise.all([
       this.aggregateCategorySpend(
         userId,
         monthStart,
@@ -224,30 +244,29 @@ export class AnalyticsService {
         rates,
       ),
     ]);
-    const monthlySpend = new Map(monthlyRows.map((r) => [r._id, r.amount]));
-    const yearlySpend = new Map(yearlyRows.map((r) => [r._id, r.amount]));
-
     return budgeted.map((category) => {
       const id = category._id.toString();
-      const spendMap =
-        category.budgetPeriod === 'yearly' ? yearlySpend : monthlySpend;
-      const spent = round2(spendMap.get(id) ?? 0);
-      const budgetSourceCurrency = category.budgetCurrency ?? 'USD';
-      const budgetLimit = round2(
-        this.convertAmount(
-          category.budgetLimit!,
-          budgetSourceCurrency,
-          displayCurrency,
-          rates,
-        ),
+      const spend = category.budgetPeriod === 'yearly' ? yearly : monthly;
+      const spentMinor = spend.byCategory.get(id) ?? 0;
+      const budgetLimitMinor = convertCurrency(
+        category.budgetLimitMinor!,
+        category.budgetCurrency ?? DEFAULT_CURRENCY,
+        displayCurrency,
+        rates,
       );
       return {
         categoryId: id,
         categoryName: category.name,
-        budgetLimit,
-        spent,
-        remaining: round2(budgetLimit - spent),
-        percentage: budgetLimit > 0 ? round2((spent / budgetLimit) * 100) : 0,
+        currency: displayCurrency,
+        budgetLimitMinor,
+        spentMinor,
+        remainingMinor:
+          budgetLimitMinor === null ? null : budgetLimitMinor - spentMinor,
+        percentage:
+          budgetLimitMinor === null
+            ? null
+            : percent(spentMinor, budgetLimitMinor),
+        unconvertedCount: spend.unconverted.get(id) ?? 0,
       };
     });
   }
@@ -256,11 +275,10 @@ export class AnalyticsService {
   async getUpcomingPayments(
     userId: string,
     withinDays = 30,
-    displayCurrency = 'USD',
+    displayCurrency = DEFAULT_CURRENCY as string,
   ): Promise<IUpcomingItem[]> {
     const rates = await this.exchangeRatesService.getRates();
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() + withinDays);
+    const cutoff = calendarDayEnd(withinDays);
 
     const [recurring, installments] = await Promise.all([
       this.expenseModel
@@ -282,13 +300,15 @@ export class AnalyticsService {
     ).map((expense) => ({
       expenseId: expense._id.toString(),
       description: expense.description ?? 'Recurring expense',
-      amount: this.convertAmount(
-        expense.amount,
+      amountMinor: convertCurrency(
+        expense.amountMinor,
         expense.currency,
         displayCurrency,
         rates,
       ),
       currency: displayCurrency,
+      originalAmountMinor: expense.amountMinor,
+      originalCurrency: expense.currency,
       dueDate: expense.nextDueDate!,
       daysUntilDue: daysUntilDue(expense.nextDueDate!),
       type: 'recurring',
@@ -304,13 +324,15 @@ export class AnalyticsService {
         .map((row) => ({
           expenseId: expense._id.toString(),
           description: `${expense.description ?? 'Installment'} (#${row.installmentNumber})`,
-          amount: this.convertAmount(
-            row.totalDue,
+          amountMinor: convertCurrency(
+            row.totalDueMinor,
             expense.currency,
             displayCurrency,
             rates,
           ),
           currency: displayCurrency,
+          originalAmountMinor: row.totalDueMinor,
+          originalCurrency: expense.currency,
           dueDate: row.dueDate,
           daysUntilDue: daysUntilDue(row.dueDate),
           type: 'installment' as const,
@@ -325,22 +347,23 @@ export class AnalyticsService {
   /** Aggregated payload backing the dashboard — one call, every widget. */
   async getSummary(
     userId: string,
-    displayCurrency = 'USD',
+    displayCurrency = DEFAULT_CURRENCY as string,
   ): Promise<IDashboardSummary> {
     const targetCurrency = this.normalizeDisplayCurrency(displayCurrency);
     const rates = await this.exchangeRatesService.getRates();
-    const now = new Date();
-    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thisMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const today = calendarToday();
+    const year = today.getUTCFullYear();
+    const thisMonthStart = monthStartOf(year, today.getUTCMonth());
+    const thisMonthEnd = monthStartOf(year, today.getUTCMonth() + 1);
+    const lastMonthStart = monthStartOf(year, today.getUTCMonth() - 1);
     const lastMonthEnd = thisMonthStart;
 
     const categories = await this.categoriesForUser(userId);
     const categoryMap = this.categoryMap(categories);
 
     const [
-      thisMonthRows,
-      lastMonthRows,
+      thisMonth,
+      lastMonth,
       budgetStatus,
       upcomingPayments,
       monthlyTrends,
@@ -364,28 +387,26 @@ export class AnalyticsService {
       this.getMonthlyTrends(userId, 6, categories, targetCurrency),
     ]);
 
-    const categoryBreakdown = this.buildCategoryBreakdown(
-      thisMonthRows,
-      categoryMap,
-    );
-    const totalThisMonth = round2(
-      categoryBreakdown.reduce((sum, c) => sum + c.amount, 0),
-    );
-    const totalLastMonth = round2(
-      lastMonthRows.reduce((sum, r) => sum + r.amount, 0),
-    );
+    const totalThisMonthMinor = sum(thisMonth.byCategory.values());
+    const totalLastMonthMinor = sum(lastMonth.byCategory.values());
     const monthOverMonthChange =
-      totalLastMonth > 0
-        ? round2(((totalThisMonth - totalLastMonth) / totalLastMonth) * 100)
-        : totalThisMonth > 0
+      totalLastMonthMinor > 0
+        ? percent(
+            totalThisMonthMinor - totalLastMonthMinor,
+            totalLastMonthMinor,
+          )
+        : totalThisMonthMinor > 0
           ? 100
           : 0;
 
     return {
-      totalThisMonth,
-      totalLastMonth,
+      currency: targetCurrency,
+      totalThisMonthMinor,
+      totalLastMonthMinor,
       monthOverMonthChange,
-      categoryBreakdown,
+      unconvertedThisMonth: sum(thisMonth.unconverted.values()),
+      unconvertedLastMonth: sum(lastMonth.unconverted.values()),
+      categoryBreakdown: this.buildCategoryBreakdown(thisMonth, categoryMap),
       budgetStatus,
       upcomingPayments,
       monthlyTrends,

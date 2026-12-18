@@ -1,14 +1,16 @@
 import {
   IsIn,
-  IsNumber,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
-import type { BudgetPeriod } from '@finance-tracker/shared';
+import { MAX_AMOUNT_MINOR } from '@finance-tracker/finance-utils';
+import type { BudgetPeriod, CategoryKind } from '@finance-tracker/shared';
 
 export class CreateCategoryDto {
   @IsString()
@@ -27,9 +29,14 @@ export class CreateCategoryDto {
   color: string;
 
   @IsOptional()
-  @IsNumber()
+  @IsIn(['income', 'expense'])
+  kind?: CategoryKind;
+
+  @IsOptional()
+  @IsInt()
   @Min(0)
-  budgetLimit?: number;
+  @Max(MAX_AMOUNT_MINOR)
+  budgetLimitMinor?: number;
 
   @IsOptional()
   @IsIn(['monthly', 'yearly'])

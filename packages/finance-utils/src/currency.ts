@@ -1,3 +1,5 @@
+import { currencyExponent, roundMinor } from './money';
+
 /** USD-relative rates: 1 USD = rates[code] units of `code`. */
 export type ExchangeRates = Record<string, number>;
 
@@ -6,22 +8,20 @@ export interface ConvertedSum {
   unconvertedCount: number;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
 /**
- * Converts `amount` from `from` to `to` using USD-relative exchange rates.
- * Rates follow open.er-api.com semantics (1 USD = rates[GTQ] quetzales).
- * Returns `null` when a rate is missing so callers can skip or surface errors.
+ * Converts an amount in minor units of `from` into minor units of `to`, using
+ * USD-relative exchange rates (open.er-api.com: 1 USD = rates[GTQ] quetzales).
+ * Rates are decimals; the result is rounded to an integer once, at the end.
+ * Returns `null` when the amount cannot be converted (missing rate, or not an
+ * exact integer): callers must surface that, never count it as zero.
  */
 export function convertCurrency(
-  amount: number,
+  amountMinor: number,
   from: string,
   to: string,
   rates: ExchangeRates,
 ): number | null {
-  if (from === to) return round2(amount);
+  if (from === to) return exact(roundMinor(amountMinor));
 
   const fromRate = from === 'USD' ? 1 : rates[from];
   const toRate = to === 'USD' ? 1 : rates[to];
@@ -30,12 +30,19 @@ export function convertCurrency(
     return null;
   }
 
-  const amountInUsd = from === 'USD' ? amount : amount / fromRate;
-  const converted = to === 'USD' ? amountInUsd : amountInUsd * toRate;
-  return round2(converted);
+  // The two currencies may not have the same number of decimals
+  const scale = 10 ** (currencyExponent(to) - currencyExponent(from));
+  return exact(roundMinor((amountMinor / fromRate) * toRate * scale));
 }
 
-/** Sums monetary amounts after converting each to the target currency. */
+function exact(value: number): number | null {
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/**
+ * Sums amounts in minor units after converting each to the target currency.
+ * `amount` and `total` are minor units.
+ */
 export function sumConvertedAmounts(
   items: Array<{ amount: number; currency: string }>,
   targetCurrency: string,
@@ -57,5 +64,5 @@ export function sumConvertedAmounts(
     return sum + converted;
   }, 0);
 
-  return { total: round2(total), unconvertedCount };
+  return { total, unconvertedCount };
 }

@@ -23,6 +23,15 @@ test.describe('login page', () => {
     ).toBeVisible();
   });
 
+  test('explains a Google sign-in refused by the allowlist', async ({
+    page,
+  }) => {
+    await page.goto('/login?error=EmailNotAllowed');
+    await expect(page.locator('#login-error')).toHaveText(
+      'This email is not allowed to access this app.',
+    );
+  });
+
   test('links to the register page', async ({ page }) => {
     await page.getByRole('link', { name: 'Create one' }).click();
     await expect(page).toHaveURL(/\/register$/);

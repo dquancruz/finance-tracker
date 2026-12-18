@@ -40,7 +40,7 @@ export default function EditExpensePage() {
             submitLabel="Save changes"
             initial={{
               categoryId: expense.categoryId,
-              amount: expense.amount,
+              amountMinor: expense.amountMinor,
               date: toDateInputValue(expense.date),
               currency: expense.currency,
               notes: expense.notes,
@@ -53,9 +53,10 @@ export default function EditExpensePage() {
 
         {expense.type === 'recurring' && (
           <RecurringExpenseEditForm
+            currency={expense.currency}
             initial={{
               description: expense.description,
-              amount: expense.amount,
+              amountMinor: expense.amountMinor,
               frequency: expense.frequency,
               endDate: expense.endDate
                 ? toDateInputValue(expense.endDate)
@@ -74,7 +75,7 @@ export default function EditExpensePage() {
             initial={{
               categoryId: expense.categoryId,
               description: expense.description,
-              totalAmount: expense.totalAmount,
+              totalAmountMinor: expense.totalAmountMinor,
               numInstallments: expense.numInstallments,
               currency: expense.currency,
               interestRate: expense.interestRate,

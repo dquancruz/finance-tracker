@@ -1,5 +1,139 @@
 # Changelog
 
+## [0.18.1] - 2026-12-18
+
+- chore(deps): bump the production-patches group with 5 updates (#85)
+
+
+## [0.18.0] - 2026-12-17
+
+- feat(api,web): pantalla de deudas (#91)
+
+
+## [0.17.0] - 2026-12-17
+
+- feat(api,web): pantalla de movimientos con recurrentes (#90)
+
+
+## [0.16.1] - 2026-12-17
+
+- fix(web): detalles de la pantalla de cuentas (#89)
+
+
+## [0.16.0] - 2026-12-17
+
+- feat(web): pantalla de cuentas (#84)
+
+
+## [0.15.1] - 2026-12-17
+
+- fix(api,web): límite de login por cliente y lista también en login (#83)
+
+
+## [0.15.0] - 2026-12-17
+
+- feat(api,web): registro restringido con ALLOWED_EMAILS (#82)
+
+
+## [0.14.3] - 2026-12-17
+
+- chore(deps-dev): bump globals from 17.11.0 to 17.15.0 (#79)
+
+
+## [0.14.2] - 2026-12-17
+
+- chore(deps-dev): bump tailwindcss from 4.3.3 to 4.3.5 (#78)
+- chore(deps-dev): bump jest and @types/jest (#77)
+- refactor(api): usar el día de calendario para la clave mensual de alertas (#76)
+
+
+## [0.14.1] - 2026-12-08
+
+- docs: manage ADRs, specs, pending items and the log with engkit (#81)
+
+
+## [0.14.0] - 2026-12-02
+
+- feat(shared,api): deudas con pagos y resumen (PR-2.3) (#75)
+
+
+## [0.13.0] - 2026-12-02
+
+- feat(shared,api): transacciones y reglas recurrentes (PR-2.2) (#74)
+
+
+## [0.12.0] - 2026-12-02
+
+- feat(shared,api): cuentas con saldo derivado (PR-2.1) (#73)
+
+
+## [0.11.3] - 2026-12-02
+
+- fix(web): pedir la tasa de interés en porcentaje (#72)
+
+
+## [0.11.2] - 2026-12-02
+
+- fix(api,web): tratar las fechas como días de calendario (#71)
+
+
+## [0.11.1] - 2026-12-02
+
+- refactor(api,web): migrar montos a minor units (PR-1.2) (#70)
+
+
+## [0.11.0] - 2026-12-02
+
+- feat(finance-utils): add money utilities in minor units (PR-1.1) (#69)
+
+
+## [0.10.16] - 2026-12-02
+
+- docs: restore plan decisions reverted by the last plan update (#59)
+
+
+## [0.10.15] - 2026-12-02
+
+- fix: resolve the bugs found in Phase 0 (PR-0.5) (#66)
+
+
+## [0.10.14] - 2026-12-01
+
+- chore: authorize npm install scripts explicitly (#65)
+
+
+## [0.10.13] - 2026-12-01
+
+- chore(deps): upgrade vite and vitest and drop plugin-react (#63)
+
+
+## [0.10.12] - 2026-12-01
+
+- chore(deps): upgrade mongoose to 9 (#62)
+
+
+## [0.10.11] - 2026-12-01
+
+- chore(deps): upgrade google-auth-library to 11 (#61)
+
+
+## [0.10.10] - 2026-12-01
+
+- chore(deps): align @types/node with Node 24 in every workspace (#64)
+
+
+## [0.10.9] - 2026-12-01
+
+- chore: upgrade the runtime to Node 24 LTS (#58)
+- chore(release): v0.10.9 [skip ci]
+- fix(deps): resolve the ws advisory and run the audit as its own job (#68)
+
+
+## [0.10.9] - 2026-12-01
+
+- fix(deps): resolve the ws advisory and run the audit as its own job (#68)
+
+
 ## [0.10.8] - 2026-12-01
 
 - Merge pull request #45 from dquancruz/dependabot/npm_and_yarn/nestjs/cli-12.0.0

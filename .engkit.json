@@ -1,0 +1,22 @@
+{
+  "lang": "en",
+  "paths": {
+    "adrDir": "docs/adr",
+    "adrTemplate": "docs/adr/0000-template.md",
+    "log": "docs/log",
+    "claude": "CLAUDE.md",
+    "agents": "AGENTS.md",
+    "glossary": "docs/glossary.md",
+    "pending": "docs/pending",
+    "design": "docs/current-design.md",
+    "decisions": "docs/DECISIONS.md"
+  },
+  "layout": {
+    "pending": "dir",
+    "log": "dir"
+  },
+  "without": [
+    "design",
+    "glossary"
+  ]
+}

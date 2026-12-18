@@ -206,7 +206,7 @@ export class UsersService implements OnModuleInit {
       .findByIdAndUpdate(
         existing._id,
         { $set, $unset: { passwordHash: 1 } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
 
@@ -224,13 +224,17 @@ export class UsersService implements OnModuleInit {
     dto: UpdateUserInput,
   ): Promise<UserDocument | null> {
     return this.userModel
-      .findByIdAndUpdate(id, { $set: dto }, { new: true })
+      .findByIdAndUpdate(id, { $set: dto }, { returnDocument: 'after' })
       .exec();
   }
 
   async softDelete(id: string): Promise<UserDocument | null> {
     return this.userModel
-      .findByIdAndUpdate(id, { $set: { deletedAt: new Date() } }, { new: true })
+      .findByIdAndUpdate(
+        id,
+        { $set: { deletedAt: new Date() } },
+        { returnDocument: 'after' },
+      )
       .exec();
   }
 }

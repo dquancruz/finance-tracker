@@ -98,6 +98,18 @@ test('allows mentions of variable names, placeholders and example files', (t) =>
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
+test('commits as the git-configured author unless GIT_AUTHOR_* is set', (t) => {
+  const repo = fixture(t);
+  repo.write('a.txt', 'hello\n');
+  assert.equal(repo.run('-m', 'feat: add a', '-f', 'a.txt').status, 0);
+  assert.equal(repo.git('log', '-1', '--format=%an <%ae>'), 'Test <test@example.invalid>');
+
+  repo.write('b.txt', 'hello\n');
+  const env = { ...ENV, GIT_AUTHOR_NAME: 'Someone', GIT_AUTHOR_EMAIL: 'someone@example.invalid' };
+  assert.equal(repo.runWith({ env }, '-m', 'feat: add b', '-f', 'b.txt').status, 0);
+  assert.equal(repo.git('log', '-1', '--format=%an <%ae>'), 'Someone <someone@example.invalid>');
+});
+
 test('does not evaluate the message or paths in a shell', (t) => {
   const repo = fixture(t);
   repo.write('app/(auth)/a b.txt', 'hello\n');

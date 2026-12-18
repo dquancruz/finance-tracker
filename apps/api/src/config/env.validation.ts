@@ -10,8 +10,10 @@ import {
   MaxLength,
   Min,
   MinLength,
+  isEmail,
   validateSync,
 } from 'class-validator';
+import { parseAllowedEmails } from './allowed-emails';
 
 enum Environment {
   Development = 'development',
@@ -79,6 +81,25 @@ class EnvironmentVariables {
   @Min(1)
   THROTTLE_LIMIT: number = 100;
 
+  /**
+   * Comma-separated emails that may register or sign in with Google. Sign-up is
+   * open when the variable is not set.
+   */
+  @IsOptional()
+  @IsString()
+  ALLOWED_EMAILS?: string;
+
+  /**
+   * Shared with the web server, which then may say which client a sign-in call
+   * is for. Without it, every web sign-in counts against one rate limit.
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(32, {
+    message: 'INTERNAL_API_SECRET must be at least 32 characters long',
+  })
+  INTERNAL_API_SECRET?: string;
+
   /** Optional bootstrap admin — both email and password must be set together. */
   @IsOptional()
   @IsEmail()
@@ -141,6 +162,17 @@ export function validate(
   ) {
     throw new Error(
       'ADMIN_PASSWORD must not use the documented example value in production',
+    );
+  }
+
+  // a typo must stop the boot, not lock everyone out or open sign-up
+  const allowedEmails = parseAllowedEmails(validatedConfig.ALLOWED_EMAILS);
+  if (
+    allowedEmails &&
+    (allowedEmails.length === 0 || !allowedEmails.every((e) => isEmail(e)))
+  ) {
+    throw new Error(
+      'ALLOWED_EMAILS must be a comma-separated list of emails; remove the variable to leave sign-up open',
     );
   }
 

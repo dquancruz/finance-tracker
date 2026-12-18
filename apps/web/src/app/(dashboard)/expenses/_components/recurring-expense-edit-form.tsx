@@ -4,12 +4,13 @@ import type { RecurringFrequency } from '@finance-tracker/shared';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toDateInputValue } from '@/lib/format';
+import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 
 const FREQUENCIES: RecurringFrequency[] = ['daily', 'weekly', 'monthly', 'yearly'];
 
 export interface RecurringEditValues {
   description: string;
-  amount: number;
+  amountMinor: number;
   frequency: RecurringFrequency;
   endDate?: string;
   isActive: boolean;
@@ -17,16 +18,18 @@ export interface RecurringEditValues {
 
 interface RecurringExpenseEditFormProps {
   initial: RecurringEditValues;
+  currency: string;
   onSubmit: (values: RecurringEditValues) => Promise<unknown>;
 }
 
 export function RecurringExpenseEditForm({
   initial,
+  currency,
   onSubmit,
 }: RecurringExpenseEditFormProps) {
   const router = useRouter();
   const [description, setDescription] = useState(initial.description);
-  const [amount, setAmount] = useState(initial.amount.toString());
+  const [amount, setAmount] = useState(toAmountInput(initial.amountMinor, currency));
   const [frequency, setFrequency] = useState(initial.frequency);
   const [endDate, setEndDate] = useState(
     initial.endDate ? toDateInputValue(initial.endDate) : '',
@@ -40,15 +43,15 @@ export function RecurringExpenseEditForm({
     setError(null);
 
     if (!description.trim()) return setError('Description is required.');
-    if (!Number(amount) || Number(amount) <= 0) {
-      return setError('Amount must be a positive number.');
-    }
+    const parsed = parseAmount(amount, currency);
+    if ('error' in parsed) return setError(parsed.error);
+    if (parsed.amountMinor === 0) return setError('Amount must be a positive number.');
 
     setPending(true);
     try {
       await onSubmit({
         description: description.trim(),
-        amount: Number(amount),
+        amountMinor: parsed.amountMinor,
         frequency,
         endDate: endDate || undefined,
         isActive,
@@ -92,7 +95,7 @@ export function RecurringExpenseEditForm({
             id="rec-edit-amount"
             type="number"
             min={0}
-            step="0.01"
+            step={amountStep(currency)}
             required
             value={amount}
             onChange={(e) => setAmount(e.target.value)}

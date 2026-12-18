@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useDeleteCategory, useUpdateCategory } from '@/lib/hooks/use-categories';
 import { formatCurrency } from '@/lib/format';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
+import { amountStep, parseAmount, toAmountInput } from '@/lib/money-input';
 
 interface CategoryListProps {
   categories: ICategory[];
@@ -64,20 +65,29 @@ function CategoryRow({
   const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
   const [editing, setEditing] = useState(false);
+  // An existing budget keeps its currency: editing it must not relabel the amount
+  const editCurrency = category.budgetCurrency ?? currency;
   const [budgetLimit, setBudgetLimit] = useState(
-    category.budgetLimit?.toString() ?? '',
+    toAmountInput(category.budgetLimitMinor, editCurrency),
   );
+  const [error, setError] = useState<string | null>(null);
   const [budgetPeriod, setBudgetPeriod] = useState<'monthly' | 'yearly'>(
     category.budgetPeriod ?? 'monthly',
   );
 
   async function handleSaveBudget() {
+    const parsed = budgetLimit ? parseAmount(budgetLimit, editCurrency) : undefined;
+    if (parsed && 'error' in parsed) {
+      setError(parsed.error);
+      return;
+    }
+    setError(null);
     await updateCategory.mutateAsync({
       id: category._id,
       input: {
-        budgetLimit: budgetLimit ? Number(budgetLimit) : undefined,
+        budgetLimitMinor: parsed?.amountMinor,
         budgetPeriod: budgetLimit ? budgetPeriod : undefined,
-        budgetCurrency: budgetLimit ? currency : undefined,
+        budgetCurrency: budgetLimit ? editCurrency : undefined,
       },
     });
     setEditing(false);
@@ -102,13 +112,14 @@ function CategoryRow({
             <input
               type="number"
               min={0}
-              step="0.01"
+              step={amountStep(editCurrency)}
               value={budgetLimit}
               onChange={(e) => setBudgetLimit(e.target.value)}
               placeholder="No limit"
               aria-label={`Budget limit for ${category.name}`}
               className="w-28 rounded-md border border-zinc-300 px-2 py-1 text-xs tabular-nums focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-zinc-700"
             />
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">{editCurrency}</span>
             <select
               value={budgetPeriod}
               disabled={!budgetLimit}
@@ -136,11 +147,16 @@ function CategoryRow({
             >
               Cancel
             </button>
+            {error && (
+              <span role="alert" className="text-xs text-red-600 dark:text-red-400">
+                {error}
+              </span>
+            )}
           </div>
         ) : (
           <p className="mt-0.5 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-            {category.budgetLimit
-              ? `Budget: ${formatCurrency(category.budgetLimit, category.budgetCurrency ?? currency)} / ${category.budgetPeriod}`
+            {category.budgetLimitMinor
+              ? `Budget: ${formatCurrency(category.budgetLimitMinor, category.budgetCurrency ?? currency)} / ${category.budgetPeriod}`
               : 'No budget set'}
           </p>
         )}

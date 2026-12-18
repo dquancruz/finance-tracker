@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
 import { getDashboardView } from "@/lib/dashboard-view";
 import { useDashboardSummary } from "@/lib/hooks/use-analytics";
@@ -73,6 +74,13 @@ function PageShell({ children }: { children: React.ReactNode }) {
         </h1>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
           Your financial overview
+        </p>
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          This dashboard still shows your earlier expenses. What you record in{" "}
+          <Link href="/movements" className="font-medium underline">
+            Movements
+          </Link>{" "}
+          will appear here in a later update.
         </p>
       </header>
       {children}
@@ -163,16 +171,20 @@ export default function DashboardPage() {
 
   return (
     <PageShell>
-      <SummaryCards summary={summary} currency={currency} />
+      <SummaryCards summary={summary} />
 
       <section aria-label="Charts" className="mt-6 grid gap-6 lg:grid-cols-2">
-        <MonthlyTrendChart trends={summary.monthlyTrends} currency={currency} />
-        <CategoryBreakdownChart breakdown={summary.categoryBreakdown} currency={currency} />
+        <MonthlyTrendChart trends={summary.monthlyTrends} currency={summary.currency} />
+        <CategoryBreakdownChart
+          breakdown={summary.categoryBreakdown}
+          currency={summary.currency}
+          unconvertedCount={summary.unconvertedThisMonth}
+        />
       </section>
 
       <section aria-label="Details" className="mt-6 grid gap-6 lg:grid-cols-2">
-        <BudgetStatusCards budgetStatus={summary.budgetStatus} currency={currency} />
-        <UpcomingPaymentsList payments={summary.upcomingPayments} currency={currency} />
+        <BudgetStatusCards budgetStatus={summary.budgetStatus} />
+        <UpcomingPaymentsList payments={summary.upcomingPayments} />
       </section>
     </PageShell>
   );

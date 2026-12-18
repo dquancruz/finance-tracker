@@ -63,10 +63,10 @@ export function ExpenseTable({ expenses, categories }: ExpenseTableProps) {
                 : expense.type === 'installment'
                   ? expense.startDate
                   : expense.date;
-            const amount =
+            const amountMinor =
               expense.type === 'installment'
-                ? expense.totalAmount
-                : expense.amount;
+                ? expense.totalAmountMinor
+                : expense.amountMinor;
 
             return (
               <tr key={expense._id}>
@@ -83,7 +83,7 @@ export function ExpenseTable({ expenses, categories }: ExpenseTableProps) {
                 </td>
                 <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{formatDate(date)}</td>
                 <td className="px-4 py-3 text-right font-medium tabular-nums text-zinc-900 dark:text-zinc-50">
-                  {formatCurrency(amount, expense.currency)}
+                  {formatCurrency(amountMinor, expense.currency)}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-2">

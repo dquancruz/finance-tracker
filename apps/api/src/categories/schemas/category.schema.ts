@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
-import type { BudgetPeriod } from '@finance-tracker/shared';
+import type { BudgetPeriod, CategoryKind } from '@finance-tracker/shared';
+import { MINOR_UNITS } from '../../common/minor-units';
 
 export type CategoryDocument = HydratedDocument<Category>;
 
@@ -19,8 +20,11 @@ export class Category {
   @Prop({ required: true })
   color: string;
 
-  @Prop({ min: 0 })
-  budgetLimit?: number;
+  @Prop({ type: String, enum: ['income', 'expense'], default: 'expense' })
+  kind: CategoryKind;
+
+  @Prop({ min: 0, validate: MINOR_UNITS })
+  budgetLimitMinor?: number;
 
   @Prop({ type: String, enum: ['monthly', 'yearly'] })
   budgetPeriod?: BudgetPeriod;

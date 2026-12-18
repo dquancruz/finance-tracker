@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { EmojiPicker } from '@/components/emoji-picker';
 import { useCreateCategory } from '@/lib/hooks/use-categories';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
+import { amountStep, parseAmount } from '@/lib/money-input';
 
 const BUDGET_PERIODS = ['monthly', 'yearly'] as const;
 
@@ -31,12 +32,18 @@ export function CategoryForm() {
       return;
     }
 
+    const parsed = budgetLimit ? parseAmount(budgetLimit, currency) : undefined;
+    if (parsed && 'error' in parsed) {
+      setError(parsed.error);
+      return;
+    }
+
     try {
       await createCategory.mutateAsync({
         name: name.trim(),
         icon,
         color,
-        budgetLimit: budgetLimit ? Number(budgetLimit) : undefined,
+        budgetLimitMinor: parsed?.amountMinor,
         budgetPeriod: budgetLimit ? budgetPeriod : undefined,
         budgetCurrency: budgetLimit ? currency : undefined,
       });
@@ -116,7 +123,7 @@ export function CategoryForm() {
             id="cat-budget-limit"
             type="number"
             min={0}
-            step="0.01"
+            step={amountStep(currency)}
             value={budgetLimit}
             onChange={(e) => setBudgetLimit(e.target.value)}
             placeholder="Optional"

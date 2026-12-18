@@ -30,6 +30,11 @@ budgets and real-time analytics.
 
 ---
 
+Amounts are stored and sent as integers in each currency's ISO 4217 minor unit
+(`amountMinor`, `budgetLimitMinor`, …), and new users default to `GTQ`. If your
+database has older decimal amounts, run the
+[money migration](docs/deployment/money-migration.md) before starting the API.
+
 ## Tech Stack
 
 | Layer            | Technology                                              |
@@ -55,15 +60,19 @@ finance-tracker/
 ├── apps/
 │   ├── api/                    # NestJS API (port 3001)
 │   │   └── src/
+│   │       ├── accounts/       # Accounts and their derived balance
 │   │       ├── analytics/      # Summaries, trends, budgets, upcoming payments
 │   │       ├── auth/           # Register, login, Google, JWT + Passport
 │   │       ├── categories/     # Categories and budgets
 │   │       ├── config/         # Environment validation
+│   │       ├── debts/          # Loans and card installments
 │   │       ├── exchange-rates/ # Currency rates
 │   │       ├── expenses/       # Expenses and the recurring processor
 │   │       ├── notifications/  # Budget and due-date alerts
 │   │       ├── realtime/       # Socket.io gateway
+│   │       ├── recurring-rules/ # Recurring transactions and their daily job
 │   │       ├── scripts/        # Maintenance scripts (index sync)
+│   │       ├── transactions/   # Income, expenses and transfers
 │   │       ├── users/          # User model and service
 │   │       └── main.ts         # Bootstrap (see also app.module.ts)
 │   └── web/                    # Next.js frontend (port 3000)
@@ -89,8 +98,8 @@ finance-tracker/
 
 ### Prerequisites
 
-- Node.js 20 (the version used by CI and Docker)
-- npm >= 10
+- Node.js 24 (see `.nvmrc`; used by CI and Docker)
+- npm >= 11
 - A MongoDB database (an Atlas free cluster works)
 - A Google OAuth app (optional, for Google sign-in)
 

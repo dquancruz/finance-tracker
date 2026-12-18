@@ -1,5 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import {
+  calendarToday,
+  DEFAULT_CURRENCY,
+  formatMoney,
+} from '@finance-tracker/finance-utils';
 import type { IBudgetStatus, IUpcomingItem } from '@finance-tracker/shared';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -17,16 +22,17 @@ const UPCOMING_PAYMENT_WINDOW_DAYS = 3;
 /** Budget usage percentage at (or above) which a category counts as "over budget". */
 const BUDGET_OVERRUN_THRESHOLD = 100;
 
-function monthKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+/** The calendar month "today" falls in, like the budgets it dedupes. */
+function monthKey(): string {
+  return calendarToday().toISOString().slice(0, 7);
 }
 
-function formatAmount(amount: number): string {
-  return amount.toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 2,
-  });
+function formatAmount(amountMinor: number, currency: string): string {
+  try {
+    return formatMoney({ amountMinor, currency }, 'en-US');
+  } catch {
+    return `${amountMinor} ${currency} (minor units)`;
+  }
 }
 
 /**
@@ -74,8 +80,9 @@ export class NotificationsProcessor {
 
       for (const user of users) {
         const userId = user._id.toString();
-        created += await this.checkBudgetOverruns(userId);
-        created += await this.checkUpcomingPayments(userId);
+        const currency = user.defaultCurrency ?? DEFAULT_CURRENCY;
+        created += await this.checkBudgetOverruns(userId, currency);
+        created += await this.checkUpcomingPayments(userId, currency);
       }
 
       if (created > 0) {
@@ -86,10 +93,18 @@ export class NotificationsProcessor {
     }
   }
 
-  private async checkBudgetOverruns(userId: string): Promise<number> {
-    const budgetStatus = await this.analyticsService.getBudgetStatus(userId);
+  private async checkBudgetOverruns(
+    userId: string,
+    currency: string,
+  ): Promise<number> {
+    const budgetStatus = await this.analyticsService.getBudgetStatus(
+      userId,
+      undefined,
+      currency,
+    );
+    // A budget that cannot be converted has no percentage to compare
     const overruns = budgetStatus.filter(
-      (b) => b.percentage >= BUDGET_OVERRUN_THRESHOLD,
+      (b) => b.percentage !== null && b.percentage >= BUDGET_OVERRUN_THRESHOLD,
     );
 
     let created = 0;
@@ -103,15 +118,20 @@ export class NotificationsProcessor {
     userId: string,
     overrun: IBudgetStatus,
   ): Promise<boolean> {
-    const dedupeKey = `budget:${overrun.categoryId}:${monthKey(new Date())}`;
+    const dedupeKey = `budget:${overrun.categoryId}:${monthKey()}`;
 
     const { notification, created } =
       await this.notificationsService.createDeduped(userId, {
         type: 'budget_overrun',
         title: `Budget exceeded: ${overrun.categoryName}`,
-        message: `You've spent ${formatAmount(overrun.spent)} of your ${formatAmount(
-          overrun.budgetLimit,
-        )} budget for ${overrun.categoryName} (${overrun.percentage.toFixed(0)}%).`,
+        message: `You've spent ${formatAmount(overrun.spentMinor, overrun.currency)} of your ${formatAmount(
+          overrun.budgetLimitMinor!,
+          overrun.currency,
+        )} budget for ${overrun.categoryName} (${overrun.percentage!.toFixed(0)}%).${
+          overrun.unconvertedCount > 0
+            ? ` ${overrun.unconvertedCount} expense(s) could not be converted and are not included.`
+            : ''
+        }`,
         dedupeKey,
         metadata: {
           categoryId: overrun.categoryId,
@@ -124,10 +144,14 @@ export class NotificationsProcessor {
     return true;
   }
 
-  private async checkUpcomingPayments(userId: string): Promise<number> {
+  private async checkUpcomingPayments(
+    userId: string,
+    currency: string,
+  ): Promise<number> {
     const upcoming = await this.analyticsService.getUpcomingPayments(
       userId,
       UPCOMING_PAYMENT_WINDOW_DAYS,
+      currency,
     );
     const dueSoon = upcoming.filter(
       (item) =>
@@ -155,7 +179,11 @@ export class NotificationsProcessor {
       await this.notificationsService.createDeduped(userId, {
         type: 'payment_due',
         title: 'Upcoming payment',
-        message: `${item.description} — ${formatAmount(item.amount)} due ${dueLabel}.`,
+        message: `${item.description} — ${
+          item.amountMinor === null
+            ? formatAmount(item.originalAmountMinor, item.originalCurrency)
+            : formatAmount(item.amountMinor, item.currency)
+        } due ${dueLabel}.`,
         dedupeKey,
         metadata: { expenseId: item.expenseId },
       });

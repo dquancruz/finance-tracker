@@ -1,7 +1,7 @@
 'use client';
 
 import type { IInstallmentPayment } from '@finance-tracker/shared';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatCurrency, formatDate, formatInstantDate } from '@/lib/format';
 import { usePayInstallment } from '@/lib/hooks/use-expenses';
 
 interface InstallmentScheduleProps {
@@ -38,15 +38,15 @@ export function InstallmentSchedule({
               <tr key={row.installmentNumber}>
                 <td className="px-4 py-2 tabular-nums text-zinc-500 dark:text-zinc-400">{row.installmentNumber}</td>
                 <td className="px-4 py-2 text-zinc-500 dark:text-zinc-400">{formatDate(row.dueDate)}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">{formatCurrency(row.principal, currency)}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">{formatCurrency(row.interest, currency)}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">{formatCurrency(row.principalMinor, currency)}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">{formatCurrency(row.interestMinor, currency)}</td>
                 <td className="px-4 py-2 text-right font-medium tabular-nums text-zinc-900 dark:text-zinc-50">
-                  {formatCurrency(row.totalDue, currency)}
+                  {formatCurrency(row.totalDueMinor, currency)}
                 </td>
                 <td className="px-4 py-2">
                   {row.paidAt ? (
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-                      Paid {formatDate(row.paidAt)}
+                      Paid {formatInstantDate(row.paidAt)}
                     </span>
                   ) : (
                     <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">

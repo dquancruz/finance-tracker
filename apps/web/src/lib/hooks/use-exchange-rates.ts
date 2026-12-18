@@ -22,8 +22,8 @@ export function useExchangeRates() {
   const rates: ExchangeRates = data ?? FALLBACK_EXCHANGE_RATES;
 
   const convert = useCallback(
-    (amount: number, from: string, to: string) =>
-      convertCurrency(amount, from, to, rates),
+    (amountMinor: number, from: string, to: string) =>
+      convertCurrency(amountMinor, from, to, rates),
     [rates],
   );
 

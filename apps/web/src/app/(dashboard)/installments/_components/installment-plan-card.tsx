@@ -49,17 +49,17 @@ export function InstallmentPlanCard({
 
         <div className="text-right">
           <p className="text-sm font-medium tabular-nums text-zinc-900 dark:text-zinc-50">
-            {formatCurrency(summary.remainingBalance, expense.currency)}
+            {formatCurrency(summary.remainingBalanceMinor, expense.currency)}
           </p>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            remaining of {formatCurrency(expense.totalAmount, expense.currency)}
+            remaining of {formatCurrency(expense.totalAmountMinor, expense.currency)}
             {showConverted && (() => {
               const converted = convert(
-                summary.remainingBalance,
+                summary.remainingBalanceMinor,
                 expense.currency,
                 displayCurrency,
               );
-              if (converted === null) return null;
+              if (converted === null) return ` · cannot be converted to ${displayCurrency}`;
               return (
                 <>
                   {' '}

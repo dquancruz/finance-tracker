@@ -6,13 +6,13 @@
 # pointed at this file with Root Directory left at the repo root.
 # See docs/deployment/railway.md Option B.
 
-FROM node:20-slim AS pruner
+FROM node:24-slim AS pruner
 WORKDIR /app
 RUN npm install -g turbo@^2.3.3
 COPY . .
 RUN turbo prune --scope=@finance-tracker/api --docker
 
-FROM node:20-slim AS installer
+FROM node:24-slim AS installer
 WORKDIR /app
 # argon2 ships native bindings compiled via node-gyp during `npm ci`; slim
 # images omit Python and a C++ toolchain, so installs fail without these.
@@ -23,7 +23,7 @@ ENV PYTHON=/usr/bin/python3
 COPY --from=pruner /app/out/json/ .
 RUN npm ci
 
-FROM node:20-slim AS builder
+FROM node:24-slim AS builder
 WORKDIR /app
 COPY --from=installer /app/ .
 COPY --from=pruner /app/out/full/ .
@@ -33,7 +33,7 @@ COPY --from=pruner /app/out/full/ .
 COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
 RUN npx turbo run build --filter=@finance-tracker/api...
 
-FROM node:20-slim AS runner
+FROM node:24-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app .

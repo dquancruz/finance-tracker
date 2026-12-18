@@ -116,7 +116,7 @@ export class NotificationsService {
           { $setOnInsert: { ...rest, userId, dedupeKey } },
           {
             upsert: true,
-            new: true,
+            returnDocument: 'after',
             setDefaultsOnInsert: true,
             includeResultMetadata: true,
           },

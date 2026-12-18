@@ -3,7 +3,7 @@ import type { IInstallmentExpense } from '@finance-tracker/shared';
 export interface InstallmentSummary {
   paidCount: number;
   remainingCount: number;
-  remainingBalance: number;
+  remainingBalanceMinor: number;
   nextDueDate: Date | null;
   /** Share of installments paid, 0-100. */
   progressPercentage: number;
@@ -28,9 +28,7 @@ export function summarizeInstallment(
   return {
     paidCount,
     remainingCount: unpaid.length,
-    remainingBalance:
-      Math.round(unpaid.reduce((sum, row) => sum + row.totalDue, 0) * 100) /
-      100,
+    remainingBalanceMinor: unpaid.reduce((sum, row) => sum + row.totalDueMinor, 0),
     nextDueDate: nextDue ? nextDue.dueDate : null,
     progressPercentage:
       schedule.length > 0
