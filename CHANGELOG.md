@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.3] - 2026-12-18
+
+- chore(deps): allow the argon2 0.45.3 install script (#96)
+
+
 ## [0.18.2] - 2026-12-18
 
 - ci: group @nestjs updates and ignore their majors (#92)

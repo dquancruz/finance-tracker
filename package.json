@@ -1,6 +1,6 @@
 {
   "name": "finance-tracker",
-  "version": "0.18.2",
+  "version": "0.18.3",
   "private": true,
   "license": "UNLICENSED",
   "workspaces": [
