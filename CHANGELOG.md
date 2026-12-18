@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.5] - 2026-12-18
+
+- chore(deps): bump the production-patches group with 6 updates (#95)
+
+
 ## [0.18.4] - 2026-12-18
 
 - chore(deps-dev): bump @nestjs/testing (#94)
