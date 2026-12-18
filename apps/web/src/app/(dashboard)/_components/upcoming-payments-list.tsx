@@ -43,28 +43,27 @@ export function UpcomingPaymentsList({ payments }: UpcomingPaymentsListProps) {
       ) : (
         <ul role='list' className='mt-4 space-y-3'>
           {payments.map((payment, index) => (
-            <li
-              key={`${payment.sourceId}-${index}`}
-              className='flex flex-wrap items-center gap-x-4 gap-y-1'
-            >
-              <span
-                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${typeBadgeClasses(payment.type)}`}
-              >
-                {payment.type}
-              </span>
+            <li key={`${payment.sourceId}-${index}`} className='flex items-start gap-4'>
               <div className='min-w-0 flex-1'>
                 <p className='truncate text-sm font-medium text-zinc-900 dark:text-zinc-50'>
                   {payment.description}
                 </p>
-                <p className='text-xs text-zinc-500 dark:text-zinc-400'>
-                  {formatDate(payment.dueDate)}
-                </p>
+                <div className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1'>
+                  <span className='text-xs text-zinc-500 dark:text-zinc-400'>
+                    {formatDate(payment.dueDate)}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${typeBadgeClasses(payment.type)}`}
+                  >
+                    {payment.type}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${dueBadgeClasses(payment.daysUntilDue)}`}
+                  >
+                    {dueLabel(payment.daysUntilDue)}
+                  </span>
+                </div>
               </div>
-              <span
-                className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${dueBadgeClasses(payment.daysUntilDue)}`}
-              >
-                {dueLabel(payment.daysUntilDue)}
-              </span>
               <span className='min-w-20 shrink-0 text-right text-sm font-medium tabular-nums text-zinc-900 dark:text-zinc-50'>
                 {payment.amountMinor === null ? (
                   <>

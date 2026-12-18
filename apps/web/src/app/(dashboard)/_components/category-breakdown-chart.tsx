@@ -34,8 +34,8 @@ export function CategoryBreakdownChart({
             : 'No expenses recorded this month yet.'}
         </p>
       ) : (
-        <div className='mt-2 flex flex-col gap-4 sm:flex-row sm:items-center'>
-          <div className='h-56 w-full sm:w-56 sm:shrink-0'>
+        <div className='mt-2 flex flex-col gap-4 sm:flex-row sm:items-center lg:flex-col lg:items-stretch 2xl:flex-row 2xl:items-center'>
+          <div className='h-56 w-full sm:w-56 sm:shrink-0 lg:w-full 2xl:w-56'>
             <ResponsiveContainer width='100%' height='100%'>
               <PieChart>
                 <Pie
