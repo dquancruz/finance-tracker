@@ -6,11 +6,22 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # Nest packages share peer ranges, so they move in one PR. It must come
+      # first: a dependency joins the first group that matches it.
+      nestjs:
+        patterns:
+          - "@nestjs/*"
       production-patches:
         dependency-type: production
         update-types:
           - patch
           - minor
+    ignore:
+      # Covers every @nestjs major, not only 12. NestJS 12 is ESM-only (Jest
+      # cannot load it) and needs a planned migration: remove this rule then.
+      - dependency-name: "@nestjs/*"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: github-actions
     directory: /
