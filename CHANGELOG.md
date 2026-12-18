@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.1] - 2026-12-18
+
+- chore(deps): bump the production-patches group with 5 updates (#85)
+
+
 ## [0.18.0] - 2026-12-17
 
 - feat(api,web): pantalla de deudas (#91)
