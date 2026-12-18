@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.19.0] - 2026-12-18
+
+- feat(api,web): analytics y dashboard sobre el modelo nuevo (#101)
+
+
 ## [0.18.7] - 2026-12-18
 
 - chore(deps-dev): bump turbo from 2.10.11 to 2.11.14 (#99)
