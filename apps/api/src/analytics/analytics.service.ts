@@ -191,12 +191,21 @@ export class AnalyticsService {
     return rows as unknown as Flow[];
   }
 
-  private categoryKey(flow: Flow): string {
-    if (flow.categoryId) return String(flow.categoryId);
+  private categoryKey(flow: Flow, known: Set<string>): string {
+    if (flow.categoryId) {
+      const id = String(flow.categoryId);
+      // a deleted category joins the one row of the uncategorized
+      return known.has(id) ? id : UNCATEGORIZED;
+    }
     return flow.debtId ? DEBT_PAYMENTS : UNCATEGORIZED;
   }
 
-  private totals(flows: Flow[], conv: Converter): Totals {
+  private totals(
+    flows: Flow[],
+    conv: Converter,
+    categories: CategoryDocument[],
+  ): Totals {
+    const known = new Set(categories.map((c) => c._id.toString()));
     const totals: Totals = {
       incomeMinor: 0,
       expenseMinor: 0,
@@ -205,7 +214,8 @@ export class AnalyticsService {
     };
     for (const flow of flows) {
       const converted = conv.convert(flow.amountMinor, flow.currency);
-      const key = flow.type === 'expense' ? this.categoryKey(flow) : null;
+      const key =
+        flow.type === 'expense' ? this.categoryKey(flow, known) : null;
       if (converted === null) {
         totals.unconvertedCount += 1;
         if (key) {
@@ -273,7 +283,7 @@ export class AnalyticsService {
       this.loadFlows(userId, start, end),
       this.categoriesForUser(userId),
     ]);
-    const { spend } = this.totals(flows, conv);
+    const { spend } = this.totals(flows, conv, categories);
 
     return {
       currency: conv.currency,
@@ -317,12 +327,14 @@ export class AnalyticsService {
     const byMonth = new Map<string, Flow[]>();
     for (const flow of flows) {
       const label = monthLabel(new Date(flow.date));
-      byMonth.set(label, [...(byMonth.get(label) ?? []), flow]);
+      const list = byMonth.get(label);
+      if (list) list.push(flow);
+      else byMonth.set(label, [flow]);
     }
 
     return monthStarts.map((start) => {
       const label = monthLabel(start);
-      const totals = this.totals(byMonth.get(label) ?? [], conv);
+      const totals = this.totals(byMonth.get(label) ?? [], conv, cats);
       return {
         month: label,
         currency: conv.currency,
@@ -362,8 +374,9 @@ export class AnalyticsService {
     const monthly = this.totals(
       flows.filter((f) => new Date(f.date) >= monthStart),
       conv,
+      cats,
     ).spend;
-    const yearly = this.totals(flows, conv).spend;
+    const yearly = this.totals(flows, conv, cats).spend;
 
     return budgeted.map((category) => {
       const id = category._id.toString();
@@ -426,6 +439,8 @@ export class AnalyticsService {
       .find({
         userId,
         _id: { $in: due.map((rule) => rule.template.accountId) },
+        // the job cannot post on an archived account: nothing is coming
+        archivedAt: null,
       })
       .select('currency')
       .lean()
@@ -511,6 +526,7 @@ export class AnalyticsService {
   private async monthComparison(
     userId: string,
     conv: Converter,
+    categories: CategoryDocument[],
   ): Promise<{ month: IMonthComparison; current: Totals }> {
     const today = calendarToday();
     const year = today.getUTCFullYear();
@@ -530,8 +546,8 @@ export class AnalyticsService {
         new Date(previousEnd.getTime() + DAY_MS),
       ),
     ]);
-    const current = this.totals(now, conv);
-    const previous = this.totals(before, conv);
+    const current = this.totals(now, conv, categories);
+    const previous = this.totals(before, conv, categories);
     const change = (cur: number, prev: number) =>
       prev > 0 ? percent(cur - prev, prev) : null;
 
@@ -571,7 +587,7 @@ export class AnalyticsService {
       monthlyTrends,
     ] = await Promise.all([
       this.netWorth(userId, conv),
-      this.monthComparison(userId, conv),
+      this.monthComparison(userId, conv, categories),
       this.budgets(userId, categories, conv),
       this.upcoming(userId, 30, conv),
       this.trends(userId, 6, categories, conv),

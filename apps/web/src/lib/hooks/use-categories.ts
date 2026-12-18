@@ -35,6 +35,8 @@ export function useCreateCategory() {
       createCategory(input, session?.accessToken),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: CATEGORIES_KEY });
+      // budgets, names and colours show on the dashboard
+      void queryClient.invalidateQueries({ queryKey: ["analytics"] });
     },
   });
 }
@@ -48,6 +50,8 @@ export function useUpdateCategory() {
       updateCategory(id, input, session?.accessToken),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: CATEGORIES_KEY });
+      // budgets, names and colours show on the dashboard
+      void queryClient.invalidateQueries({ queryKey: ["analytics"] });
     },
   });
 }
@@ -60,6 +64,8 @@ export function useDeleteCategory() {
     mutationFn: (id: string) => deleteCategory(id, session?.accessToken),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: CATEGORIES_KEY });
+      // budgets, names and colours show on the dashboard
+      void queryClient.invalidateQueries({ queryKey: ["analytics"] });
     },
   });
 }

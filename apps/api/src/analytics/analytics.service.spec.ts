@@ -111,6 +111,64 @@ describe('AnalyticsService', () => {
   afterEach(() => jest.useRealTimers());
 
   describe('the month so far', () => {
+    it('reads only the live movements of the user', async () => {
+      const model = transactionModel([]);
+      build();
+      const service = new AnalyticsService(
+        model as never,
+        debtModel as never,
+        ruleModel as never,
+        accountModel as never,
+        accountsService as never,
+        categoriesService as never,
+        exchangeRates as never,
+      );
+
+      await service.getSummary('user-1', 'GTQ');
+
+      expect(model.find).toHaveBeenCalled();
+      for (const [filter] of model.find.mock.calls) {
+        expect(filter).toMatchObject({
+          userId: 'user-1',
+          deletedAt: { $exists: false },
+        });
+      }
+      for (const [filter] of debtModel.find.mock.calls) {
+        expect(filter).toEqual({
+          userId: 'user-1',
+          deletedAt: { $exists: false },
+        });
+      }
+    });
+
+    it('compares January with December of the year before', async () => {
+      jest.setSystemTime(new Date('2027-01-10T18:00:00Z'));
+      rows = [
+        tx('expense', '2026-12-10', 200),
+        tx('expense', '2027-01-05', 300),
+      ];
+
+      const { month, monthlyTrends } = await build().getSummary(
+        'user-1',
+        'GTQ',
+      );
+
+      expect(month).toMatchObject({
+        previousStart: '2026-12-01',
+        previousEnd: '2026-12-10',
+        previousExpenseMinor: 200,
+        expenseMinor: 300,
+      });
+      expect(monthlyTrends.map((t) => t.month)).toEqual([
+        '2026-08',
+        '2026-09',
+        '2026-10',
+        '2026-11',
+        '2026-12',
+        '2027-01',
+      ]);
+    });
+
     it('compares the 1st to today with the same days of the month before', async () => {
       rows = [
         tx('income', '2026-12-01', 10000),
@@ -307,6 +365,46 @@ describe('AnalyticsService', () => {
   });
 
   describe('budgets', () => {
+    it('says what it could not convert, in the limit and the spend', async () => {
+      categories = [
+        category('food', { budgetLimitMinor: 1000, budgetCurrency: 'XYZ' }),
+      ];
+      rows = [
+        tx('expense', '2026-12-02', 500, {
+          categoryId: 'food',
+          currency: 'XYZ',
+        }),
+      ];
+
+      const [status] = await build().getBudgetStatus(
+        'user-1',
+        undefined,
+        'GTQ',
+      );
+
+      expect(status).toMatchObject({
+        budgetLimitMinor: null,
+        percentage: null,
+        spentMinor: 0,
+        unconvertedCount: 1,
+      });
+    });
+
+    it('puts a deleted category with the uncategorized, once', async () => {
+      rows = [
+        tx('expense', '2026-12-02', 100, { categoryId: 'gone' }),
+        tx('expense', '2026-12-03', 200),
+      ];
+
+      const { items } = await build().getCategoryBreakdown('user-1', {
+        month: 12,
+      });
+
+      expect(items).toMatchObject([
+        { categoryName: 'Uncategorized', amountMinor: 300 },
+      ]);
+    });
+
     it('counts the month so far or the year, by the budget period', async () => {
       categories = [
         category('food', { budgetLimitMinor: 1000, budgetCurrency: 'GTQ' }),
@@ -335,6 +433,14 @@ describe('AnalyticsService', () => {
   });
 
   describe('upcoming payments', () => {
+    it('leaves out rules on archived accounts', async () => {
+      await build().getUpcomingPayments('user-1');
+
+      expect(accountModel.find).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1', archivedAt: null }),
+      );
+    });
+
     it('lists unpaid installments and recurring expenses, soonest first', async () => {
       debts = [
         {
