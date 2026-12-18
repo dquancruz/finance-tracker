@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.4] - 2026-12-18
+
+- chore(deps-dev): bump @nestjs/testing (#94)
+
+
 ## [0.18.3] - 2026-12-18
 
 - chore(deps): allow the argon2 0.45.3 install script (#96)
