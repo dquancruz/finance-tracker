@@ -23,6 +23,7 @@
   --chart-grid: #f4f4f5; /* zinc-100 */
   --chart-tick: #71717a; /* zinc-500 */
   --chart-line: #0d9488; /* teal-600 */
+  --chart-expense: var(--color-red-600); /* same red as the expenses card */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,6 +39,7 @@
     --chart-grid: #27272a; /* zinc-800 */
     --chart-tick: #a1a1aa; /* zinc-400 */
     --chart-line: #2dd4bf; /* teal-400 */
+    --chart-expense: var(--color-red-400);
   }
 }
 

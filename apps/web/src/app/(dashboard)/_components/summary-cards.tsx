@@ -2,7 +2,7 @@
 
 import type { IDashboardSummary } from '@finance-tracker/shared';
 import { formatCurrency } from '@/lib/format';
-import { formatPercentageChange } from '@/lib/analytics-format';
+import { formatDayRange, formatPercentageChange } from '@/lib/analytics-format';
 
 interface SummaryCardsProps {
   summary: IDashboardSummary;
@@ -22,15 +22,13 @@ function SummaryCard({
   return (
     <article
       aria-label={title}
-      className="rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm dark:border-zinc-800"
+      className='rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm dark:border-zinc-800'
     >
-      <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+      <p className='text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400'>
         {title}
       </p>
-      <p className={`mt-3 text-2xl font-semibold tabular-nums ${valueClassName}`}>
-        {value}
-      </p>
-      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{description}</p>
+      <p className={`mt-3 text-2xl font-semibold tabular-nums ${valueClassName}`}>{value}</p>
+      <p className='mt-2 text-xs text-zinc-500 dark:text-zinc-400'>{description}</p>
     </article>
   );
 }
@@ -41,41 +39,48 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
   const overBudgetCount = comparable.filter((b) => (b.percentage ?? 0) >= 100).length;
   const notComparable = summary.budgetStatus.length - comparable.length;
   const partial = comparable.filter((b) => b.unconvertedCount > 0).length;
-  const changeIsIncrease = summary.monthOverMonthChange > 0;
+  const { month, netWorth, currency } = summary;
+  const previous = formatDayRange(month.previousStart, month.previousEnd);
+  const excluded =
+    month.unconvertedCount > 0
+      ? ` · excludes ${month.unconvertedCount} that could not be converted`
+      : '';
 
   return (
-    <section aria-label="Financial summary">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <section aria-label='Financial summary'>
+      <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
         <SummaryCard
-          title="Total This Month"
+          title='Net Worth'
           description={
-            summary.unconvertedThisMonth > 0
-              ? `Excludes ${summary.unconvertedThisMonth} expense(s) that could not be converted`
-              : 'All expenses in the current calendar month'
+            netWorth.unconvertedCount > 0
+              ? `Excludes ${netWorth.unconvertedCount} account(s) or debt(s) that could not be converted`
+              : `${formatCurrency(netWorth.accountsMinor, currency)} in accounts − ${formatCurrency(netWorth.debtsMinor, currency)} owed on debts`
           }
-          value={formatCurrency(summary.totalThisMonthMinor, summary.currency)}
-        />
-        <SummaryCard
-          title="Last Month"
-          description={
-            summary.unconvertedLastMonth > 0
-              ? `${formatPercentageChange(summary.monthOverMonthChange)} vs. last month · excludes ${summary.unconvertedLastMonth}`
-              : `${formatPercentageChange(summary.monthOverMonthChange)} vs. last month`
-          }
-          value={formatCurrency(summary.totalLastMonthMinor, summary.currency)}
+          value={formatCurrency(netWorth.totalMinor, currency)}
           valueClassName={
-            changeIsIncrease
+            netWorth.totalMinor < 0
               ? 'text-red-600 dark:text-red-400'
-              : 'text-emerald-600 dark:text-emerald-400'
+              : 'text-zinc-900 dark:text-zinc-50'
           }
         />
         <SummaryCard
-          title="Upcoming Payments"
-          description="Recurring and installment payments due in 30 days"
-          value={summary.upcomingPayments.length}
+          title='Income This Month'
+          description={`${month.incomeChange === null ? `Nothing to compare with ${previous}` : `${formatPercentageChange(month.incomeChange)} vs. ${previous}`}${excluded}`}
+          value={formatCurrency(month.incomeMinor, currency)}
+          valueClassName='text-emerald-600 dark:text-emerald-400'
         />
         <SummaryCard
-          title="Budget Status"
+          title='Expenses This Month'
+          description={`${month.expenseChange === null ? `Nothing to compare with ${previous}` : `${formatPercentageChange(month.expenseChange)} vs. ${previous}`}${excluded}`}
+          value={formatCurrency(month.expenseMinor, currency)}
+          valueClassName={
+            (month.expenseChange ?? 0) > 0
+              ? 'text-red-600 dark:text-red-400'
+              : 'text-zinc-900 dark:text-zinc-50'
+          }
+        />
+        <SummaryCard
+          title='Budget Status'
           description={
             summary.budgetStatus.length === 0
               ? 'No budgets configured yet'
@@ -84,7 +89,7 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
                 : notComparable > 0
                   ? `${notComparable} budget(s) could not be converted`
                   : partial > 0
-                    ? `${partial} budget(s) exclude expenses that could not be converted`
+                    ? `${partial} budget(s) exclude movements that could not be converted`
                     : 'All budgeted categories on track'
           }
           value={
