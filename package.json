@@ -1,6 +1,6 @@
 {
   "name": "finance-tracker",
-  "version": "0.17.0",
+  "version": "0.18.3",
   "private": true,
   "license": "UNLICENSED",
   "workspaces": [
@@ -28,7 +28,7 @@
     "minimist": "^1.2.8"
   },
   "allowScripts": {
-    "argon2@0.45.2": true,
+    "argon2@0.45.3": true,
     "@parcel/watcher": false,
     "fsevents": false,
     "unrs-resolver": false

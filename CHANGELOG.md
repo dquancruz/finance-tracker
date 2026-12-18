@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.18.3] - 2026-12-18
+
+- chore(deps): allow the argon2 0.45.3 install script (#96)
+
+
+## [0.18.2] - 2026-12-18
+
+- ci: group @nestjs updates and ignore their majors (#92)
+
+
+## [0.18.1] - 2026-12-18
+
+- chore(deps): bump the production-patches group with 5 updates (#85)
+
+
+## [0.18.0] - 2026-12-17
+
+- feat(api,web): pantalla de deudas (#91)
+
+
 ## [0.17.0] - 2026-12-17
 
 - feat(api,web): pantalla de movimientos con recurrentes (#90)
