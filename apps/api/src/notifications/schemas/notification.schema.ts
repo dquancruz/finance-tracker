@@ -27,7 +27,7 @@ export class Notification {
 
   /**
    * Idempotency key for cron-generated notifications (e.g.
-   * `budget:<categoryId>:<monthKey>` or `payment:<expenseId>:<dueDate>`).
+   * `budget:<categoryId>:<monthKey>` or `payment:<sourceId>:<dueDate>`).
    * Combined with the unique index below, this guarantees at most one
    * notification per (userId, dedupeKey) is ever persisted, even if two
    * processor runs race each other. Manually-created notifications (e.g.

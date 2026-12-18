@@ -3,6 +3,7 @@
 import type { IMonthlyTrend } from '@finance-tracker/shared';
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -24,27 +25,27 @@ function monthTickLabel(month: string): string {
 }
 
 export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) {
-  const hasData = trends.some((t) => t.totalMinor > 0);
+  const hasData = trends.some((t) => t.incomeMinor > 0 || t.expenseMinor > 0);
   const excluded = trends.reduce((sum, t) => sum + t.unconvertedCount, 0);
 
   return (
     <article
-      aria-label="Monthly spending trend"
-      className="rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm dark:border-zinc-800"
+      aria-label='Income and expenses by month'
+      className='rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm dark:border-zinc-800'
     >
-      <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Monthly trend</p>
-      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-        Total spend over the last {trends.length} months
-        {excluded > 0 && ` · excludes ${excluded} expense(s) that could not be converted`}
+      <p className='text-sm font-medium text-zinc-700 dark:text-zinc-300'>Income vs. expenses</p>
+      <p className='mt-1 text-xs text-zinc-500 dark:text-zinc-400'>
+        Per month, over the last {trends.length} months
+        {excluded > 0 && ` · excludes ${excluded} movement(s) that could not be converted`}
       </p>
 
       {hasData ? (
-        <div className="mt-4 h-64">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className='mt-4 h-64'>
+          <ResponsiveContainer width='100%' height='100%'>
             <LineChart data={trends} margin={{ left: 4, right: 12, top: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+              <CartesianGrid strokeDasharray='3 3' stroke='var(--chart-grid)' />
               <XAxis
-                dataKey="month"
+                dataKey='month'
                 tickFormatter={monthTickLabel}
                 tick={{ fontSize: 12, fill: 'var(--chart-tick)' }}
                 axisLine={{ stroke: 'var(--chart-grid)' }}
@@ -69,12 +70,23 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
                 labelStyle={{ color: 'var(--foreground)' }}
                 itemStyle={{ color: 'var(--foreground)' }}
               />
+              <Legend />
               <Line
-                type="monotone"
-                dataKey="totalMinor"
-                name="Total spend"
-                stroke="var(--chart-line)"
+                type='monotone'
+                dataKey='incomeMinor'
+                name='Income'
+                stroke='#059669'
                 strokeWidth={2}
+                dot={{ r: 3 }}
+                activeDot={{ r: 5 }}
+              />
+              <Line
+                type='monotone'
+                dataKey='expenseMinor'
+                name='Expenses'
+                stroke='var(--chart-line)'
+                strokeWidth={2}
+                strokeDasharray='5 3'
                 dot={{ r: 3 }}
                 activeDot={{ r: 5 }}
               />
@@ -82,7 +94,7 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
           </ResponsiveContainer>
         </div>
       ) : (
-        <p className="mt-8 text-sm text-zinc-500 dark:text-zinc-400">
+        <p className='mt-8 text-sm text-zinc-500 dark:text-zinc-400'>
           Not enough data yet to chart a trend.
         </p>
       )}

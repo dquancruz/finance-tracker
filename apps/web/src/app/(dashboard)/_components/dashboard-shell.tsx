@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import { signOut } from "next-auth/react";
 import { useEffect, useState } from "react";
@@ -54,7 +54,10 @@ function UserFooter({
         </div>
       </div>
       <div className="mt-3">
-        <label htmlFor="preferred-currency" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        <label
+          htmlFor="preferred-currency"
+          className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+        >
           Display currency
         </label>
         <CurrencySelect

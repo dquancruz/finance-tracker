@@ -51,7 +51,7 @@ function useDebtMutation<TVariables>(
     mutationFn: (variables: TVariables) => run(variables, session?.accessToken),
     onSettled: () =>
       Promise.all(
-        ['debts', 'transactions', 'accounts'].map((key) =>
+        ['debts', 'transactions', 'accounts', 'analytics'].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ),

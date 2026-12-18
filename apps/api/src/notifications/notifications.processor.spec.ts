@@ -156,7 +156,7 @@ describe('NotificationsProcessor', () => {
   it('creates a payment_due notification for payments due within the window', async () => {
     analyticsService.getUpcomingPayments.mockResolvedValue([
       {
-        expenseId: 'exp-1',
+        sourceId: 'exp-1',
         description: 'Netflix',
         amountMinor: 1500,
         currency: 'GTQ',
@@ -184,7 +184,7 @@ describe('NotificationsProcessor', () => {
   it('ignores payments further out than the alert window', async () => {
     analyticsService.getUpcomingPayments.mockResolvedValue([
       {
-        expenseId: 'exp-1',
+        sourceId: 'exp-1',
         description: 'Netflix',
         amountMinor: 1500,
         currency: 'GTQ',
@@ -231,7 +231,7 @@ describe('NotificationsProcessor', () => {
   it('shows the original amount of a payment it cannot convert', async () => {
     analyticsService.getUpcomingPayments.mockResolvedValue([
       {
-        expenseId: 'exp-1',
+        sourceId: 'exp-1',
         description: 'Netflix',
         amountMinor: null,
         currency: 'GTQ',

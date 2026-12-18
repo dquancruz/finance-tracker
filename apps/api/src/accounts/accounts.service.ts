@@ -105,6 +105,14 @@ export class AccountsService {
     });
   }
 
+  /** Every live account, archived ones included, with its balance. */
+  async findAllWithBalances(userId: string): Promise<IAccountWithBalance[]> {
+    const docs = await this.accountModel
+      .find({ userId, deletedAt: { $exists: false } })
+      .exec();
+    return this.withBalances(userId, docs);
+  }
+
   private async withBalance(
     userId: string,
     account: AccountDocument,

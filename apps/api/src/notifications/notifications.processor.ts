@@ -171,7 +171,7 @@ export class NotificationsProcessor {
     item: IUpcomingItem,
   ): Promise<boolean> {
     const dueDateKey = new Date(item.dueDate).toISOString().slice(0, 10);
-    const dedupeKey = `payment:${item.expenseId}:${dueDateKey}`;
+    const dedupeKey = `payment:${item.sourceId}:${dueDateKey}`;
 
     const dueLabel =
       item.daysUntilDue === 0 ? 'today' : `in ${item.daysUntilDue} day(s)`;
@@ -185,7 +185,7 @@ export class NotificationsProcessor {
             : formatAmount(item.amountMinor, item.currency)
         } due ${dueLabel}.`,
         dedupeKey,
-        metadata: { expenseId: item.expenseId },
+        metadata: { sourceId: item.sourceId },
       });
     if (!created) return false;
 
