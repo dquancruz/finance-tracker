@@ -36,7 +36,7 @@
     "@nestjs/platform-socket.io": "^11.2.3",
     "@nestjs/schedule": "^5.0.1",
     "@nestjs/throttler": "^6.8.0",
-    "@nestjs/websockets": "^11.2.3",
+    "@nestjs/websockets": "^12.7.0",
     "argon2": "^0.45.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
