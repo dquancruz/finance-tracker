@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.18.6] - 2026-12-18
+
+- chore(deps-dev): bump typescript-eslint from 8.74.0 to 8.76.0 (#98)
+
+
+## [0.18.5] - 2026-12-18
+
+- chore(deps): bump the production-patches group with 6 updates (#95)
+
+
+## [0.18.4] - 2026-12-18
+
+- chore(deps-dev): bump @nestjs/testing (#94)
+
+
+## [0.18.3] - 2026-12-18
+
+- chore(deps): allow the argon2 0.45.3 install script (#96)
+
+
+## [0.18.2] - 2026-12-18
+
+- ci: group @nestjs updates and ignore their majors (#92)
+
+
 ## [0.18.1] - 2026-12-18
 
 - chore(deps): bump the production-patches group with 5 updates (#85)
