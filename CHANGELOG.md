@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.18.7] - 2026-12-18
+
+- chore(deps-dev): bump turbo from 2.10.11 to 2.11.14 (#99)
+
+
+## [0.18.6] - 2026-12-18
+
+- chore(deps-dev): bump typescript-eslint from 8.74.0 to 8.76.0 (#98)
+
+
+## [0.18.5] - 2026-12-18
+
+- chore(deps): bump the production-patches group with 6 updates (#95)
+
+
+## [0.18.4] - 2026-12-18
+
+- chore(deps-dev): bump @nestjs/testing (#94)
+
+
 ## [0.18.3] - 2026-12-18
 
 - chore(deps): allow the argon2 0.45.3 install script (#96)
