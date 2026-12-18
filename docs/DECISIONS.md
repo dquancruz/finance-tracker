@@ -12,4 +12,4 @@ date: 2026-12-18
 
 | Number | Title | Status | Date | Supersedes | Superseded by |
 |---|---|---|---|---|---|
-| [ADR-0001](adr/0001-analytics-reads-accounts-movements-and-debts-on-a-cash-basis.md) | Analytics reads accounts, movements and debts on a cash basis | proposed | 2026-12-18 |  |  |
+| [ADR-0001](adr/0001-analytics-reads-accounts-movements-and-debts-on-a-cash-basis.md) | Analytics reads accounts, movements and debts on a cash basis | accepted | 2026-12-18 |  |  |

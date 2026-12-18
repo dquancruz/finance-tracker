@@ -43,11 +43,11 @@ Que el Dashboard, los presupuestos y los avisos lean cuentas, movimientos, deuda
 
 ## Verification
 
-- [ ] lint, type-check, test, build y E2E web pasan en Node 24
-- [ ] Caso calculado a mano (cuentas en dos monedas, ingreso, egreso, transferencia, préstamo empezado, cuota pagada con y sin categoría, recurrente): patrimonio, ingresos, egresos, comparación, categorías, "Debt payments", tasas y próximos pagos coinciden
-- [ ] Registrar un movimiento o pagar una cuota actualiza el Dashboard sin recargar
-- [ ] Un presupuesto superado y un pago próximo generan su aviso con los datos nuevos
-- [ ] Sin desbordes a 360 px; claro, oscuro y móvil revisados por Daniel
+- [x] lint, type-check, test, build y E2E web pasan en Node 24
+- [x] Caso calculado a mano (cuentas en dos monedas, ingreso, egreso, transferencia, préstamo empezado, cuota pagada con y sin categoría, recurrente): patrimonio, ingresos, egresos, comparación, categorías, "Debt payments", tasas y próximos pagos coinciden
+- [x] Registrar un movimiento o pagar una cuota actualiza el Dashboard sin recargar
+- [x] Un presupuesto superado y un pago próximo generan su aviso con los datos nuevos
+- [x] Sin desbordes a 360 px; claro, oscuro y móvil revisados por Daniel
 
 ## Open questions
 
@@ -57,6 +57,6 @@ Que el Dashboard, los presupuestos y los avisos lean cuentas, movimientos, deuda
 
 ## On closing
 
-- [ ] New decisions are in an ADR (`engkit new adr`).
-- [ ] Changes to components or boundaries are in the current design.
-- [ ] Questions still open are in the pending items (`engkit new pendiente`).
+- [x] New decisions are in an ADR (`engkit new adr`).
+- [x] Changes to components or boundaries are in the current design.
+- [x] Questions still open are in the pending items (`engkit new pendiente`).

@@ -1,6 +1,6 @@
 ---
 id: ADR-0001
-status: proposed
+status: accepted
 date: 2026-12-18
 owner: Daniel Quan Cruz
 source:
