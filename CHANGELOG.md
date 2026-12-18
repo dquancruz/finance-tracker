@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.19.1] - 2026-12-18
+
+- chore: add .dockerignore and a one-sitting deploy guide (#102)
+
+
 ## [0.19.0] - 2026-12-18
 
 - feat(api,web): analytics y dashboard sobre el modelo nuevo (#101)
