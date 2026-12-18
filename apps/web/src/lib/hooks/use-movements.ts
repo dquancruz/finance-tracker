@@ -68,7 +68,7 @@ function useMovementMutation<TVariables>(
     // awaited, and also after a failure: a rule may be saved half-way
     onSettled: () =>
       Promise.all(
-        ['transactions', 'accounts', 'recurring-rules', 'debts'].map((key) =>
+        ['transactions', 'accounts', 'recurring-rules', 'debts', 'analytics'].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ),

@@ -87,7 +87,7 @@ Aprobado por Daniel. La prioridad es usar la app en producción con datos reales
 | 3 | **Pantalla de Cuentas** (lista y CRUD), estilo actual | Hecho (#84) |
 | 4 | **Pantalla de Movimientos**, con recurrentes | Hecho (#90) |
 | 5 | **Pantalla de Deudas**, incluido registrar un préstamo ya empezado | Hecho (#91) |
-| 6 | **PR-2.5** analytics y dashboard sobre el modelo nuevo | Pendiente |
+| 6 | **PR-2.5** analytics y dashboard sobre el modelo nuevo | Hecho (#101) |
 | 7 | **PR-2.4** migración de `expenses` | Pendiente |
 
 - Las pantallas 3–5 adelantan una parte de PR-5.3 sin el rebrand. Los montos viajan en unidades menores y se muestran en la moneda de la cuenta.

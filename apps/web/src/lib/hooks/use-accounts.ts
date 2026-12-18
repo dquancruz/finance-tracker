@@ -40,7 +40,12 @@ function useAccountMutation<TVariables>(
   return useMutation({
     mutationFn: (variables: TVariables) => run(variables, session?.accessToken),
     // awaited: the editor must not reopen with the values from before the save
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY }),
+        // the net worth moves with them
+        queryClient.invalidateQueries({ queryKey: ['analytics'] }),
+      ]),
   });
 }
 

@@ -182,6 +182,22 @@ describe('AccountsService', () => {
     });
   });
 
+  describe('findAllWithBalances', () => {
+    it('reads every live account of the caller, archived ones included', async () => {
+      model.find.mockReturnValue(
+        query([buildDoc({ _id: ID.a, archivedAt: new Date() })]),
+      );
+
+      const accounts = await service.findAllWithBalances('user-1');
+
+      expect(model.find).toHaveBeenCalledWith({
+        userId: 'user-1',
+        deletedAt: { $exists: false },
+      });
+      expect(accounts).toHaveLength(1);
+    });
+  });
+
   describe('findAllForUser', () => {
     it('hides archived accounts and gives a cursor when there are more', async () => {
       const found = query([
