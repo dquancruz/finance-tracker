@@ -45,7 +45,7 @@ export function UpcomingPaymentsList({ payments }: UpcomingPaymentsListProps) {
           {payments.map((payment, index) => (
             <li key={`${payment.sourceId}-${index}`} className='flex items-start gap-4'>
               <div className='min-w-0 flex-1'>
-                <p className='truncate text-sm font-medium text-zinc-900 dark:text-zinc-50'>
+                <p className='break-words text-sm font-medium text-zinc-900 dark:text-zinc-50'>
                   {payment.description}
                 </p>
                 <div className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1'>

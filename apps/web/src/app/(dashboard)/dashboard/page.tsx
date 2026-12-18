@@ -167,7 +167,7 @@ export default function DashboardPage() {
       <SummaryCards summary={summary} />
       <RatesNote rates={summary.rates} />
 
-      <section aria-label="Charts" className="mt-6 grid gap-6 lg:grid-cols-2">
+      <section aria-label="Charts" className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <MonthlyTrendChart trends={summary.monthlyTrends} currency={summary.currency} />
         <CategoryBreakdownChart
           breakdown={summary.categoryBreakdown}
@@ -176,7 +176,7 @@ export default function DashboardPage() {
         />
       </section>
 
-      <section aria-label="Details" className="mt-6 grid gap-6 lg:grid-cols-2">
+      <section aria-label="Details" className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <BudgetStatusCards budgetStatus={summary.budgetStatus} />
         <UpcomingPaymentsList payments={summary.upcomingPayments} />
       </section>

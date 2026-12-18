@@ -50,6 +50,7 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
                 tick={{ fontSize: 12, fill: 'var(--chart-tick)' }}
                 axisLine={{ stroke: 'var(--chart-grid)' }}
                 tickLine={false}
+                interval={0}
               />
               <YAxis
                 tickFormatter={(value: number) => formatCurrency(value, currency)}
@@ -84,10 +85,10 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
                 type='monotone'
                 dataKey='expenseMinor'
                 name='Expenses'
-                stroke='var(--chart-line)'
+                stroke='var(--chart-expense)'
                 strokeWidth={2}
                 strokeDasharray='5 3'
-                dot={{ r: 3 }}
+                dot={{ r: 3, strokeDasharray: '0' }}
                 activeDot={{ r: 5 }}
               />
             </LineChart>
