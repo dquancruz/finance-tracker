@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { getConnectionToken } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import { AppModule } from '../app.module';
+import { syncModelIndexes } from './sync-model-indexes';
 
 /**
  * One-off maintenance script: explicitly (re)builds every Mongoose index
@@ -35,10 +36,8 @@ async function main() {
     for (const name of modelNames) {
       // Sequential on purpose — avoids concurrent index builds contending
       // for the same collection's write lock.
-      const result = await connection.model(name).syncIndexes();
-      logger.log(
-        `  ${name}: ${result.length === 0 ? 'no changes' : result.join(', ')}`,
-      );
+      const result = await syncModelIndexes(connection.model(name));
+      logger.log(`  ${name}: ${result}`);
     }
     logger.log('Index sync complete.');
   } finally {

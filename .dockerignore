@@ -1,0 +1,18 @@
+# Secrets never enter the build context; only the examples do
+**/.env
+**/.env.*
+!**/.env.example
+
+# Installed or built inside the image
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+# a stale one makes tsc skip emitting into the missing dist
+**/*.tsbuildinfo
+
+.git
+**/playwright-report
+**/test-results
+**/*.log
