@@ -4,7 +4,7 @@ To deploy, follow [deploy-guide.md](deploy-guide.md); this file is the backgroun
 
 Status: **nothing is deployed right now.** The project ran on Railway and was
 taken down while it was on hold. The target setup is Railway for both
-`apps/api` (`railway.json`) and `apps/web` (`railway.web.json`), plus MongoDB
+`apps/api` and `apps/web`, both declared in `.railway/railway.ts`, plus MongoDB
 Atlas. Sections 1–5 were written as the original plan for the API; the configured
 builder is the Dockerfile (Option B), and Option A is background only.
 
@@ -44,8 +44,8 @@ larger image), even though only `apps/api`'s output is actually run.
 Turborepo's `turbo prune --scope=@finance-tracker/api` generates a minimal
 sub-monorepo (just `apps/api` + its workspace deps' `package.json`s and
 source) into `out/`, which keeps the image small and the build reproducible.
-This is the approach used by `apps/api/Dockerfile`, which `railway.json` points
-at. Original sketch (the real file is authoritative):
+This is the approach used by `apps/api/Dockerfile`, which `.railway/railway.ts`
+points at. Original sketch (the real file is authoritative):
 
 ```dockerfile
 FROM node:24-slim AS pruner
@@ -156,7 +156,7 @@ containers can get a different egress IP per deploy/restart. Two options:
 
 Once Railway assigns the API a domain (either the generated
 `*.up.railway.app` domain or a custom domain), set on the Railway **web**
-service (config file `railway.web.json`):
+service:
 
 - `NEXT_PUBLIC_API_URL` → `https://<api-domain>` (used by
   `apps/web/src/lib/api-client.ts` and `apps/web/src/lib/auth.ts`'s
