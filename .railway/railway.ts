@@ -70,5 +70,9 @@ export default defineRailway(() => {
     },
   });
 
-  return project("finance-tracker", { resources: [api, web] });
+  return project("finance-tracker", {
+    resources: [api, web],
+    // Railway sets these itself: never plan to delete them
+    variables: { ignore: ["RAILWAY_*"] },
+  });
 });
