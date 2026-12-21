@@ -95,8 +95,9 @@ Web:
 | `NEXTAUTH_SECRET` | step 1 |
 | `INTERNAL_API_SECRET` | the same value as the API |
 
-`NODE_ENV`, `PORT`, `TZ` and `AUTH_TRUST_HOST` come from the file. Do not add a
-variable with an empty value: the API refuses to start.
+The file sets `NODE_ENV`, `PORT` and `TZ` on the API, and `PORT` and
+`AUTH_TRUST_HOST` on the web. Do not add a variable with an empty value: the API
+refuses to start.
 
 A variable you create in the dashboard that the file does not mention is planned
 for **deletion** on the next apply. Declare it in the file with `preserve()`
