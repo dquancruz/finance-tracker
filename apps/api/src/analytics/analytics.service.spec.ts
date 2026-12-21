@@ -454,6 +454,13 @@ describe('AnalyticsService', () => {
               totalDueMinor: 100,
               paidAt: day('2026-11-17'),
             },
+            {
+              n: 5,
+              dueDate: day('2026-10-17'),
+              totalDueMinor: 100,
+              paidAt: day('2026-10-17'),
+              paidExternally: true,
+            },
             { n: 2, dueDate: day('2026-12-20'), totalDueMinor: 100 },
             { n: 3, dueDate: day('2027-01-20'), totalDueMinor: 100 },
             { n: 4, dueDate: day('2027-02-20'), totalDueMinor: 100 },
@@ -485,6 +492,7 @@ describe('AnalyticsService', () => {
         ['rule-1', 'Netflix', 12000, 'recurring'],
         ['debt-1', 'Car (#2)', 100, 'installment'],
       ]);
+      expect(items[1].debtName).toBe('Car');
       expect(items[0]).toMatchObject({
         originalAmountMinor: 1500,
         originalCurrency: 'USD',

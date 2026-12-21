@@ -403,7 +403,10 @@ export class AnalyticsService {
     });
   }
 
-  /** Recurring expenses and debt installments due within the next `withinDays` days. */
+  /**
+   * Recurring expenses and debt installments due within the next `withinDays`
+   * days, plus the ones already overdue.
+   */
   async getUpcomingPayments(
     userId: string,
     withinDays = 30,
@@ -475,6 +478,7 @@ export class AnalyticsService {
         .map((row) => ({
           sourceId: debt._id.toString(),
           description: `${debt.name} (#${row.n})`,
+          debtName: debt.name,
           amountMinor: conv.convert(row.totalDueMinor, debt.currency),
           currency: conv.currency,
           originalAmountMinor: row.totalDueMinor,

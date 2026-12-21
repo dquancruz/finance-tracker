@@ -91,6 +91,25 @@ export class NotificationsService {
   }
 
   /**
+   * Whether this debt was already reported as overdue up to `through`
+   * (`YYYY-MM-DD`) or later. Dismissed notifications count too.
+   */
+  async hasOverdueNotice(
+    userId: string,
+    sourceId: string,
+    through: string,
+  ): Promise<boolean> {
+    const found = await this.notificationModel
+      .exists({
+        userId,
+        'metadata.sourceId': sourceId,
+        'metadata.overdueThrough': { $gte: through },
+      })
+      .exec();
+    return found !== null;
+  }
+
+  /**
    * Atomic dedupe guard for the notification processor. Replaces the old
    * check-then-insert `existsRecent()` pattern (race-prone when cron runs
    * overlap) with a single `findOneAndUpdate({ upsert: true })` guarded by

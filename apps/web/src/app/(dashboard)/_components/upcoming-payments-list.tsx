@@ -33,12 +33,12 @@ export function UpcomingPaymentsList({ payments }: UpcomingPaymentsListProps) {
     >
       <p className='text-sm font-medium text-zinc-700 dark:text-zinc-300'>Upcoming payments</p>
       <p className='mt-1 text-xs text-zinc-500 dark:text-zinc-400'>
-        Recurring expenses and debt installments due in the next 30 days
+        Overdue payments, plus recurring expenses and debt installments due in the next 30 days
       </p>
 
       {payments.length === 0 ? (
         <p className='mt-8 text-sm text-zinc-500 dark:text-zinc-400'>
-          Nothing due in the next 30 days.
+          Nothing overdue or due in the next 30 days.
         </p>
       ) : (
         <ul role='list' className='mt-4 space-y-3'>

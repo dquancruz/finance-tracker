@@ -46,6 +46,8 @@ export interface IUpcomingItem {
   /** The debt or recurring rule it comes from. */
   sourceId: string;
   description: string;
+  /** Name of the debt, only on installments. */
+  debtName?: string;
   /** In `currency`; `null` when it cannot be converted. */
   amountMinor: number | null;
   currency: string;

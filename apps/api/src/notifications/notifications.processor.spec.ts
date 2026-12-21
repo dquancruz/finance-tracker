@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import type { IUpcomingItem } from '@finance-tracker/shared';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { UsersService } from '../users/users.service';
@@ -14,6 +15,7 @@ describe('NotificationsProcessor', () => {
   };
   let notificationsService: {
     createDeduped: jest.Mock;
+    hasOverdueNotice: jest.Mock;
   };
   let realtimeGateway: {
     emitBudgetAlert: jest.Mock;
@@ -34,6 +36,7 @@ describe('NotificationsProcessor', () => {
       createDeduped: jest
         .fn()
         .mockResolvedValue({ notification: { _id: 'notif-1' }, created: true }),
+      hasOverdueNotice: jest.fn().mockResolvedValue(false),
     };
     realtimeGateway = {
       emitBudgetAlert: jest.fn(),
@@ -275,6 +278,159 @@ describe('NotificationsProcessor', () => {
 
     expect(message()).toContain('$120.00 of your $100.00');
     expect(message()).toContain('2 expense(s) could not be converted');
+  });
+
+  describe('overdue installments', () => {
+    const installment = (
+      n: number,
+      dueDate: string,
+      daysUntilDue: number,
+      over: Partial<IUpcomingItem> = {},
+    ): IUpcomingItem => ({
+      sourceId: 'debt-1',
+      description: `Car loan (#${n})`,
+      debtName: 'Car loan',
+      amountMinor: 50000,
+      currency: 'GTQ',
+      originalAmountMinor: 50000,
+      originalCurrency: 'GTQ',
+      dueDate: new Date(dueDate),
+      daysUntilDue,
+      type: 'installment',
+      ...over,
+    });
+
+    const inputs = () =>
+      (
+        notificationsService.createDeduped.mock.calls as Array<
+          [
+            string,
+            {
+              title: string;
+              message: string;
+              dedupeKey: string;
+              metadata: Record<string, unknown>;
+            },
+          ]
+        >
+      ).map(([, input]) => input);
+
+    it('sends one alert per debt with the count and the total', async () => {
+      analyticsService.getUpcomingPayments.mockResolvedValue([
+        installment(1, '2026-10-15', -67),
+        installment(2, '2026-11-15', -36),
+        installment(1, '2026-12-01', -20, {
+          sourceId: 'debt-2',
+          debtName: 'Phone',
+        }),
+      ]);
+
+      await processor.handleChecks();
+
+      expect(inputs()).toHaveLength(2);
+      expect(inputs()[0]).toMatchObject({
+        title: 'Overdue payment',
+        dedupeKey: 'overdue:debt-1:2026-11-15',
+        metadata: {
+          sourceId: 'debt-1',
+          overdueThrough: '2026-11-15',
+          overdueCount: 2,
+        },
+      });
+      expect(inputs()[0].message.replace(/\s/g, ' ')).toBe(
+        'Car loan — 2 overdue installments, GTQ 1,000.00 in total.',
+      );
+      expect(inputs()[1].message.replace(/\s/g, ' ')).toBe(
+        'Phone — 1 overdue installment, GTQ 500.00 in total.',
+      );
+      expect(realtimeGateway.emitRecurringDueSoon).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the overdue and the due-soon alerts apart', async () => {
+      analyticsService.getUpcomingPayments.mockResolvedValue([
+        installment(1, '2026-11-22', -29),
+        installment(2, '2026-12-22', 1),
+      ]);
+
+      await processor.handleChecks();
+
+      expect(inputs().map((i) => i.dedupeKey)).toEqual([
+        'payment:debt-1:2026-12-22',
+        'overdue:debt-1:2026-11-22',
+      ]);
+      expect(inputs()[1].message).toContain('1 overdue installment,');
+    });
+
+    it('treats an installment due today as due soon, not overdue', async () => {
+      analyticsService.getUpcomingPayments.mockResolvedValue([
+        installment(1, '2026-12-21', 0),
+      ]);
+
+      await processor.handleChecks();
+
+      expect(inputs().map((i) => i.dedupeKey)).toEqual([
+        'payment:debt-1:2026-12-21',
+      ]);
+      expect(notificationsService.hasOverdueNotice).not.toHaveBeenCalled();
+    });
+
+    it('does not alert again until a later installment falls behind', async () => {
+      notificationsService.hasOverdueNotice.mockResolvedValue(true);
+      analyticsService.getUpcomingPayments.mockResolvedValue([
+        installment(2, '2026-11-15', -36),
+        installment(1, '2026-10-15', -67),
+      ]);
+
+      await processor.handleChecks();
+
+      expect(notificationsService.hasOverdueNotice).toHaveBeenCalledWith(
+        'user-1',
+        'debt-1',
+        '2026-11-15',
+      );
+      expect(notificationsService.createDeduped).not.toHaveBeenCalled();
+      expect(realtimeGateway.emitRecurringDueSoon).not.toHaveBeenCalled();
+    });
+
+    it('does not push when another run created the alert first', async () => {
+      notificationsService.createDeduped.mockResolvedValue({
+        notification: { _id: 'notif-1' },
+        created: false,
+      });
+      analyticsService.getUpcomingPayments.mockResolvedValue([
+        installment(1, '2026-10-15', -67),
+      ]);
+
+      await processor.handleChecks();
+
+      expect(realtimeGateway.emitRecurringDueSoon).not.toHaveBeenCalled();
+    });
+
+    it('totals in the currency of the debt when it cannot convert', async () => {
+      const kwd = {
+        amountMinor: null,
+        originalAmountMinor: 1234,
+        originalCurrency: 'KWD',
+      };
+      analyticsService.getUpcomingPayments.mockResolvedValue([
+        installment(1, '2026-10-15', -67, kwd),
+        installment(2, '2026-11-15', -36, kwd),
+      ]);
+
+      await processor.handleChecks();
+
+      expect(message()).toContain('KWD 2.468');
+    });
+
+    it('leaves overdue recurring payments alone', async () => {
+      analyticsService.getUpcomingPayments.mockResolvedValue([
+        installment(1, '2026-12-01', -20, { type: 'recurring' }),
+      ]);
+
+      await processor.handleChecks();
+
+      expect(notificationsService.createDeduped).not.toHaveBeenCalled();
+    });
   });
 
   it('skips a run entirely if the previous one is still in progress (overlap guard)', async () => {

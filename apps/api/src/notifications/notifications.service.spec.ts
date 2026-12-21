@@ -35,6 +35,7 @@ describe('NotificationsService', () => {
     findOneAndUpdate: jest.Mock;
     countDocuments: jest.Mock;
     updateMany: jest.Mock;
+    exists: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -44,6 +45,7 @@ describe('NotificationsService', () => {
       findOneAndUpdate: jest.fn(),
       countDocuments: jest.fn(),
       updateMany: jest.fn(),
+      exists: jest.fn(),
     };
 
     const constructorMock = jest.fn().mockImplementation((data: object) => {
@@ -74,6 +76,27 @@ describe('NotificationsService', () => {
 
       expect(result.userId).toBe('user-1');
       expect((result as unknown as MockDoc).save).toHaveBeenCalled();
+    });
+  });
+
+  describe('hasOverdueNotice', () => {
+    it.each([
+      [null, false],
+      [{ _id: 'notif-1' }, true],
+    ])('with a match of %p answers %s', async (match, expected) => {
+      modelMock.exists.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(match),
+      });
+
+      await expect(
+        service.hasOverdueNotice('user-1', 'debt-1', '2026-11-15'),
+      ).resolves.toBe(expected);
+      // no deletedAt filter: a dismissed alert does not come back
+      expect(modelMock.exists).toHaveBeenCalledWith({
+        userId: 'user-1',
+        'metadata.sourceId': 'debt-1',
+        'metadata.overdueThrough': { $gte: '2026-11-15' },
+      });
     });
   });
 
