@@ -499,6 +499,34 @@ describe('AnalyticsService', () => {
       });
     });
 
+    it('keeps overdue installments and drops the ones paid outside', async () => {
+      debts = [
+        {
+          _id: { toString: () => 'debt-1' },
+          name: 'Car',
+          currency: 'GTQ',
+          schedule: [
+            { n: 1, dueDate: day('2026-09-17'), totalDueMinor: 100 },
+            {
+              n: 2,
+              dueDate: day('2026-10-17'),
+              totalDueMinor: 100,
+              paidAt: day('2026-12-01'),
+              paidExternally: true,
+            },
+            { n: 3, dueDate: day('2026-11-17'), totalDueMinor: 100 },
+          ],
+        },
+      ];
+
+      const items = await build().getUpcomingPayments('user-1', 3, 'GTQ');
+
+      expect(items.map((i) => [i.description, i.daysUntilDue])).toEqual([
+        ['Car (#1)', -91],
+        ['Car (#3)', -30],
+      ]);
+    });
+
     it('asks only for active expense rules of the user', async () => {
       await build().getUpcomingPayments('user-1', 30, 'GTQ');
 

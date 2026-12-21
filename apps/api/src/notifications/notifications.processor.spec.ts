@@ -422,6 +422,52 @@ describe('NotificationsProcessor', () => {
       expect(message()).toContain('KWD 2.468');
     });
 
+    it('totals the converted amounts in the display currency', async () => {
+      const usd = (originalAmountMinor: number, amountMinor: number) => ({
+        originalCurrency: 'USD',
+        originalAmountMinor,
+        amountMinor,
+      });
+      analyticsService.getUpcomingPayments.mockResolvedValue([
+        installment(1, '2026-10-15', -67, usd(1000, 8000)),
+        installment(2, '2026-11-15', -36, usd(2000, 16000)),
+      ]);
+
+      await processor.handleChecks();
+
+      expect(message()).toContain('GTQ 240.00 in total');
+    });
+
+    it('stays quiet after the latest is paid, until a later one is late', async () => {
+      let alertedThrough = '';
+      notificationsService.hasOverdueNotice.mockImplementation(
+        (_userId: string, _sourceId: string, through: string) =>
+          Promise.resolve(alertedThrough >= through),
+      );
+      notificationsService.createDeduped.mockImplementation(
+        (_userId: string, input: { metadata: { overdueThrough: string } }) => {
+          alertedThrough = input.metadata.overdueThrough;
+          return Promise.resolve({ notification: {}, created: true });
+        },
+      );
+      const first = installment(1, '2026-10-15', -67);
+      const second = installment(2, '2026-11-15', -36);
+      const third = installment(3, '2026-12-15', -6);
+      analyticsService.getUpcomingPayments
+        .mockResolvedValueOnce([first, second])
+        .mockResolvedValueOnce([first])
+        .mockResolvedValueOnce([first, third]);
+
+      await processor.handleChecks();
+      await processor.handleChecks();
+      await processor.handleChecks();
+
+      expect(inputs().map((i) => i.dedupeKey)).toEqual([
+        'overdue:debt-1:2026-11-15',
+        'overdue:debt-1:2026-12-15',
+      ]);
+    });
+
     it('leaves overdue recurring payments alone', async () => {
       analyticsService.getUpcomingPayments.mockResolvedValue([
         installment(1, '2026-12-01', -20, { type: 'recurring' }),
