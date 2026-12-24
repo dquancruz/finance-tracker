@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.22.0] - 2026-12-24
+
+- feat(api,web): retire the expenses model (#112)
+
+
 ## [0.21.0] - 2026-12-24
 
 - feat(finance-utils): goal projection and installment simulation (PR-3.1) (#111)
