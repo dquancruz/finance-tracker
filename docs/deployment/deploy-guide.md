@@ -37,43 +37,55 @@ openssl rand -hex 24      # database password     (hex needs no URL encoding)
 mongodb+srv://<user>:<password>@<cluster-host>/<db>?retryWrites=true&w=majority
 ```
 
-## 3. Railway: services, then domains
+## 3. Railway: project and services
 
-1. New project, and add **two services** from this repository, branch `main`.
-   Leave **Root Directory** empty (the repository root) in both.
-2. In each service, Settings → config file path:
+Both services are declared in [`.railway/railway.ts`](../../.railway/railway.ts)
+([Infrastructure as Code](https://docs.railway.com/infrastructure-as-code)):
+names, source, Dockerfile, health check, restarts and which variables exist. Do
+not set a config file path in the dashboard.
 
-| Service | Config file |
-|---|---|
-| API | `/railway.json` |
-| Web | `/railway.web.json` |
+1. In Railway, create an **empty** project named `finance-tracker`.
+2. From the repository root, on `main`:
 
-3. In **both** services, add the variable `PORT` (`3001` for the API, `3000` for
-   the web), then Settings → Networking → **Generate Domain** with that same port.
-   A domain pointing at another port answers 502.
+```bash
+npm ci
+npm install -g @railway/cli   # 5.42.1 or newer
+railway login
+railway link                  # pick the project
+railway config plan           # review: it should only create api and web
+railway config apply
+```
+
+A build or deploy that runs before step 5 fails or is useless; that is expected.
+
+## 4. Domains
+
+In each service, Settings → Networking → **Generate Domain** with the port of
+that service: `3001` for the API, `3000` for the web (the file already sets
+`PORT` to them). A domain pointing at another port answers 502. Generated
+domains cannot be declared in the file.
 
 Do not continue without both domains: the web bakes the API's address into its
 build (`NEXT_PUBLIC_*`), so changing it later means building the web again.
-Deploys that ran before this point fail or are useless; that is expected.
 
 URLs below are written without a trailing slash.
 
-## 4. API variables
+## 5. Variables
+
+Type these in each service's Variables tab. Their values never go into the
+repository; `preserve()` in the file keeps whatever the dashboard holds.
+
+API:
 
 | Variable | Value |
 |---|---|
-| `NODE_ENV` | `production` |
 | `MONGODB_URI` | the string from step 2 |
 | `JWT_SECRET` | step 1 |
 | `INTERNAL_API_SECRET` | step 1 |
 | `CORS_ORIGIN` | `https://<web-domain>` |
 | `ALLOWED_EMAILS` | your emails, comma separated. Without it anyone can register |
-| `TZ` | `America/Guatemala` |
 
-Keep the `PORT` from step 3. Do not add a variable with an empty value: the
-API refuses to start.
-
-## 5. Web variables
+Web:
 
 | Variable | Value |
 |---|---|
@@ -81,8 +93,15 @@ API refuses to start.
 | `NEXT_PUBLIC_WS_URL` | `https://<api-domain>` |
 | `NEXTAUTH_URL` | `https://<web-domain>` |
 | `NEXTAUTH_SECRET` | step 1 |
-| `AUTH_TRUST_HOST` | `true` |
 | `INTERNAL_API_SECRET` | the same value as the API |
+
+The file sets `NODE_ENV`, `PORT` and `TZ` on the API, and `PORT` and
+`AUTH_TRUST_HOST` on the web. Do not add a variable with an empty value: the API
+refuses to start.
+
+A variable you create in the dashboard that the file does not mention is planned
+for **deletion** on the next apply. Declare it in the file with `preserve()`
+first, and read every `railway config plan` before applying it.
 
 ## 6. Deploy
 

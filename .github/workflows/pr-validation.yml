@@ -64,7 +64,7 @@ jobs:
       # Type check
       # ----------------------------------------------------------------
       - name: Type check
-        run: npm run type-check
+        run: npm run type-check && npm run type-check:railway
         # If you use tsc directly: npx tsc --noEmit
 
       - name: Build all workspaces

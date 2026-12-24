@@ -18,13 +18,14 @@ still uses the `finance-tracker` name until that plan says otherwise.
 - Validation: class-validator (API DTOs and env)
 - Charts: Recharts
 - Testing: Jest (API, finance-utils), Vitest (web), Playwright (web E2E)
-- Deploy: nothing is deployed right now. Target is Railway (web + API, see `railway.json`, `railway.web.json` and each app's `Dockerfile`) + MongoDB Atlas
+- Deploy: nothing is deployed right now. Target is Railway (web + API, declared in `.railway/railway.ts` with each app's `Dockerfile`; secrets are typed in the dashboard) + MongoDB Atlas
 
 ## Commands
 - Build:       `npm run build`        → `turbo run build`
 - Test:        `npm test`             → `turbo run test`
 - Lint:        `npm run lint`         → `turbo run lint`
 - Type check:  `npm run type-check`   → `turbo run type-check`
+- Railway file: `npm run type-check:railway` (checks `.railway/railway.ts`; also in CI)
 - Dev:         `npm run dev`          → `turbo run dev` (starts only the web app; for the API use
   `npm run start:dev --workspace=@finance-tracker/api`, after `npm run build`)
 - Web E2E:     `npm run test:e2e --workspace=@finance-tracker/web`
