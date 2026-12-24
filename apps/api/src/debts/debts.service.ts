@@ -19,6 +19,7 @@ import {
   DEFAULT_PAGE_SIZE,
   toCursorPage,
 } from '../common/cursor-pagination';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { EntryService } from '../transactions/entry.service';
 import {
   Transaction,
@@ -65,6 +66,7 @@ export class DebtsService {
     @InjectModel(Transaction.name)
     private readonly transactionModel: Model<TransactionDocument>,
     private readonly entryService: EntryService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   private async findOwned(id: string, userId: string): Promise<DebtDocument> {
@@ -134,7 +136,7 @@ export class DebtsService {
     );
     assertPayable(rows);
 
-    return new this.debtModel({
+    const saved = await new this.debtModel({
       ...fields,
       userId,
       currency,
@@ -146,6 +148,8 @@ export class DebtsService {
         closedAt: rows[rows.length - 1].dueDate,
       }),
     }).save();
+    this.realtime.emitChange(userId, 'debt:created', [String(saved._id)]);
+    return saved;
   }
 
   async findAllForUser(
@@ -230,6 +234,7 @@ export class DebtsService {
     if (!updated) {
       throw new ConflictException('The debt changed meanwhile: try again');
     }
+    this.realtime.emitChange(userId, 'debt:updated', [id]);
     return updated;
   }
 
@@ -237,11 +242,29 @@ export class DebtsService {
     const debt = await this.findOwned(id, userId);
     debt.deletedAt = new Date();
     const deleted = await debt.save();
-    // With no debt to reopen, its payments become ordinary expenses
-    await this.transactionModel
-      .updateMany({ userId, debtId: id }, { $unset: { debtId: 1 } })
-      .exec();
+    try {
+      // With no debt to reopen, its payments become ordinary expenses
+      await this.transactionModel
+        .updateMany({ userId, debtId: id }, { $unset: { debtId: 1 } })
+        .exec();
+    } finally {
+      // the debt is gone whether or not its payments could be let go
+      this.realtime.emitChange(userId, 'debt:deleted', [id]);
+    }
     return deleted;
+  }
+
+  /** The payment is already saved: it is announced even if closing fails. */
+  private async closeAndAnnounce(
+    id: string,
+    userId: string,
+    paidAt: Date,
+  ): Promise<void> {
+    try {
+      await this.closeIfPaid(id, paidAt);
+    } finally {
+      this.realtime.emitChange(userId, 'debt:paid', [id]);
+    }
   }
 
   /**
@@ -274,7 +297,7 @@ export class DebtsService {
       }
       const paidAt = dto.date ? new Date(dto.date) : row.dueDate;
       await this.claim(id, userId, row, { paidAt, paidExternally: true });
-      await this.closeIfPaid(id, paidAt);
+      await this.closeAndAnnounce(id, userId, paidAt);
       return { debt: await this.findOwned(id, userId) };
     }
     const accountId = dto.accountId ?? debt.accountId;
@@ -332,7 +355,7 @@ export class DebtsService {
       throw error;
     }
 
-    await this.closeIfPaid(id, date);
+    await this.closeAndAnnounce(id, userId, date);
     return { debt: await this.findOwned(id, userId), transaction };
   }
 
@@ -367,6 +390,7 @@ export class DebtsService {
         'Only an installment marked as paid can be unmarked; delete the expense of a payment instead',
       );
     }
+    this.realtime.emitChange(userId, 'debt:updated', [id]);
     return this.findOwned(id, userId);
   }
 

@@ -16,12 +16,13 @@ import {
   DEFAULT_PAGE_SIZE,
   toCursorPage,
 } from '../common/cursor-pagination';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { EntryService } from '../transactions/entry.service';
 import {
   CreateRecurringRuleDto,
   UpdateRecurringRuleDto,
 } from './dto/recurring-rule.dto';
-import { RecurringRuleProcessor } from './recurring-rule.processor';
+import { noChanges, RecurringRuleProcessor } from './recurring-rule.processor';
 import {
   RecurringRule,
   RecurringRuleDocument,
@@ -38,7 +39,25 @@ export class RecurringRulesService {
     private readonly ruleModel: Model<RecurringRuleDocument>,
     private readonly entryService: EntryService,
     private readonly processor: RecurringRuleProcessor,
+    private readonly realtime: RealtimeGateway,
   ) {}
+
+  /**
+   * Announces the write and then what charging it created. The rule's own event
+   * already covers its dates moving.
+   */
+  private async chargeAndAnnounce(
+    rule: RecurringRuleDocument,
+    event: 'recurring-rule:created' | 'recurring-rule:updated',
+  ): Promise<RecurringRuleDocument> {
+    const changes = noChanges();
+    try {
+      return await this.chargeDue(rule, changes);
+    } finally {
+      this.realtime.emitChange(rule.userId, event, [String(rule._id)]);
+      this.processor.announce(rule.userId, { ...changes, ruleIds: [] });
+    }
+  }
 
   /**
    * Creates what is already due, so that it does not wait for the daily job,
@@ -47,9 +66,10 @@ export class RecurringRulesService {
    */
   private async chargeDue(
     rule: RecurringRuleDocument,
+    changes: ReturnType<typeof noChanges>,
   ): Promise<RecurringRuleDocument> {
     try {
-      await this.processor.processRule(rule);
+      await this.processor.processRule(rule, changes);
     } catch (error) {
       this.logger.error(
         `Could not process recurring rule ${String(rule._id)}: ${
@@ -91,7 +111,7 @@ export class RecurringRulesService {
       nextDueDate: startDate,
       endDate,
     }).save();
-    return this.chargeDue(rule);
+    return this.chargeAndAnnounce(rule, 'recurring-rule:created');
   }
 
   async findAllForUser(
@@ -164,12 +184,18 @@ export class RecurringRulesService {
       );
     }
     const saved = await rule.save();
-    return resuming ? this.chargeDue(saved) : saved;
+    if (resuming) {
+      return this.chargeAndAnnounce(saved, 'recurring-rule:updated');
+    }
+    this.realtime.emitChange(userId, 'recurring-rule:updated', [id]);
+    return saved;
   }
 
   async softDelete(id: string, userId: string): Promise<RecurringRuleDocument> {
     const rule = await this.findOwned(id, userId);
     rule.deletedAt = new Date();
-    return rule.save();
+    const deleted = await rule.save();
+    this.realtime.emitChange(userId, 'recurring-rule:deleted', [id]);
+    return deleted;
   }
 }

@@ -88,7 +88,7 @@ Aprobado por Daniel. La prioridad es usar la app en producción con datos reales
 | 4 | **Pantalla de Movimientos**, con recurrentes | Hecho (#90) |
 | 5 | **Pantalla de Deudas**, incluido registrar un préstamo ya empezado | Hecho (#91) |
 | 6 | **PR-2.5** analytics y dashboard sobre el modelo nuevo | Hecho (#101) |
-| 7 | **PR-2.4** retiro de `expenses`, sin migración ([ADR-0002](adr/0002-retire-the-expenses-model-without-migrating-it.md)). Los eventos en tiempo real van en un PR aparte | Retiro hecho; eventos pendientes |
+| 7 | **PR-2.4** retiro de `expenses`, sin migración ([ADR-0002](adr/0002-retire-the-expenses-model-without-migrating-it.md)), y eventos en tiempo real | Hecho (#112 y el PR de eventos) |
 
 - Las pantallas 3–5 adelantan una parte de PR-5.3 sin el rebrand. Los montos viajan en unidades menores y se muestran en la moneda de la cuenta.
 - Préstamo ya empezado (paso 5): las cuotas anteriores a la app se marcan como pagadas sin crear un egreso (p. ej. `paidExternally: true` en el `schedule`). No cuentan como egreso en analytics y sí descuentan del saldo pendiente.
@@ -154,6 +154,8 @@ Hoy los montos son `number` en coma flotante (`amount`, `totalAmount`, `principa
 
 ## Fase 2: Modelo de dominio (cuentas, ingresos, deudas)
 
+**Terminada** (2026-12-24).
+
 Al empezar la fase solo existía `Expense` (simple, recurrente o en cuotas). La app necesita cuentas, ingresos y deudas como entidades propias.
 
 **PR-2.1 · feat(shared,api): Accounts**
@@ -199,7 +201,7 @@ Debt {
 **PR-2.4 · chore: retiro de Expense** ([ADR-0002](adr/0002-retire-the-expenses-model-without-migrating-it.md))
 - Sin script de migración: producción empieza con una base vacía. La colección `expenses` no se borra.
 - Se quitan el módulo de la API, su job, las pantallas, hooks y tipos sin uso, y los scripts que solo servían a datos anteriores. `/expenses` redirige a `/movements` y `/installments` a `/debts`.
-- En un PR aparte, eventos de Socket.io: `transaction:*`, `debt:*`, `debt:paid`, `recurring-rule:*` y `account:*`, emitidos después de guardar y solo al dueño, incluidos los cambios del job de recurrentes. La web vuelve a pedir los datos al reconectarse.
+- En un PR aparte, eventos de Socket.io: `transaction:*`, `debt:*`, `debt:paid`, `recurring-rule:*` y `account:*`, emitidos después de guardar y solo al dueño, incluidos los cambios del job de recurrentes. La web vuelve a pedir los datos al reconectarse. Sustituyen a `analytics:refresh`.
 
 **PR-2.5 · feat(api): analytics sobre el nuevo modelo**
 - Patrimonio neto = suma de los saldos de las cuentas − saldo pendiente de las deudas.

@@ -33,11 +33,13 @@ describe('RecurringRulesService', () => {
     { findOne: jest.fn(), find: jest.fn() },
   );
   const entries = { resolve: jest.fn() };
-  const processor = { processRule: jest.fn() };
+  const processor = { processRule: jest.fn(), announce: jest.fn() };
+  const realtime = { emitChange: jest.fn() };
   const service = new RecurringRulesService(
     model as never,
     entries as never,
     processor as never,
+    realtime as never,
   );
   const found = (doc: unknown) =>
     model.findOne.mockReturnValue({ exec: () => Promise.resolve(doc) });
@@ -75,7 +77,10 @@ describe('RecurringRulesService', () => {
     found(charged);
 
     await expect(create()).resolves.toBe(charged);
-    expect(processor.processRule).toHaveBeenCalledWith(saved);
+    expect(processor.processRule).toHaveBeenCalledWith(saved, {
+      transactionIds: [],
+      ruleIds: [],
+    });
   });
 
   it('keeps the rule when creating what is due fails', async () => {
@@ -255,5 +260,70 @@ describe('RecurringRulesService', () => {
     const rule = await service.update('id', 'user-1', { isActive: true });
 
     expect(rule.nextDueDate).toEqual(day('2027-01-31'));
+  });
+
+  describe('events', () => {
+    it('announces a created rule and the movements it charged', async () => {
+      processor.processRule.mockImplementation(
+        (
+          _: unknown,
+          changes: { transactionIds: string[]; ruleIds: string[] },
+        ) => {
+          changes.transactionIds.push('t1');
+          changes.ruleIds.push('r1');
+          return Promise.resolve(1);
+        },
+      );
+
+      await create();
+
+      expect(realtime.emitChange.mock.calls).toEqual([
+        ['user-1', 'recurring-rule:created', [expect.any(String)]],
+      ]);
+      // the rule is already announced: only its movements are left
+      expect(processor.announce).toHaveBeenCalledWith('user-1', {
+        transactionIds: ['t1'],
+        ruleIds: [],
+      });
+    });
+
+    it.each([
+      ['updated', { description: 'New' }],
+      ['updated', { isActive: true }],
+    ])('announces a %s rule (%j)', async (change, body) => {
+      found(stored({ isActive: false }));
+
+      await service.update('id', 'user-1', body);
+
+      expect(realtime.emitChange).toHaveBeenCalledWith(
+        'user-1',
+        `recurring-rule:${change}`,
+        [expect.any(String)],
+      );
+    });
+
+    it('announces a deleted rule', async () => {
+      found(stored());
+
+      await service.softDelete('id', 'user-1');
+
+      expect(realtime.emitChange).toHaveBeenCalledWith(
+        'user-1',
+        'recurring-rule:deleted',
+        ['id'],
+      );
+    });
+
+    it('says nothing when the rule cannot be saved', async () => {
+      const rule = stored();
+      jest.spyOn(rule, 'save').mockRejectedValue(new Error('down'));
+      found(rule);
+
+      await expect(
+        service.update('id', 'user-1', { description: 'New' }),
+      ).rejects.toThrow('down');
+
+      expect(realtime.emitChange).not.toHaveBeenCalled();
+    });
   });
 });

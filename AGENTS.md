@@ -28,7 +28,8 @@ still uses the `finance-tracker` name until that plan says otherwise.
 - Railway file: `npm run type-check:railway` (checks `.railway/railway.ts`; also in CI)
 - Dev:         `npm run dev`          → `turbo run dev` (starts only the web app; for the API use
   `npm run start:dev --workspace=@finance-tracker/api`, after `npm run build`)
-- Web E2E:     `npm run test:e2e --workspace=@finance-tracker/web`
+- Web E2E:     `npm run test:e2e --workspace=@finance-tracker/web` (build first), and
+  `npm run test:e2e:realtime --workspace=@finance-tracker/web` (real API on an in-memory MongoDB; builds itself)
 - Cursor rules: `npm run rules:sync` (generate) / `npm run rules:check` (verify) / `npm run test:scripts`
   (sync overwrites every `.mdc` and deletes those without a source; subfolders of `.claude/rules/` are not supported)
 - Auto-commit: `npm run auto-commit -- --help`
@@ -77,7 +78,9 @@ API routes have no global prefix: `/accounts`, `/debts`, `/transactions`, `/recu
 ## Real-time (Socket.io)
 - Auth on handshake: `socket.auth.token` (JWT Bearer)
 - Each user joins room `user:{userId}`
-- Key events: `analytics:refresh` (debounced 500ms; nothing triggers it until transactions, debts, rules and accounts emit their own events), `budget:alert`, `recurring:due_soon`
+- What changed: `transaction:*`, `debt:*` (and `debt:paid`), `recurring-rule:*`, `account:*` (`created|updated|deleted`), payload `{ change, ids }` only. Emit with `RealtimeGateway.emitChange` after the write, for its owner; it never throws. The recurring job sends one event per user and kind
+- The web maps each event to the query keys it makes stale (`apps/web/src/lib/realtime.ts`), batches bursts, and refetches everything on reconnecting
+- Alerts: `budget:alert`, `recurring:due_soon`
 
 ## Environment Variables
 Copy each app's example file; never commit real values.

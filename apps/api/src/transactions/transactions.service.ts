@@ -11,6 +11,7 @@ import type {
 } from '@finance-tracker/shared';
 import { Model, QueryFilter } from 'mongoose';
 import { Debt, DebtDocument } from '../debts/schemas/debt.schema';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { DEFAULT_PAGE_SIZE, toCursorPage } from '../common/cursor-pagination';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { QueryTransactionDto } from './dto/query-transaction.dto';
@@ -26,6 +27,7 @@ export class TransactionsService implements OnModuleInit {
     @InjectModel(Debt.name)
     private readonly debtModel: Model<DebtDocument>,
     private readonly entryService: EntryService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   /**
@@ -53,12 +55,16 @@ export class TransactionsService implements OnModuleInit {
   ): Promise<TransactionDocument> {
     const { date, ...fields } = dto;
     const { entry, currency } = await this.entryService.resolve(userId, fields);
-    return new this.transactionModel({
+    const saved = await new this.transactionModel({
       ...entry,
       userId,
       currency,
       date: new Date(date),
     }).save();
+    this.realtime.emitChange(userId, 'transaction:created', [
+      String(saved._id),
+    ]);
+    return saved;
   }
 
   /** Newest first; the cursor is the last transaction already seen. */
@@ -183,7 +189,9 @@ export class TransactionsService implements OnModuleInit {
       ...(dto.date !== undefined && { date: new Date(dto.date) }),
       ...(dto.notes !== undefined && { notes: dto.notes ?? undefined }),
     });
-    return transaction.save();
+    const saved = await transaction.save();
+    this.realtime.emitChange(userId, 'transaction:updated', [id]);
+    return saved;
   }
 
   async softDelete(id: string, userId: string): Promise<TransactionDocument> {
@@ -209,6 +217,8 @@ export class TransactionsService implements OnModuleInit {
         .exec();
     }
     transaction.deletedAt = new Date();
-    return transaction.save();
+    const deleted = await transaction.save();
+    this.realtime.emitChange(userId, 'transaction:deleted', [id]);
+    return deleted;
   }
 }

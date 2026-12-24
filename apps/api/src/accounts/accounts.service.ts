@@ -7,6 +7,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { IAccountWithBalance, ICursorPage } from '@finance-tracker/shared';
 import { Model, QueryFilter } from 'mongoose';
 import { Debt, DebtDocument } from '../debts/schemas/debt.schema';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import {
   RecurringRule,
   RecurringRuleDocument,
@@ -34,6 +35,7 @@ export class AccountsService {
     private readonly ruleModel: Model<RecurringRuleDocument>,
     @InjectModel(Debt.name)
     private readonly debtModel: Model<DebtDocument>,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   /** The only way an account is read: never another user's or a deleted one. */
@@ -129,7 +131,9 @@ export class AccountsService {
       throw new BadRequestException(CREDIT_LIMIT_ERROR);
     }
     const account = new this.accountModel({ ...dto, userId });
-    return this.withBalance(userId, await account.save());
+    const saved = await account.save();
+    this.realtime.emitChange(userId, 'account:created', [String(saved._id)]);
+    return this.withBalance(userId, saved);
   }
 
   /** Oldest first. Archived accounts only on request. */
@@ -228,6 +232,7 @@ export class AccountsService {
       await this.findOwned(id, userId);
       throw new BadRequestException(CREDIT_LIMIT_ERROR);
     }
+    this.realtime.emitChange(userId, 'account:updated', [id]);
     return this.withBalance(userId, account);
   }
 
@@ -249,6 +254,8 @@ export class AccountsService {
       );
     }
     account.deletedAt = new Date();
-    return this.withBalance(userId, await account.save());
+    const deleted = await account.save();
+    this.realtime.emitChange(userId, 'account:deleted', [id]);
+    return this.withBalance(userId, deleted);
   }
 }

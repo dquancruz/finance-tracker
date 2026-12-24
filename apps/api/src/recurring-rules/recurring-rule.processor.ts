@@ -7,6 +7,7 @@ import {
   occurrenceOnOrAfter,
 } from '@finance-tracker/finance-utils';
 import { Model } from 'mongoose';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { EntryService } from '../transactions/entry.service';
 import {
   Transaction,
@@ -20,6 +21,18 @@ import {
 
 const isDuplicateKey = (error: unknown): boolean =>
   (error as { code?: unknown } | null)?.code === 11000;
+
+/** What processing rules wrote, to announce it once. */
+export interface RuleChanges {
+  transactionIds: string[];
+  /** Rules whose next date moved. */
+  ruleIds: string[];
+}
+
+export const noChanges = (): RuleChanges => ({
+  transactionIds: [],
+  ruleIds: [],
+});
 
 /**
  * Daily job that creates a transaction for every due date of every active
@@ -37,6 +50,7 @@ export class RecurringRuleProcessor {
     private readonly transactionModel: Model<TransactionDocument>,
     private readonly entryService: EntryService,
     private readonly usersService: UsersService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
@@ -50,10 +64,14 @@ export class RecurringRuleProcessor {
       .exec();
 
     let created = 0;
+    // one announcement per user, however many rules they have
+    const byUser = new Map<string, RuleChanges>();
     for (const rule of rules) {
+      const changes = byUser.get(rule.userId) ?? noChanges();
+      byUser.set(rule.userId, changes);
       // One broken rule must not hold back everyone else's
       try {
-        created += await this.processRule(rule);
+        created += await this.processRule(rule, changes);
       } catch (error) {
         this.logger.error(
           `Could not process recurring rule ${String(rule._id)}: ${
@@ -62,14 +80,31 @@ export class RecurringRuleProcessor {
         );
       }
     }
+    for (const [userId, changes] of byUser) this.announce(userId, changes);
     if (created > 0) {
       this.logger.log(`Created ${created} recurring transaction(s)`);
     }
     return created;
   }
 
-  /** Creates what one rule has due; also run when a rule is created or resumed. */
-  async processRule(rule: RecurringRuleDocument): Promise<number> {
+  announce(userId: string, changes: RuleChanges): void {
+    this.realtime.emitChange(
+      userId,
+      'transaction:created',
+      changes.transactionIds,
+    );
+    this.realtime.emitChange(userId, 'recurring-rule:updated', changes.ruleIds);
+  }
+
+  /**
+   * Creates what one rule has due; also run when a rule is created or resumed.
+   * Each write is added to `changes` as it happens, so that a failure halfway
+   * still announces what was saved; the caller announces.
+   */
+  async processRule(
+    rule: RecurringRuleDocument,
+    changes: RuleChanges = noChanges(),
+  ): Promise<number> {
     if (!(await this.usersService.findById(rule.userId))) return 0;
 
     const ruleId = String(rule._id);
@@ -101,7 +136,7 @@ export class RecurringRuleProcessor {
       dueDate <= today && (!rule.endDate || dueDate <= rule.endDate);
     while (isDue() && handled < MAX_CATCH_UP) {
       try {
-        await new this.transactionModel({
+        const saved = await new this.transactionModel({
           ...entry,
           userId: rule.userId,
           currency,
@@ -109,6 +144,7 @@ export class RecurringRuleProcessor {
           dueDate,
           recurringRuleId: ruleId,
         }).save();
+        changes.transactionIds.push(String(saved._id));
         created += 1;
       } catch (error) {
         if (!isDuplicateKey(error)) throw error;
@@ -128,7 +164,7 @@ export class RecurringRuleProcessor {
     }
     const finished = !!rule.endDate && dueDate > rule.endDate;
     // Only if nobody moved the schedule while this ran
-    await this.ruleModel
+    const moved = await this.ruleModel
       .updateOne(
         { _id: rule._id, nextDueDate: startingAt },
         {
@@ -136,6 +172,7 @@ export class RecurringRuleProcessor {
         },
       )
       .exec();
+    if (moved.modifiedCount > 0) changes.ruleIds.push(ruleId);
     return created;
   }
 }

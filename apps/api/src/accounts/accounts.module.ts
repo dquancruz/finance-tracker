@@ -12,9 +12,11 @@ import {
   TransactionSchema,
 } from '../transactions/schemas/transaction.schema';
 import { Account, AccountSchema } from './schemas/account.schema';
+import { RealtimeModule } from '../realtime/realtime.module';
 
 @Module({
   imports: [
+    RealtimeModule,
     MongooseModule.forFeature([
       { name: Account.name, schema: AccountSchema },
       { name: Debt.name, schema: DebtSchema },

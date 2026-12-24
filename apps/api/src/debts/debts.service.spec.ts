@@ -66,11 +66,13 @@ describe('DebtsService', () => {
     { updateMany: jest.fn() },
   );
   const entries = { resolve: jest.fn() };
+  const realtime = { emitChange: jest.fn() };
   const service = new DebtsService(
     debts as never,
     accounts as never,
     transactions as never,
     entries as never,
+    realtime as never,
   );
   const found = (doc: unknown) => debts.findOne.mockReturnValue(exec(doc));
   const card = (fields: object = {}) =>
@@ -631,6 +633,114 @@ describe('DebtsService', () => {
       await expect(
         service.pay('d', 'user-1', { installment: 9 }),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('events', () => {
+    const announced = (event: string, id = 'id') =>
+      expect(realtime.emitChange.mock.calls).toEqual([['user-1', event, [id]]]);
+
+    it('announces a created debt', async () => {
+      const debt = await service.create('user-1', dto);
+
+      announced('debt:created', String(debt._id));
+    });
+
+    it('announces an updated debt', async () => {
+      found(stored());
+      debts.findOneAndUpdate.mockReturnValue(exec(stored()));
+
+      await service.update('id', 'user-1', { name: 'New' });
+
+      announced('debt:updated');
+    });
+
+    it('announces a deleted debt once its payments are let go', async () => {
+      found(stored());
+
+      await service.softDelete('id', 'user-1');
+
+      expect(transactions.updateMany).toHaveBeenCalled();
+      announced('debt:deleted');
+    });
+
+    it.each([
+      ['with an expense', { accountId: 'bank' }],
+      ['outside the app', { paidExternally: true }],
+    ])('announces an installment paid %s', async (_, body) => {
+      found(stored());
+
+      await service.pay('id', 'user-1', body);
+
+      announced('debt:paid');
+    });
+
+    it('announces an unmarked installment', async () => {
+      found(stored());
+
+      await service.unpay('id', 'user-1', { installment: 1 });
+
+      announced('debt:updated');
+    });
+
+    it('announces a deletion even if its payments cannot be let go', async () => {
+      found(stored());
+      transactions.updateMany.mockReturnValue({
+        exec: () => Promise.reject(new Error('down')),
+      });
+
+      await expect(service.softDelete('id', 'user-1')).rejects.toThrow('down');
+
+      announced('debt:deleted');
+    });
+
+    it('announces a saved payment even if closing the debt fails', async () => {
+      found(stored({ schedule: [row(1)] }));
+      debts.updateOne
+        .mockReturnValueOnce(exec({ matchedCount: 1 }))
+        .mockReturnValue({
+          exec: () => Promise.reject(new Error('down')),
+        });
+
+      await expect(
+        service.pay('id', 'user-1', { paidExternally: true }),
+      ).rejects.toThrow('down');
+
+      announced('debt:paid');
+    });
+
+    it('says nothing when the expense of a payment cannot be saved', async () => {
+      found(stored());
+      saveTransaction.mockRejectedValue(new Error('down'));
+
+      await expect(
+        service.pay('id', 'user-1', { accountId: 'bank' }),
+      ).rejects.toThrow('down');
+
+      expect(realtime.emitChange).not.toHaveBeenCalled();
+    });
+
+    it('says nothing when a new debt cannot be saved', async () => {
+      debts.mockImplementationOnce((fields: Record<string, unknown>) => {
+        const doc = saving(fields);
+        jest.spyOn(doc, 'save').mockRejectedValue(new Error('down'));
+        return doc;
+      });
+
+      await expect(service.create('user-1', dto)).rejects.toThrow('down');
+
+      expect(realtime.emitChange).not.toHaveBeenCalled();
+    });
+
+    it('says nothing when the debt changed meanwhile', async () => {
+      found(stored());
+      debts.findOneAndUpdate.mockReturnValue(exec(null));
+
+      await expect(
+        service.update('id', 'user-1', { name: 'New' }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(realtime.emitChange).not.toHaveBeenCalled();
     });
   });
 });

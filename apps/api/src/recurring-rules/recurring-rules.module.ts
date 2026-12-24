@@ -9,9 +9,11 @@ import {
   RecurringRule,
   RecurringRuleSchema,
 } from './schemas/recurring-rule.schema';
+import { RealtimeModule } from '../realtime/realtime.module';
 
 @Module({
   imports: [
+    RealtimeModule,
     MongooseModule.forFeature([
       { name: RecurringRule.name, schema: RecurringRuleSchema },
     ]),

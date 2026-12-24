@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createServer, request } from 'node:http';
@@ -17,6 +18,7 @@ function buildSocket(overrides: Record<string, unknown> = {}) {
     data: {},
     handshake: { auth: {}, headers: {} },
     join: jest.fn().mockResolvedValue(undefined),
+    emit: jest.fn(),
     disconnect: jest.fn(),
     ...overrides,
   };
@@ -79,6 +81,7 @@ describe('RealtimeGateway', () => {
         }),
       );
       expect(socket.join).toHaveBeenCalledWith('user:user-1');
+      expect(socket.emit).toHaveBeenCalledWith('ready');
       expect(socket.disconnect).not.toHaveBeenCalled();
     });
 
@@ -136,40 +139,34 @@ describe('RealtimeGateway', () => {
   });
 
   describe('emit helpers', () => {
-    it('debounces analytics:refresh and sends it to the user room only', () => {
-      jest.useFakeTimers();
-
-      gateway.scheduleAnalyticsRefresh('user-1');
-
-      expect(emitMock).not.toHaveBeenCalled();
-
-      jest.advanceTimersByTime(500);
+    it('sends a change to the room of its owner, with ids and nothing else', () => {
+      gateway.emitChange('user-1', 'debt:paid', ['d1']);
 
       expect(toMock).toHaveBeenCalledWith('user:user-1');
-
-      const refreshCall = emitMock.mock.calls.find(
-        ([event]) => event === 'analytics:refresh',
-      ) as [string, { at: string }] | undefined;
-      expect(refreshCall).toBeDefined();
-      expect(typeof refreshCall?.[1].at).toBe('string');
+      expect(emitMock).toHaveBeenCalledWith('debt:paid', {
+        change: 'paid',
+        ids: ['d1'],
+      });
     });
 
-    it('collapses multiple rapid mutations into a single analytics:refresh', () => {
-      jest.useFakeTimers();
+    it('sends nothing when there is nothing to tell', () => {
+      gateway.emitChange('user-1', 'transaction:created', []);
 
-      gateway.scheduleAnalyticsRefresh('user-1');
-      gateway.scheduleAnalyticsRefresh('user-1');
-      gateway.scheduleAnalyticsRefresh('user-1');
-
-      jest.advanceTimersByTime(500);
-
-      const refreshCalls = emitMock.mock.calls.filter(
-        ([event]) => event === 'analytics:refresh',
-      );
-      expect(refreshCalls).toHaveLength(1);
+      expect(emitMock).not.toHaveBeenCalled();
     });
 
-    it('emits budget:alert without scheduling an analytics refresh', () => {
+    it('does not throw when emitting fails: the write already happened', () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      emitMock.mockImplementation(() => {
+        throw new Error('broken adapter');
+      });
+
+      expect(() =>
+        gateway.emitChange('user-1', 'account:updated', ['a1']),
+      ).not.toThrow();
+    });
+
+    it('emits budget:alert to the owner', () => {
       jest.useFakeTimers();
 
       gateway.emitBudgetAlert('user-1', { title: 'Over budget' });
@@ -177,13 +174,6 @@ describe('RealtimeGateway', () => {
       expect(emitMock).toHaveBeenCalledWith('budget:alert', {
         title: 'Over budget',
       });
-
-      jest.advanceTimersByTime(500);
-
-      const refreshCalls = emitMock.mock.calls.filter(
-        ([event]) => event === 'analytics:refresh',
-      );
-      expect(refreshCalls).toHaveLength(0);
     });
 
     it('emits recurring:due_soon scoped to the user room', () => {
