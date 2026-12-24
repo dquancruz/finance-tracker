@@ -148,7 +148,6 @@ describe('SimulationsService', () => {
   it.each([
     ['interest without a rate', { interestType: 'simple' as const }],
     ['a rate without interest', { interestRate: 0.18 }],
-    ['a currency with no rate', { currency: 'XXX' }],
     ['installments of nothing', { amountMinor: 1 }],
   ])('rejects %s', async (_, extra) => {
     data();
@@ -164,5 +163,44 @@ describe('SimulationsService', () => {
     await expect(service.installment('ana', dto)).rejects.toThrow(
       BadRequestException,
     );
+  });
+
+  it('needs no rate for what is already in the currency asked for', async () => {
+    data([goal('hnl', { currency: 'HNL' }), goal('gtq')]);
+
+    await expect(
+      service.installment('ana', { ...dto, currency: 'HNL' }),
+    ).resolves.toMatchObject({
+      goals: [{ id: 'hnl', monthsBefore: 6, monthsAfter: 12 }],
+      unconvertedGoals: 1,
+    });
+  });
+
+  it('counts the months of a foreign goal as its own projection does', async () => {
+    rates.getRates.mockResolvedValueOnce({ GTQ: 7.63 });
+    rates.getRates.mockResolvedValueOnce({ GTQ: 7.63 });
+    data([
+      goal('usd', {
+        currency: 'USD',
+        targetMinor: 120024,
+        monthlyContributionMinor: 10002,
+      }),
+    ]);
+
+    const { goals: result } = await service.installment('ana', dto);
+
+    expect(result[0].monthsBefore).toBe(12);
+    expect(result[0].monthsAfter).toBe(12 + result[0].delayMonths!);
+  });
+
+  it('leaves out a goal whose amounts round away when converted', async () => {
+    rates.getRates.mockResolvedValueOnce({ GTQ: 8, VND: 25000 });
+    rates.getRates.mockResolvedValueOnce({ GTQ: 8, VND: 25000 });
+    data([goal('vnd', { currency: 'VND', targetMinor: 1 })]);
+
+    await expect(service.installment('ana', dto)).resolves.toMatchObject({
+      goals: [],
+      unconvertedGoals: 1,
+    });
   });
 });

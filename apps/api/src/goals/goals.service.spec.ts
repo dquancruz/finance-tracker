@@ -122,6 +122,11 @@ describe('GoalsService', () => {
     ]);
   });
 
+  // without it, concurrent edits could store a status from stale amounts
+  it('refuses to save over a version that changed', () => {
+    expect(GoalSchema.get('optimisticConcurrency')).toBe(true);
+  });
+
   it('soft deletes and tells the owner', async () => {
     owned(stored());
 

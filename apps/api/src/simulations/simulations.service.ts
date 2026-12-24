@@ -4,6 +4,7 @@ import {
   convertCurrency,
   DEFAULT_CURRENCY,
   MAX_AMOUNT_MINOR,
+  projectGoal,
   simulateNewInstallment,
   type ExchangeRates,
   type InstallmentContext,
@@ -19,7 +20,10 @@ import { SimulateInstallmentDto } from './dto/simulate-installment.dto';
 
 type SimulatedGoalInput = InstallmentContext['goals'][number];
 
-/** `null` when there is no rate or the result is more than can be projected. */
+/**
+ * `null` when there is no rate, or the result is more than can be projected or
+ * so small that an amount rounds away.
+ */
 function convertGoal(
   goal: GoalDocument,
   to: string,
@@ -31,7 +35,9 @@ function convertGoal(
     goal.monthlyContributionMinor,
   ].map((amount) => {
     const converted = convertCurrency(amount, goal.currency, to, rates);
-    return converted !== null && converted <= MAX_AMOUNT_MINOR
+    return converted !== null &&
+      converted <= MAX_AMOUNT_MINOR &&
+      (converted > 0 || amount === 0)
       ? converted
       : null;
   });
@@ -100,11 +106,6 @@ export class SimulationsService {
         .exec(),
       this.exchangeRatesService.getRates(),
     ]);
-    // every amount would be left out: there would be nothing to compare with
-    if (currency !== 'USD' && !rates[currency]) {
-      throw new BadRequestException(`No exchange rate for ${currency}`);
-    }
-
     const converted = goals.map((goal) => convertGoal(goal, currency, rates));
     const usable = converted.filter((goal) => goal !== null);
     const result = simulate(
@@ -126,16 +127,29 @@ export class SimulationsService {
       );
     }
 
-    const names = new Map(goals.map((g) => [String(g._id), g.name]));
+    const byId = new Map(goals.map((goal) => [String(goal._id), goal]));
     return {
       ...result,
       currency,
       averageMonthlyIncomeMinor: summary.averageMonthlyIncomeMinor,
       currentInstallmentsMinor: summary.monthInstallmentsMinor,
-      goals: result.goals.map((goal) => ({
-        ...goal,
-        name: names.get(goal.id)!,
-      })),
+      goals: result.goals.map(({ id, delayMonths }) => {
+        const goal = byId.get(id)!;
+        // in its own currency, as its projection says: converting rounds
+        const before = projectGoal({
+          currentMinor: goal.currentMinor,
+          targetMinor: goal.targetMinor,
+          monthlyContributionMinor: goal.monthlyContributionMinor,
+        }).months;
+        const known = before !== null && delayMonths !== null;
+        return {
+          id,
+          name: goal.name,
+          monthsBefore: before,
+          monthsAfter: known ? before + delayMonths : null,
+          delayMonths: known ? delayMonths : null,
+        };
+      }),
       unconvertedDebts: summary.unconvertedDebts,
       unconvertedIncome: summary.unconvertedIncome,
       unconvertedGoals: goals.length - usable.length,
