@@ -143,8 +143,7 @@ containers can get a different egress IP per deploy/restart. Two options:
   already a dependency) — Socket.io's own `/socket.io/` path is served on the
   same HTTP server/port as the REST API, so nothing extra to expose.
 - **Single-instance assumption:** `RealtimeGateway` keeps per-user room
-  membership and the `analytics:refresh` debounce timers in-process (a plain
-  `Map`). This is correct for Railway's default single replica. If/when this
+  membership in-process. This is correct for Railway's default single replica. If/when this
   service is scaled to multiple replicas, add the `@socket.io/redis-adapter`
   (backed by a Railway Redis plugin) so room broadcasts fan out across
   instances — flagging this now, not needed for the current single-instance

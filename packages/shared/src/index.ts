@@ -7,3 +7,4 @@ export * from './types/account.types';
 export * from './types/pagination.types';
 export * from './types/transaction.types';
 export * from './types/debt.types';
+export * from './types/realtime.types';

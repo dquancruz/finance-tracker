@@ -39,10 +39,12 @@ describe('TransactionsService', () => {
   );
   const entries = { resolve: jest.fn() };
   const debts = { updateOne: jest.fn(() => ({ exec: jest.fn() })) };
+  const realtime = { emitChange: jest.fn() };
   const service = new TransactionsService(
     model as never,
     debts as never,
     entries as never,
+    realtime as never,
   );
   const owned = {
     _id: ID,
@@ -308,5 +310,65 @@ describe('TransactionsService', () => {
     await service.softDelete(ID, 'user-1');
 
     expect(doc.deletedAt).toBeInstanceOf(Date);
+  });
+
+  describe('events', () => {
+    const create = () =>
+      service.create('user-1', {
+        type: 'expense',
+        accountId: 'gtq',
+        amountMinor: 5,
+        date: '2026-11-02',
+      });
+
+    it('announces a created movement to its owner, after saving it', async () => {
+      const created = await create();
+
+      expect(realtime.emitChange).toHaveBeenCalledWith(
+        'user-1',
+        'transaction:created',
+        [String(created._id)],
+      );
+    });
+
+    it.each([
+      ['updated', () => service.update(ID, 'user-1', { amountMinor: 9 })],
+      ['deleted', () => service.softDelete(ID, 'user-1')],
+    ])('announces a %s movement', async (change, write) => {
+      model.findOne.mockReturnValue(query(stored()));
+
+      await write();
+
+      expect(realtime.emitChange).toHaveBeenCalledWith(
+        'user-1',
+        `transaction:${change}`,
+        [ID],
+      );
+    });
+
+    it.each([
+      ['updated', () => service.update(ID, 'user-1', { amountMinor: 9 })],
+      ['deleted', () => service.softDelete(ID, 'user-1')],
+    ])('says nothing when saving a %s movement fails', async (_, write) => {
+      const doc = stored();
+      jest.spyOn(doc, 'save').mockRejectedValue(new Error('down'));
+      model.findOne.mockReturnValue(query(doc));
+
+      await expect(write()).rejects.toThrow('down');
+
+      expect(realtime.emitChange).not.toHaveBeenCalled();
+    });
+
+    it('says nothing when a new movement cannot be saved', async () => {
+      model.mockImplementationOnce((fields: Record<string, unknown>) => {
+        const doc = saving(fields);
+        jest.spyOn(doc, 'save').mockRejectedValue(new Error('down'));
+        return doc;
+      });
+
+      await expect(create()).rejects.toThrow('down');
+
+      expect(realtime.emitChange).not.toHaveBeenCalled();
+    });
   });
 });

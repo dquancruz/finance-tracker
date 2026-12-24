@@ -21,6 +21,7 @@ describe('RecurringRuleProcessor', () => {
   const ruleModel = { find: jest.fn(), updateOne: jest.fn() };
   const entries = { resolve: jest.fn() };
   const users = { findById: jest.fn() };
+  const realtime = { emitChange: jest.fn() };
   let processor: RecurringRuleProcessor;
 
   const run = (...rules: object[]) => {
@@ -45,9 +46,14 @@ describe('RecurringRuleProcessor', () => {
       return Promise.resolve();
     });
     const transactionModel = jest.fn((doc: Record<string, unknown>) => ({
-      save: () => save(doc) as Promise<void>,
+      save: async () => {
+        await save(doc);
+        return { _id: `t${saved.length}` };
+      },
     }));
-    ruleModel.updateOne.mockReturnValue({ exec: () => Promise.resolve() });
+    ruleModel.updateOne.mockReturnValue({
+      exec: () => Promise.resolve({ modifiedCount: 1 }),
+    });
     users.findById.mockResolvedValue({});
     entries.resolve.mockImplementation((_: string, entry: object) =>
       Promise.resolve({ entry, currency: 'GTQ' }),
@@ -57,6 +63,7 @@ describe('RecurringRuleProcessor', () => {
       transactionModel as never,
       entries as never,
       users as never,
+      realtime as never,
     );
   });
 
@@ -187,5 +194,52 @@ describe('RecurringRuleProcessor', () => {
       ),
     ).resolves.toBe(MAX_CATCH_UP - 1);
     expect(advancedTo()).toEqual({ nextDueDate: day('2026-04-11') });
+  });
+
+  describe('events', () => {
+    const calls = () => realtime.emitChange.mock.calls as unknown[][];
+    const monthly = (id: string, userId: string) =>
+      rule({ _id: id, userId, nextDueDate: day('2026-11-30') });
+
+    it('announces once per user everything the run wrote', async () => {
+      await run(
+        monthly('r1', 'user-1'),
+        monthly('r2', 'user-2'),
+        monthly('r3', 'user-1'),
+      );
+
+      expect(calls()).toEqual([
+        ['user-1', 'transaction:created', ['t1', 't3']],
+        ['user-1', 'recurring-rule:updated', ['r1', 'r3']],
+        ['user-2', 'transaction:created', ['t2']],
+        ['user-2', 'recurring-rule:updated', ['r2']],
+      ]);
+    });
+
+    it('announces what was saved before a rule failed halfway', async () => {
+      save
+        .mockImplementationOnce((doc: Record<string, unknown>) => {
+          saved.push(doc);
+          return Promise.resolve();
+        })
+        .mockRejectedValueOnce(new Error('down'));
+
+      await run(rule());
+
+      expect(calls()).toContainEqual(['user-1', 'transaction:created', ['t1']]);
+      expect(calls()).toContainEqual(['user-1', 'recurring-rule:updated', []]);
+    });
+
+    it('announces no movement when none could be saved', async () => {
+      save.mockRejectedValue(new Error('down'));
+
+      await run(rule());
+
+      // the gateway sends nothing for an empty list
+      expect(calls()).toEqual([
+        ['user-1', 'transaction:created', []],
+        ['user-1', 'recurring-rule:updated', []],
+      ]);
+    });
   });
 });

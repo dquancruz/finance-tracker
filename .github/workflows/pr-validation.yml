@@ -99,6 +99,10 @@ jobs:
         working-directory: apps/web
         run: npx playwright test
 
+      # Real API on a throwaway MongoDB; builds the web again against it
+      - name: Run full-stack E2E
+        run: npm run test:e2e:realtime --workspace=@finance-tracker/web
+
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v7

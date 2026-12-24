@@ -3,6 +3,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { model as mongooseModel } from 'mongoose';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { AccountsService } from './accounts.service';
 import { UpdateAccountDto } from './dto/update-account.dto';
 import { Debt } from '../debts/schemas/debt.schema';
@@ -57,12 +58,14 @@ describe('AccountsService', () => {
   const transactions = { aggregate: jest.fn(), countDocuments: jest.fn() };
   const rules = { countDocuments: jest.fn() };
   const debts = { countDocuments: jest.fn() };
+  const realtime = { emitChange: jest.fn() };
 
   beforeEach(async () => {
     transactions.aggregate.mockReset().mockResolvedValue([]);
     transactions.countDocuments.mockReset().mockResolvedValue(0);
     rules.countDocuments.mockReset().mockResolvedValue(0);
     debts.countDocuments.mockReset().mockResolvedValue(0);
+    realtime.emitChange.mockReset();
     // A new document gets only what the service gives it, plus the defaults
     model = Object.assign(
       jest.fn((fields: Record<string, unknown>) => saving(fields)),
@@ -75,6 +78,7 @@ describe('AccountsService', () => {
         { provide: getModelToken(Transaction.name), useValue: transactions },
         { provide: getModelToken(RecurringRule.name), useValue: rules },
         { provide: getModelToken(Debt.name), useValue: debts },
+        { provide: RealtimeGateway, useValue: realtime },
       ],
     }).compile();
     service = module.get(AccountsService);
@@ -481,6 +485,56 @@ describe('AccountsService', () => {
 
       expect(doc.deletedAt).toBeInstanceOf(Date);
       expect(jest.spyOn(doc, 'save')).toHaveBeenCalled();
+    });
+  });
+
+  describe('events', () => {
+    const create = () =>
+      service.create('user-1', { name: 'Bank', type: 'checking' });
+
+    it('announces a created account', async () => {
+      const account = await create();
+
+      expect(realtime.emitChange).toHaveBeenCalledWith(
+        'user-1',
+        'account:created',
+        [account._id],
+      );
+    });
+
+    it('announces updated and deleted accounts', async () => {
+      model.findOneAndUpdate.mockReturnValue(query(buildDoc()));
+      stored(buildDoc());
+
+      await service.update(ID.a, 'user-1', update({ name: 'New' }));
+      await service.softDelete(ID.a, 'user-1');
+
+      expect(realtime.emitChange.mock.calls).toEqual([
+        ['user-1', 'account:updated', [ID.a]],
+        ['user-1', 'account:deleted', [ID.a]],
+      ]);
+    });
+
+    it('says nothing when the account cannot be saved', async () => {
+      const doc = buildDoc();
+      jest.spyOn(doc, 'save').mockRejectedValue(new Error('down'));
+      stored(doc);
+      model.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockRejectedValue(new Error('down')),
+      });
+      model.mockImplementationOnce((fields: Record<string, unknown>) => {
+        const fresh = saving(fields);
+        jest.spyOn(fresh, 'save').mockRejectedValue(new Error('down'));
+        return fresh;
+      });
+
+      await expect(create()).rejects.toThrow('down');
+      await expect(
+        service.update(ID.a, 'user-1', update({ name: 'New' })),
+      ).rejects.toThrow('down');
+      await expect(service.softDelete(ID.a, 'user-1')).rejects.toThrow('down');
+
+      expect(realtime.emitChange).not.toHaveBeenCalled();
     });
   });
 });

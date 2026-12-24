@@ -8,6 +8,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { IncomingMessage } from 'node:http';
+import type { IRealtimePayload, RealtimeEvent } from '@finance-tracker/shared';
 import type { Server, Socket } from 'socket.io';
 import { JWT_VERIFY_OPTIONS } from '../auth/jwt.constants';
 import { UsersService } from '../users/users.service';
@@ -20,8 +21,6 @@ interface JwtPayload {
 interface AuthenticatedSocketData {
   userId?: string;
 }
-
-const ANALYTICS_REFRESH_DEBOUNCE_MS = 500;
 
 export function isSocketOriginAllowed(
   origin: string | undefined,
@@ -86,8 +85,9 @@ function readOriginHeader(
  * Auth on handshake: `socket.auth.token` (JWT Bearer), falling back to the
  * `Authorization` header for non-browser clients.
  *
- * Events: `analytics:refresh` (debounced 500ms per user), `budget:alert`,
- * `recurring:due_soon`.
+ * Events: what changed (`transaction:*`, `debt:*`, `recurring-rule:*`,
+ * `account:*`, see `RealtimeEvent`), `budget:alert` and `recurring:due_soon`.
+ * `ready` tells a socket it is in its room: from then on it misses nothing.
  */
 @WebSocketGateway({
   cors: {
@@ -104,10 +104,6 @@ export class RealtimeGateway
   server: Server;
 
   private readonly logger = new Logger(RealtimeGateway.name);
-  private readonly analyticsRefreshTimers = new Map<
-    string,
-    ReturnType<typeof setTimeout>
-  >();
 
   constructor(
     private readonly jwtService: JwtService,
@@ -129,6 +125,7 @@ export class RealtimeGateway
       }
       (client.data as AuthenticatedSocketData).userId = payload.sub;
       await client.join(this.roomFor(payload.sub));
+      client.emit('ready');
     } catch {
       this.logger.warn(`Rejected unauthenticated socket ${client.id}`);
       client.disconnect(true);
@@ -136,9 +133,7 @@ export class RealtimeGateway
   }
 
   handleDisconnect(client: Socket): void {
-    // Room membership is cleaned up automatically by socket.io. Pending
-    // debounced `analytics:refresh` timers are left to fire — they're
-    // harmless no-ops if the user has no sockets left in their room.
+    // Room membership is cleaned up automatically by socket.io
     this.logger.debug(`Socket ${client.id} disconnected`);
   }
 
@@ -161,26 +156,31 @@ export class RealtimeGateway
     this.server?.to(this.roomFor(userId)).emit(event, payload);
   }
 
+  /**
+   * Tells the owner what was just saved. Called after the write, and never
+   * throws: the write already happened.
+   */
+  emitChange(userId: string, event: RealtimeEvent, ids: string[]): void {
+    if (ids.length === 0) return;
+    const change = event.slice(
+      event.indexOf(':') + 1,
+    ) as IRealtimePayload['change'];
+    try {
+      this.emitToUser(userId, event, { change, ids });
+    } catch (error) {
+      this.logger.error(
+        `Could not emit ${event}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
   emitBudgetAlert(userId: string, payload: unknown): void {
     this.emitToUser(userId, 'budget:alert', payload);
   }
 
   emitRecurringDueSoon(userId: string, payload: unknown): void {
     this.emitToUser(userId, 'recurring:due_soon', payload);
-  }
-
-  /** Debounces `analytics:refresh` per user so a burst of writes results in one refresh. */
-  scheduleAnalyticsRefresh(userId: string): void {
-    const existing = this.analyticsRefreshTimers.get(userId);
-    if (existing) clearTimeout(existing);
-
-    const timer = setTimeout(() => {
-      this.emitToUser(userId, 'analytics:refresh', {
-        at: new Date().toISOString(),
-      });
-      this.analyticsRefreshTimers.delete(userId);
-    }, ANALYTICS_REFRESH_DEBOUNCE_MS);
-
-    this.analyticsRefreshTimers.set(userId, timer);
   }
 }
