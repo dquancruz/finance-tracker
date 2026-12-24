@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.22.2] - 2026-12-24
+
+- ci: let the secret scan match values that contain the letter s (#115)
+
+
 ## [0.22.1] - 2026-12-24
 
 - ci: commit the lockfile version with each release (#113)
