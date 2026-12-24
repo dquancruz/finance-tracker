@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const API_URL = 'http://127.0.0.1:39998';
-const PASSWORD = 'a-long-test-password';
+// a throwaway account on a throwaway database
+const PASSWORD = randomUUID();
 
 /** A new browser session on Movements, once its live connection is open. */
 async function openSession(browser: Browser, email: string): Promise<Page> {
