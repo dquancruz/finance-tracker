@@ -86,9 +86,8 @@ function readOriginHeader(
  * Auth on handshake: `socket.auth.token` (JWT Bearer), falling back to the
  * `Authorization` header for non-browser clients.
  *
- * Events: `expense:created`, `expense:updated`, `expense:deleted`,
- * `installment:paid`, `analytics:refresh` (debounced 500ms per user),
- * `budget:alert`, `recurring:due_soon`.
+ * Events: `analytics:refresh` (debounced 500ms per user), `budget:alert`,
+ * `recurring:due_soon`.
  */
 @WebSocketGateway({
   cors: {
@@ -162,26 +161,6 @@ export class RealtimeGateway
     this.server?.to(this.roomFor(userId)).emit(event, payload);
   }
 
-  emitExpenseCreated(userId: string, expense: unknown): void {
-    this.emitToUser(userId, 'expense:created', expense);
-    this.scheduleAnalyticsRefresh(userId);
-  }
-
-  emitExpenseUpdated(userId: string, expense: unknown): void {
-    this.emitToUser(userId, 'expense:updated', expense);
-    this.scheduleAnalyticsRefresh(userId);
-  }
-
-  emitExpenseDeleted(userId: string, expenseId: string): void {
-    this.emitToUser(userId, 'expense:deleted', { expenseId });
-    this.scheduleAnalyticsRefresh(userId);
-  }
-
-  emitInstallmentPaid(userId: string, expense: unknown): void {
-    this.emitToUser(userId, 'installment:paid', expense);
-    this.scheduleAnalyticsRefresh(userId);
-  }
-
   emitBudgetAlert(userId: string, payload: unknown): void {
     this.emitToUser(userId, 'budget:alert', payload);
   }
@@ -191,7 +170,7 @@ export class RealtimeGateway
   }
 
   /** Debounces `analytics:refresh` per user so a burst of writes results in one refresh. */
-  private scheduleAnalyticsRefresh(userId: string): void {
+  scheduleAnalyticsRefresh(userId: string): void {
     const existing = this.analyticsRefreshTimers.get(userId);
     if (existing) clearTimeout(existing);
 

@@ -1,4 +1,4 @@
-import type { RecurringFrequency } from './expense.types';
+import type { RecurringFrequency } from './schedule.types';
 
 export const TRANSACTION_TYPES = ['income', 'expense', 'transfer'] as const;
 

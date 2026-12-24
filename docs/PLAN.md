@@ -10,7 +10,7 @@
 - Sigue las reglas del repo (`AGENTS.md`): nunca push a `main`, Conventional Commits, `npm run lint`, `npm test`, `npm run type-check` y `npm run build` en verde antes de cada PR, y pasa por `pr-review-gate`.
 - Pipeline por PR: solutions-expert (solo si hay diseño abierto) → backend-expert / frontend-expert → test-engineer → code-reviewer-pro → pr-manager. Escala a **security-expert** en todo lo de la Fase 4 y en cualquier cambio de auth.
 - Convenciones que se mantienen: soft deletes (`deletedAt`), `createdAt`/`updatedAt` en todos los modelos, sin `any`, TypeScript strict, Server Components por defecto.
-- Paginación por cursor en los endpoints nuevos. Hoy `GET /expenses` pagina por offset (`page`, `limit`).
+- Paginación por cursor en los endpoints nuevos.
 - **Alternativa si los subagentes especializados o `pr-review-gate` no están instalados:** implementa en la sesión principal y usa subagentes genéricos con contexto limpio como revisores (tests, código y, cuando toque, seguridad), con el criterio de `AGENTS.md`: cero hallazgos BLOCKER y cero cobertura faltante del camino crítico antes de abrir el PR. Anota en cada PR que no se usaron los agentes especializados ni `pr-review-gate`.
 - Si algo del plan choca con el código real, **para y pregunta**; no improvises un cambio de alcance.
 - Los puntos marcados **🛑 DECISIÓN** requieren confirmación de Daniel antes de empezar.
@@ -88,11 +88,11 @@ Aprobado por Daniel. La prioridad es usar la app en producción con datos reales
 | 4 | **Pantalla de Movimientos**, con recurrentes | Hecho (#90) |
 | 5 | **Pantalla de Deudas**, incluido registrar un préstamo ya empezado | Hecho (#91) |
 | 6 | **PR-2.5** analytics y dashboard sobre el modelo nuevo | Hecho (#101) |
-| 7 | **PR-2.4** migración de `expenses` | Pendiente |
+| 7 | **PR-2.4** retiro de `expenses`, sin migración ([ADR-0002](adr/0002-retire-the-expenses-model-without-migrating-it.md)). Los eventos en tiempo real van en un PR aparte | Retiro hecho; eventos pendientes |
 
 - Las pantallas 3–5 adelantan una parte de PR-5.3 sin el rebrand. Los montos viajan en unidades menores y se muestran en la moneda de la cuenta.
 - Préstamo ya empezado (paso 5): las cuotas anteriores a la app se marcan como pagadas sin crear un egreso (p. ej. `paidExternally: true` en el `schedule`). No cuentan como egreso en analytics y sí descuentan del saldo pendiente.
-- PR-2.4 va al final porque deja `expenses` en solo lectura: antes, las pantallas nuevas y el dashboard tienen que cubrirlo.
+- PR-2.4 va al final porque retira `expenses`: antes, las pantallas nuevas y el dashboard tenían que cubrirlo.
 - Esperan: rebrand (Fase 5), Fase 3, Fase 4 e iOS.
 
 ---
@@ -148,7 +148,7 @@ Hoy los montos son `number` en coma flotante (`amount`, `totalAmount`, `principa
 - Renombra en schemas y DTOs `amount` → `amountMinor` (y lo análogo en los demás campos, incluidos `Category.budgetLimit` y `CategoryBudgetOverride.budgetLimit`, que vive en su propia colección). Valida que sean enteros con `@IsInt()`.
 - Ajusta analytics, notificaciones y los totales multimoneda de la web para usar `currency.ts` en minor units.
 - Default de moneda `GTQ` en `User.defaultCurrency` y en los nuevos documentos.
-- Script `apps/api/src/scripts/migrate-money-to-minor.ts`: **idempotente**, con flag `--dry-run`, que multiplique cada monto por `10^exponente` de su moneda según ISO 4217 (nunca un ×100 fijo: JPY ×1, GTQ y USD ×100, KWD ×1000) y redondee. Incluye `Category.budgetLimit` y la colección `category_budget_overrides`. Documenta en el PR que se debe hacer `mongodump` antes de correrlo.
+- (Retirado en PR-2.4) Script `apps/api/src/scripts/migrate-money-to-minor.ts`: **idempotente**, con flag `--dry-run`, que multiplique cada monto por `10^exponente` de su moneda según ISO 4217 (nunca un ×100 fijo: JPY ×1, GTQ y USD ×100, KWD ×1000) y redondee. Incluye `Category.budgetLimit` y la colección `category_budget_overrides`. Documenta en el PR que se debe hacer `mongodump` antes de correrlo.
 
 ---
 
@@ -196,12 +196,10 @@ Debt {
 - `POST /debts/:id/pay` crea una `Transaction` de tipo expense con `debtId` y marca la cuota como pagada.
 - `GET /debts/summary` devuelve el saldo pendiente, el total de cuotas del mes y el **% del ingreso mensual comprometido** (ingreso promedio de los últimos 3 meses).
 
-**PR-2.4 · chore(api): migración de Expense al nuevo modelo**
-- Script idempotente con `--dry-run`:
-  - Crea una cuenta "Efectivo" por usuario.
-  - Convierte `simple` → `Transaction`, `recurring` → `RecurringRule` y `installment` → `Debt` (por defecto `kind: 'loan'`).
-- Mantén la colección `expenses` como solo lectura hasta confirmar que todo funciona; no la borres en este PR.
-- Actualiza los eventos de Socket.io: `transaction:*`, `debt:paid`, etc.
+**PR-2.4 · chore: retiro de Expense** ([ADR-0002](adr/0002-retire-the-expenses-model-without-migrating-it.md))
+- Sin script de migración: producción empieza con una base vacía. La colección `expenses` no se borra.
+- Se quitan el módulo de la API, su job, las pantallas, hooks y tipos sin uso, y los scripts que solo servían a datos anteriores. `/expenses` redirige a `/movements` y `/installments` a `/debts`.
+- En un PR aparte, eventos de Socket.io: `transaction:*`, `debt:*`, `debt:paid`, `recurring-rule:*` y `account:*`, emitidos después de guardar y solo al dueño, incluidos los cambios del job de recurrentes. La web vuelve a pedir los datos al reconectarse.
 
 **PR-2.5 · feat(api): analytics sobre el nuevo modelo**
 - Patrimonio neto = suma de los saldos de las cuentas − saldo pendiente de las deudas.

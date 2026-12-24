@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The screens of the retired expenses model. Temporary (307), so that no
+  // browser remembers them for good.
+  async redirects() {
+    return [
+      { source: "/expenses/:path*", destination: "/movements", permanent: false },
+      { source: "/installments/:path*", destination: "/debts", permanent: false },
+    ];
+  },
   async headers() {
     // CSP is set in middleware with a per-request nonce. A static
     // `script-src` here would AND with that policy and block nonce scripts.

@@ -1,4 +1,4 @@
-import type { InterestType } from './expense.types';
+import type { InterestType } from './schedule.types';
 
 export const DEBT_KINDS = ['loan', 'card_installment'] as const;
 
