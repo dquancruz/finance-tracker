@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.1] - 2026-12-24
+
+- chore: move the Railway config to .railway/railway.ts (#104)
+
+
 ## [0.20.0] - 2026-12-24
 
 - feat(api): alert on overdue debt installments (#103)
