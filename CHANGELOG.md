@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.2] - 2026-12-24
+
+- chore(deps): bump semver to 7.8.6 (GHSA-rfgr-cjwv-66j6) (#110)
+
+
 ## [0.20.1] - 2026-12-24
 
 - chore: move the Railway config to .railway/railway.ts (#104)
