@@ -68,6 +68,11 @@ export interface InstallmentSimulation {
    */
   installmentMinor: number;
   totalInterestMinor: number;
+  /**
+   * The part of `installmentMinor` that what is saved today for the goals not
+   * yet reached does not cover; 0 when it is enough.
+   */
+  uncoveredMinor: number;
   /** Percentage of income; `null` with no income to compare with. */
   committedBeforePercentage: number | null;
   committedAfterPercentage: number | null;
@@ -233,6 +238,12 @@ export function simulateNewInstallment(
     startDate,
   );
 
+  const saved = context.goals.reduce(
+    (sum, goal) =>
+      goal.currentMinor < goal.targetMinor ? sum + goal.monthlyContributionMinor : sum,
+    0,
+  );
+
   const goals = context.goals.map((goal, index): GoalDelay => {
     const before = projectGoal({ ...goal, startDate }).months;
     const after = monthsAfterAll[index]!;
@@ -247,6 +258,7 @@ export function simulateNewInstallment(
   return {
     installmentMinor,
     totalInterestMinor: schedule.reduce((sum, row) => sum + row.interestMinor, 0),
+    uncoveredMinor: Math.max(0, installmentMinor - saved),
     committedBeforePercentage: percentageOf(
       context.currentInstallmentsMinor,
       context.monthlyIncomeMinor,

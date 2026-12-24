@@ -127,6 +127,7 @@ describe('simulateNewInstallment', () => {
     expect(simulateNewInstallment(plan(10000, 3), context())).toEqual({
       installmentMinor: 3333,
       totalInterestMinor: 0,
+      uncoveredMinor: 3333,
       committedBeforePercentage: 20,
       committedAfterPercentage: 53.33,
       goals: [],
@@ -195,6 +196,21 @@ describe('simulateNewInstallment', () => {
     expect(() =>
       projectGoal({ currentMinor: 0, targetMinor: 1, monthlyContributionMinor: 1, startDate }),
     ).toThrow(RangeError);
+  });
+
+  it.each([
+    ['less than', 800, 0],
+    ['equal to', 1000, 0],
+    ['more than', 1300, 300],
+  ])('leaves uncovered what an installment %s the savings lacks', (_, installment, uncovered) => {
+    // the goal already met saves nothing that could cover it
+    const goals = [goal('a', 600), goal('b', 400), { ...goal('met', 500), currentMinor: 6000 }];
+    const result = simulateNewInstallment(plan(installment * 2, 2), context({ goals }));
+    expect(result.uncoveredMinor).toBe(uncovered);
+  });
+
+  it('leaves the whole installment uncovered with no goals', () => {
+    expect(simulateNewInstallment(plan(2000, 4), context()).uncoveredMinor).toBe(500);
   });
 
   it('delays a goal by what the installments take from it', () => {
