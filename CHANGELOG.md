@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.22.1] - 2026-12-24
+
+- ci: commit the lockfile version with each release (#113)
+
+
 ## [0.22.0] - 2026-12-24
 
 - feat(api,web): retire the expenses model (#112)
