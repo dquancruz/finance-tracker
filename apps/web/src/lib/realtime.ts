@@ -6,6 +6,7 @@ import type { Socket } from 'socket.io-client';
 const MOVEMENTS = ['transactions', 'recurring-rules'];
 const ACCOUNTS = ['accounts'];
 const DEBTS = ['debts'];
+const GOALS = ['goals'];
 const DASHBOARD = ['analytics'];
 
 const keys = (...screens: string[][]) => screens.flat();
@@ -14,6 +15,7 @@ const ON_TRANSACTION = keys(MOVEMENTS, ACCOUNTS, DEBTS, DASHBOARD);
 const ON_DEBT = keys(DEBTS, MOVEMENTS, ACCOUNTS, DASHBOARD);
 const ON_RULE = keys(MOVEMENTS, DASHBOARD);
 const ON_ACCOUNT = keys(ACCOUNTS, MOVEMENTS, DASHBOARD);
+const ON_GOAL = keys(GOALS);
 
 /** What each event of the API makes stale. */
 export const REFRESHED_BY: Record<RealtimeEvent, string[]> = {
@@ -30,6 +32,9 @@ export const REFRESHED_BY: Record<RealtimeEvent, string[]> = {
   'account:created': ON_ACCOUNT,
   'account:updated': ON_ACCOUNT,
   'account:deleted': ON_ACCOUNT,
+  'goal:created': ON_GOAL,
+  'goal:updated': ON_GOAL,
+  'goal:deleted': ON_GOAL,
 };
 
 const NOTIFICATIONS = 'notifications';
@@ -84,7 +89,7 @@ export function subscribeRealtime(
     'ready',
     () => {
       if (wasReady) {
-        refresh([...ON_TRANSACTION, NOTIFICATIONS]);
+        refresh([...ON_TRANSACTION, ...ON_GOAL, NOTIFICATIONS]);
       }
       wasReady = true;
     },
