@@ -13,7 +13,8 @@ import { NotificationsService } from './notifications.service';
 
 /**
  * Note: dedupe is no longer time-window based. `dedupeKey` already encodes
- * the period (month for budget overruns, exact due date for payments), and
+ * the period (month for budget overruns, exact due date for payments, due date
+ * of the latest late installment for overdue debts), and
  * the schema's unique `(userId, dedupeKey)` index means a key is only ever
  * inserted once — see `NotificationsService.createDeduped`.
  */
@@ -27,6 +28,27 @@ function monthKey(): string {
   return calendarToday().toISOString().slice(0, 7);
 }
 
+/** `YYYY-MM-DD` of a due date, stored as UTC midnight. */
+function dayKey(date: Date): string {
+  return new Date(date).toISOString().slice(0, 10);
+}
+
+/** In the display currency, or in the original one if it cannot be converted. */
+function itemsTotal(items: IUpcomingItem[]): string {
+  let converted = 0;
+  let original = 0;
+  let convertible = true;
+  for (const item of items) {
+    original += item.originalAmountMinor;
+    if (item.amountMinor === null) convertible = false;
+    else converted += item.amountMinor;
+  }
+  // every installment of a debt is in the currency of the debt
+  return convertible
+    ? formatAmount(converted, items[0].currency)
+    : formatAmount(original, items[0].originalCurrency);
+}
+
 function formatAmount(amountMinor: number, currency: string): string {
   try {
     return formatMoney({ amountMinor, currency }, 'en-US');
@@ -36,8 +58,8 @@ function formatAmount(amountMinor: number, currency: string): string {
 }
 
 /**
- * Hourly job that scans every active user for budget overruns and
- * soon-due payments, creating a `Notification` and pushing it in
+ * Hourly job that scans every active user for budget overruns,
+ * soon-due payments and overdue installments, creating a `Notification` and pushing it in
  * real time (`budget:alert` / `recurring:due_soon`) the first time it's
  * detected. Re-checks are deduped atomically via the unique
  * `(userId, dedupeKey)` index (see `NotificationsService.createDeduped`),
@@ -163,15 +185,66 @@ export class NotificationsProcessor {
     for (const item of dueSoon) {
       created += (await this.notifyPaymentDue(userId, item)) ? 1 : 0;
     }
+    for (const installments of this.overdueByDebt(upcoming)) {
+      created += (await this.notifyOverdue(userId, installments)) ? 1 : 0;
+    }
     return created;
+  }
+
+  /** Unpaid installments whose due date has passed, grouped by debt. */
+  private overdueByDebt(items: IUpcomingItem[]): IUpcomingItem[][] {
+    const byDebt = new Map<string, IUpcomingItem[]>();
+    for (const item of items) {
+      if (item.type !== 'installment' || item.daysUntilDue >= 0) continue;
+      const list = byDebt.get(item.sourceId);
+      if (list) list.push(item);
+      else byDebt.set(item.sourceId, [item]);
+    }
+    return [...byDebt.values()];
+  }
+
+  /**
+   * One alert per debt, repeated only when a later installment falls behind.
+   * The dedupe key alone is not enough: paying the latest late installment
+   * first would move it back to an earlier date and alert again.
+   */
+  private async notifyOverdue(
+    userId: string,
+    installments: IUpcomingItem[],
+  ): Promise<boolean> {
+    const { sourceId, debtName, description } = installments[0];
+    const overdueThrough = installments
+      .map((item) => dayKey(item.dueDate))
+      .reduce((latest, day) => (day > latest ? day : latest));
+    const alerted = await this.notificationsService.hasOverdueNotice(
+      userId,
+      sourceId,
+      overdueThrough,
+    );
+    if (alerted) return false;
+
+    const count = installments.length;
+    const { notification, created } =
+      await this.notificationsService.createDeduped(userId, {
+        type: 'payment_due',
+        title: 'Overdue payment',
+        message: `${debtName ?? description} — ${count} overdue installment${
+          count === 1 ? '' : 's'
+        }, ${itemsTotal(installments)} in total.`,
+        dedupeKey: `overdue:${sourceId}:${overdueThrough}`,
+        metadata: { sourceId, overdueThrough, overdueCount: count },
+      });
+    if (!created) return false;
+
+    this.realtimeGateway.emitRecurringDueSoon(userId, notification);
+    return true;
   }
 
   private async notifyPaymentDue(
     userId: string,
     item: IUpcomingItem,
   ): Promise<boolean> {
-    const dueDateKey = new Date(item.dueDate).toISOString().slice(0, 10);
-    const dedupeKey = `payment:${item.sourceId}:${dueDateKey}`;
+    const dedupeKey = `payment:${item.sourceId}:${dayKey(item.dueDate)}`;
 
     const dueLabel =
       item.daysUntilDue === 0 ? 'today' : `in ${item.daysUntilDue} day(s)`;

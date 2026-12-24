@@ -454,6 +454,13 @@ describe('AnalyticsService', () => {
               totalDueMinor: 100,
               paidAt: day('2026-11-17'),
             },
+            {
+              n: 5,
+              dueDate: day('2026-10-17'),
+              totalDueMinor: 100,
+              paidAt: day('2026-10-17'),
+              paidExternally: true,
+            },
             { n: 2, dueDate: day('2026-12-20'), totalDueMinor: 100 },
             { n: 3, dueDate: day('2027-01-20'), totalDueMinor: 100 },
             { n: 4, dueDate: day('2027-02-20'), totalDueMinor: 100 },
@@ -485,10 +492,39 @@ describe('AnalyticsService', () => {
         ['rule-1', 'Netflix', 12000, 'recurring'],
         ['debt-1', 'Car (#2)', 100, 'installment'],
       ]);
+      expect(items[1].debtName).toBe('Car');
       expect(items[0]).toMatchObject({
         originalAmountMinor: 1500,
         originalCurrency: 'USD',
       });
+    });
+
+    it('keeps overdue installments and drops the ones paid outside', async () => {
+      debts = [
+        {
+          _id: { toString: () => 'debt-1' },
+          name: 'Car',
+          currency: 'GTQ',
+          schedule: [
+            { n: 1, dueDate: day('2026-09-17'), totalDueMinor: 100 },
+            {
+              n: 2,
+              dueDate: day('2026-10-17'),
+              totalDueMinor: 100,
+              paidAt: day('2026-12-01'),
+              paidExternally: true,
+            },
+            { n: 3, dueDate: day('2026-11-17'), totalDueMinor: 100 },
+          ],
+        },
+      ];
+
+      const items = await build().getUpcomingPayments('user-1', 3, 'GTQ');
+
+      expect(items.map((i) => [i.description, i.daysUntilDue])).toEqual([
+        ['Car (#1)', -91],
+        ['Car (#3)', -30],
+      ]);
     });
 
     it('asks only for active expense rules of the user', async () => {

@@ -68,7 +68,7 @@ finance-tracker/
 │   │       ├── debts/          # Loans and card installments
 │   │       ├── exchange-rates/ # Currency rates
 │   │       ├── expenses/       # Expenses and the recurring processor
-│   │       ├── notifications/  # Budget and due-date alerts
+│   │       ├── notifications/  # Budget, due-date and overdue-installment alerts
 │   │       ├── realtime/       # Socket.io gateway
 │   │       ├── recurring-rules/ # Recurring transactions and their daily job
 │   │       ├── scripts/        # Maintenance scripts (index sync)
