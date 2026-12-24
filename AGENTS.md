@@ -41,17 +41,17 @@ still uses the `finance-tracker` name until that plan says otherwise.
 finance-tracker/
 ├── apps/
 │   ├── web/              → Next.js 16 (src/app/, src/components/, src/lib/, src/middleware.ts; e2e/)
-│   └── api/              → NestJS (src/accounts, analytics, auth, categories, common, debts, recurring-rules, transactions, config, exchange-rates,
+│   └── api/              → NestJS (src/accounts, analytics, auth, categories, common, debts, goals, recurring-rules, simulations, transactions, config, exchange-rates,
 │                             notifications, realtime, scripts, users)
 ├── packages/
-│   ├── shared/           → TypeScript types (user, category, schedule, analytics, notification, account, pagination, transaction, debt)
+│   ├── shared/           → TypeScript types (user, category, schedule, analytics, notification, account, pagination, transaction, debt, realtime, goal, simulation)
 │   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency, projections
 ├── docs/                 → PLAN.md, deployment notes, assets; adr/, pending/, log/, specs/ (engkit)
 └── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js
 ```
 
 API routes have no global prefix: `/accounts`, `/debts`, `/transactions`, `/recurring-rules`, `/auth`, `/categories`, `/analytics`,
-`/notifications`, `/exchange-rates`, `/health`.
+`/goals`, `/simulations`, `/notifications`, `/exchange-rates`, `/health`.
 
 ## Accounts
 `type`: cash|checking|savings|credit_card|investment. `currency` is fixed at creation. `balanceMinor` is derived (not stored) and signed: what a credit card owes is negative. `GET /accounts` uses cursor pagination (`cursor`, `limit`, `includeArchived`).
@@ -62,6 +62,9 @@ API routes have no global prefix: `/accounts`, `/debts`, `/transactions`, `/recu
 ## Debts
 `interestRate` is an annual fraction (0.18 = 18%); web forms take and show percentages. `interestType`: none|simple|compound.
 `kind`: loan|card_installment (only the latter has an `accountId`, a credit card). In one `currency`. `POST /debts/:id/pay` creates an expense `Transaction` with `debtId` and marks the installment paid; deleting that transaction reopens it. `amountMinor` may differ from the schedule (the row keeps `paidMinor`). With `paidExternally` it creates no transaction, only marks the row (`POST /debts/:id/unpay` reopens those); `paidInstallments` does the same at creation for a debt already started. Deleting a debt leaves its payments as ordinary expenses. `GET /debts/summary` reports outstanding principal, this month's installments and the share of income committed. The hourly notification job sends one overdue alert per debt (how many installments and their total), and again only when a later installment falls behind.
+
+## Goals and the installment simulator
+A `Goal` is in one `currency`, fixed at creation. `currentMinor` is updated by hand (no linked account). `status`: active|achieved|paused; clients set only `active` or `paused`, and a goal that is not paused is `achieved` exactly while `currentMinor >= targetMinor`. `GET /goals` uses cursor pagination; `GET /goals/:id/projection` saves the monthly contribution from today, without interest. `POST /simulations/installment` (200, writes nothing) compares a new installment plan, in `currency` (default GTQ), with the income average and this month's installments of `DebtSummaryService`, and with the active goals; what cannot be converted is left out and counted.
 
 ## Conventions
 - Path-scoped rules live in `.claude/rules/` (source); `.cursor/rules/` is generated from them
@@ -78,7 +81,7 @@ API routes have no global prefix: `/accounts`, `/debts`, `/transactions`, `/recu
 ## Real-time (Socket.io)
 - Auth on handshake: `socket.auth.token` (JWT Bearer)
 - Each user joins room `user:{userId}`
-- What changed: `transaction:*`, `debt:*` (and `debt:paid`), `recurring-rule:*`, `account:*` (`created|updated|deleted`), payload `{ change, ids }` only. Emit with `RealtimeGateway.emitChange` after the write, for its owner; it never throws. The recurring job sends one event per user and kind
+- What changed: `transaction:*`, `debt:*` (and `debt:paid`), `recurring-rule:*`, `account:*`, `goal:*` (`created|updated|deleted`), payload `{ change, ids }` only. Emit with `RealtimeGateway.emitChange` after the write, for its owner; it never throws. The recurring job sends one event per user and kind
 - The web maps each event to the query keys it makes stale (`apps/web/src/lib/realtime.ts`), batches bursts, and refetches everything on reconnecting
 - Alerts: `budget:alert`, `recurring:due_soon`
 

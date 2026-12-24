@@ -12,6 +12,8 @@ import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ClientThrottlerGuard } from './common/client-throttler.guard';
 import { DebtsModule } from './debts/debts.module';
+import { GoalsModule } from './goals/goals.module';
+import { SimulationsModule } from './simulations/simulations.module';
 import { validate } from './config/env.validation';
 import { NotificationsModule } from './notifications/notifications.module';
 import { RecurringRulesModule } from './recurring-rules/recurring-rules.module';
@@ -59,6 +61,8 @@ import { UsersModule } from './users/users.module';
     TransactionsModule,
     RecurringRulesModule,
     DebtsModule,
+    GoalsModule,
+    SimulationsModule,
     AnalyticsModule,
     RealtimeModule,
     NotificationsModule,

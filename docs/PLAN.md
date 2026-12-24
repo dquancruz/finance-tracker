@@ -211,6 +211,8 @@ Debt {
 
 ## Fase 3: Metas y proyecciones
 
+**Terminada** con PR-3.2 (solo API y tipos; las pantallas van en PR-5.3).
+
 **PR-3.1 · feat(finance-utils): proyecciones (funciones puras con tests)**
 - `projectGoal({ currentMinor, targetMinor, monthlyContributionMinor, annualRate? })` devuelve `{ months, reachDate, series[] }`.
 - `simulateNewInstallment({ amountMinor, numInstallments, interestRate?, interestType }, context)`. Recibe en `context` el ingreso mensual, las cuotas actuales y las metas activas. Devuelve la cuota nueva, el % de ingreso comprometido antes y después, y cuántos meses se atrasa cada meta.
@@ -224,6 +226,8 @@ Goal {
 }
 ```
 - CRUD `/goals` y `GET /goals/:id/projection`.
+- **Decidido (2026-12-24):** la meta lleva `currency`, y `currentMinor` se actualiza a mano; sin `linkedAccountId` por ahora.
+- `status`: `achieved` al llegar al objetivo y `active` si baja. Una meta en pausa no cambia sola ni cuenta en el simulador. Eventos `goal:*` como los demás.
 - `POST /simulations/installment`: el simulador de "¿y si saco otra visacuota?".
 
 ---

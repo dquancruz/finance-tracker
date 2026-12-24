@@ -18,5 +18,6 @@ import { RealtimeModule } from '../realtime/realtime.module';
   ],
   controllers: [DebtsController],
   providers: [DebtsService, DebtSummaryService],
+  exports: [DebtSummaryService],
 })
 export class DebtsModule {}

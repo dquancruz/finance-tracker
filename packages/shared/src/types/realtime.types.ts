@@ -2,7 +2,7 @@
 export type RealtimeChange = 'created' | 'updated' | 'deleted';
 
 export type RealtimeEvent =
-  | `${'transaction' | 'debt' | 'recurring-rule' | 'account'}:${RealtimeChange}`
+  | `${'transaction' | 'debt' | 'recurring-rule' | 'account' | 'goal'}:${RealtimeChange}`
   | 'debt:paid';
 
 /** Only ids: whoever receives it asks the API for the data. */

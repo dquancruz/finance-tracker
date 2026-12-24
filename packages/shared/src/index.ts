@@ -8,3 +8,5 @@ export * from './types/pagination.types';
 export * from './types/transaction.types';
 export * from './types/debt.types';
 export * from './types/realtime.types';
+export * from './types/goal.types';
+export * from './types/simulation.types';

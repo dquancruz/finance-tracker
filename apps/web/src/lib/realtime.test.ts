@@ -61,6 +61,8 @@ describe('subscribeRealtime', () => {
     ['debt:paid', ALL],
     ['recurring-rule:updated', ['analytics', 'recurring-rules', 'transactions']],
     ['account:deleted', ['accounts', 'analytics', 'recurring-rules', 'transactions']],
+    ['goal:created', ['goals']],
+    ['goal:deleted', ['goals']],
   ])('refetches what %s makes stale', (event, expected) => {
     socket.receive(event, { ids: ['1'] });
 
@@ -96,7 +98,7 @@ describe('subscribeRealtime', () => {
     socket.receive('ready');
     socket.receive('ready');
 
-    expect(settle()).toEqual([...ALL, 'notifications'].sort());
+    expect(settle()).toEqual([...ALL, 'goals', 'notifications'].sort());
   });
 
   it('counts the next ready as a reconnection when already connected', () => {
