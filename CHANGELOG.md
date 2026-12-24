@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.0] - 2026-12-24
+
+- feat(api): alert on overdue debt installments (#103)
+
+
 ## [0.19.1] - 2026-12-18
 
 - chore: add .dockerignore and a one-sitting deploy guide (#102)
