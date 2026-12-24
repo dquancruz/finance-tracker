@@ -44,7 +44,7 @@ finance-tracker/
 │                             expenses, notifications, realtime, scripts, users)
 ├── packages/
 │   ├── shared/           → TypeScript types (user, category, expense, analytics, notification, account, pagination, transaction, debt)
-│   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency
+│   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency, projections
 ├── docs/                 → PLAN.md, deployment notes, assets; adr/, pending/, log/, specs/ (engkit)
 └── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js
 ```
