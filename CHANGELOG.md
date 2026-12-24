@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.21.0] - 2026-12-24
+
+- feat(finance-utils): goal projection and installment simulation (PR-3.1) (#111)
+
+
 ## [0.20.2] - 2026-12-24
 
 - chore(deps): bump semver to 7.8.6 (GHSA-rfgr-cjwv-66j6) (#110)
