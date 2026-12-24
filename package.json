@@ -27,7 +27,7 @@
     "minimist": "^1.2.8",
     "railway": "3.26.0",
     "turbo": "^2.11.14",
-    "typescript": "^5.7.3"
+    "typescript": "^7.1.2"
   },
   "allowScripts": {
     "argon2@0.45.3": true,
