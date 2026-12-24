@@ -21,19 +21,20 @@ budgets and real-time analytics.
 ## What it does today
 
 - Email/password and Google sign-in.
-- Simple, recurring and installment expenses (with optional simple or compound interest).
+- Income, expenses and transfers between accounts, with recurring rules.
+- Loans and card installments (with optional simple or compound interest).
 - Categories with monthly or yearly budgets.
 - Dashboard with net worth, income vs. expenses, category breakdown, budget status and upcoming payments.
 - Multiple currencies, converted using fetched exchange rates.
-- Live updates over WebSockets, in-app notifications and opt-in browser notifications while the app is open but not focused.
+- In-app notifications, pushed over WebSockets, and opt-in browser notifications while the app is open but not focused.
 - Installable PWA with an offline fallback page.
 
 ---
 
 Amounts are stored and sent as integers in each currency's ISO 4217 minor unit
-(`amountMinor`, `budgetLimitMinor`, …), and new users default to `GTQ`. If your
-database has older decimal amounts, run the
-[money migration](docs/deployment/money-migration.md) before starting the API.
+(`amountMinor`, `budgetLimitMinor`, …), and new users default to `GTQ`. For a
+database older than that, see the
+[data migrations](docs/deployment/money-migration.md).
 
 ## Tech Stack
 
@@ -67,7 +68,6 @@ finance-tracker/
 │   │       ├── config/         # Environment validation
 │   │       ├── debts/          # Loans and card installments
 │   │       ├── exchange-rates/ # Currency rates
-│   │       ├── expenses/       # Expenses and the recurring processor
 │   │       ├── notifications/  # Budget, due-date and overdue-installment alerts
 │   │       ├── realtime/       # Socket.io gateway
 │   │       ├── recurring-rules/ # Recurring transactions and their daily job

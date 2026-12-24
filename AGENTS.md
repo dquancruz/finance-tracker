@@ -41,29 +41,25 @@ finance-tracker/
 ├── apps/
 │   ├── web/              → Next.js 16 (src/app/, src/components/, src/lib/, src/middleware.ts; e2e/)
 │   └── api/              → NestJS (src/accounts, analytics, auth, categories, common, debts, recurring-rules, transactions, config, exchange-rates,
-│                             expenses, notifications, realtime, scripts, users)
+│                             notifications, realtime, scripts, users)
 ├── packages/
-│   ├── shared/           → TypeScript types (user, category, expense, analytics, notification, account, pagination, transaction, debt)
+│   ├── shared/           → TypeScript types (user, category, schedule, analytics, notification, account, pagination, transaction, debt)
 │   └── finance-utils/    → Pure financial logic: interest, amortization, recurrence, currency, projections
 ├── docs/                 → PLAN.md, deployment notes, assets; adr/, pending/, log/, specs/ (engkit)
 └── scripts/              → auto-commit.js, auto-pr.js, dashboard.js, sync-cursor-rules.js
 ```
 
-API routes have no global prefix: `/accounts`, `/debts`, `/transactions`, `/recurring-rules`, `/auth`, `/expenses`, `/categories`, `/analytics`,
+API routes have no global prefix: `/accounts`, `/debts`, `/transactions`, `/recurring-rules`, `/auth`, `/categories`, `/analytics`,
 `/notifications`, `/exchange-rates`, `/health`.
-
-## Expense Types (Core Model)
-- **Simple**: one-time payment (amountMinor, date, category)
-- **Recurring**: subscription (amountMinor, frequency, nextDueDate, isActive)
-- **Installment**: installment/loan (totalAmountMinor, numInstallments, interestRate, interestType: none|simple|compound, paymentSchedule[]). `interestRate` is an annual fraction (0.18 = 18%); web forms take and show percentages
 
 ## Accounts
 `type`: cash|checking|savings|credit_card|investment. `currency` is fixed at creation. `balanceMinor` is derived (not stored) and signed: what a credit card owes is negative. `GET /accounts` uses cursor pagination (`cursor`, `limit`, `includeArchived`).
 
 ## Transactions and recurring rules
-`Transaction` (income|expense|transfer) will replace expenses (PR-2.4 migrates them; until then both exist; `/analytics` reads accounts, transactions, debts and recurring rules, never expenses, see `docs/adr/0001-analytics-reads-accounts-movements-and-debts-on-a-cash-basis.md`). `amountMinor` is positive and always in its account's currency; a transfer between currencies also carries `toAmountMinor`. Dates are `YYYY-MM-DD`. `GET /transactions` pages by cursor, newest first. A daily job creates one transaction per due date of each `RecurringRule` (at most 100 per rule per run), unique on `(recurringRuleId, dueDate)`; creating or resuming a rule does the same at once for that rule, so the web asks for confirmation when the start date is past; legacy recurring expenses only move their dates. Categories have `kind: income|expense`, fixed at creation. An account with transactions or rules can only be archived.
+`Transaction` (income|expense|transfer) is the movement model; the old `expenses` model was retired without migration (`docs/adr/0002-retire-the-expenses-model-without-migrating-it.md`). `/analytics` reads accounts, transactions, debts and recurring rules (`docs/adr/0001-analytics-reads-accounts-movements-and-debts-on-a-cash-basis.md`). `amountMinor` is positive and always in its account's currency; a transfer between currencies also carries `toAmountMinor`. Dates are `YYYY-MM-DD`. `GET /transactions` pages by cursor, newest first. A daily job creates one transaction per due date of each `RecurringRule` (at most 100 per rule per run), unique on `(recurringRuleId, dueDate)`; creating or resuming a rule does the same at once for that rule, so the web asks for confirmation when the start date is past. Categories have `kind: income|expense`, fixed at creation. An account with transactions or rules can only be archived.
 
 ## Debts
+`interestRate` is an annual fraction (0.18 = 18%); web forms take and show percentages. `interestType`: none|simple|compound.
 `kind`: loan|card_installment (only the latter has an `accountId`, a credit card). In one `currency`. `POST /debts/:id/pay` creates an expense `Transaction` with `debtId` and marks the installment paid; deleting that transaction reopens it. `amountMinor` may differ from the schedule (the row keeps `paidMinor`). With `paidExternally` it creates no transaction, only marks the row (`POST /debts/:id/unpay` reopens those); `paidInstallments` does the same at creation for a debt already started. Deleting a debt leaves its payments as ordinary expenses. `GET /debts/summary` reports outstanding principal, this month's installments and the share of income committed. The hourly notification job sends one overdue alert per debt (how many installments and their total), and again only when a later installment falls behind.
 
 ## Conventions
@@ -71,8 +67,7 @@ API routes have no global prefix: `/accounts`, `/debts`, `/transactions`, `/recu
 - Server Components by default in Next.js; `'use client'` only when necessary
 - Soft deletes — never physically delete records (`deletedAt` instead of DELETE)
 - Models have `createdAt`, `updatedAt`, `deletedAt?` (exception today: `CategoryBudgetOverride` has no `deletedAt`)
-- Mongoose discriminators (`discriminatorKey: 'type'`) for expense types in the single `expenses` collection
-- `GET /expenses` uses offset pagination (`page`, `limit`); cursor pagination is the target for new collection endpoints
+- New collection endpoints use cursor pagination
 - Conventional Commits (see `semantic-versioning` skill)
 - Money is stored and sent as integers in the currency's ISO 4217 minor unit, in `*Minor` fields (`amountMinor`, `budgetLimitMinor`, …). Use `packages/finance-utils` to convert and format; an amount that cannot be converted is excluded visibly, never counted as zero
 - Default currency for new users and documents is `GTQ`
@@ -82,7 +77,7 @@ API routes have no global prefix: `/accounts`, `/debts`, `/transactions`, `/recu
 ## Real-time (Socket.io)
 - Auth on handshake: `socket.auth.token` (JWT Bearer)
 - Each user joins room `user:{userId}`
-- Key events: `expense:created`, `expense:updated`, `expense:deleted`, `installment:paid`, `analytics:refresh` (debounced 500ms), `budget:alert`, `recurring:due_soon`
+- Key events: `analytics:refresh` (debounced 500ms; nothing triggers it until transactions, debts, rules and accounts emit their own events), `budget:alert`, `recurring:due_soon`
 
 ## Environment Variables
 Copy each app's example file; never commit real values.

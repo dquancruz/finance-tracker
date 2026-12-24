@@ -11,8 +11,8 @@ The detailed scope of every upcoming item, and the open decisions (🛑), live i
 | 0 | Order and documentation | PR-0.1 context files, PR-0.2 cleanup, PR-0.3 README and roadmap | Complete |
 | 0 | Runtime, dependencies and fixes | PR-0.4 Node 24, dependency upgrades, branch protection; PR-0.5 bugs found in Phase 0 | Next · before Phase 1 |
 | 1 | Money as integer minor units | PR-1.1 utilities (incl. currency conversion), PR-1.2 migration | Planned |
-| 2 | Domain model | PR-2.1 accounts, PR-2.2 transactions, PR-2.3 debts, PR-2.4 migration, PR-2.5 analytics | Planned |
-| 3 | Goals and projections | PR-3.1 projections, PR-3.2 goals and simulator | Planned |
+| 2 | Domain model | PR-2.1 accounts, PR-2.2 transactions, PR-2.3 debts, PR-2.4 retire `expenses` (no migration), PR-2.5 analytics | Complete except the PR-2.4 real-time events |
+| 3 | Goals and projections | PR-3.1 projections, PR-3.2 goals and simulator | PR-3.1 complete |
 | 4 | Mobile-ready auth (security review) | PR-4.1 refresh tokens, PR-4.2 Sign in with Apple, PR-4.3 linking and account deletion, PR-4.4 web Apple button, PR-4.5 API contract | Planned · needs Apple Developer setup |
 | 5 | Rumbo web rebrand | PR-5.1 tokens and theme, PR-5.2 logo and icons, PR-5.3 new screens | Planned |
 | 6 | iOS app | Expo or SwiftUI | Planned · 🛑 decision first |
@@ -21,6 +21,9 @@ The detailed scope of every upcoming item, and the open decisions (🛑), live i
 ---
 
 ## v0 (completed)
+
+What v0 built. Its expense model was retired in PR-2.4
+([ADR-0002](docs/adr/0002-retire-the-expenses-model-without-migrating-it.md)).
 
 ### v0.1 — Foundation & Authentication
 

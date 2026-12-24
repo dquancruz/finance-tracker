@@ -136,17 +136,16 @@ describe('RealtimeGateway', () => {
   });
 
   describe('emit helpers', () => {
-    it('scopes expense:created to the user room and debounces analytics:refresh', () => {
+    it('debounces analytics:refresh and sends it to the user room only', () => {
       jest.useFakeTimers();
 
-      gateway.emitExpenseCreated('user-1', { _id: 'exp-1' });
+      gateway.scheduleAnalyticsRefresh('user-1');
 
-      expect(toMock).toHaveBeenCalledWith('user:user-1');
-      expect(emitMock).toHaveBeenCalledWith('expense:created', {
-        _id: 'exp-1',
-      });
+      expect(emitMock).not.toHaveBeenCalled();
 
       jest.advanceTimersByTime(500);
+
+      expect(toMock).toHaveBeenCalledWith('user:user-1');
 
       const refreshCall = emitMock.mock.calls.find(
         ([event]) => event === 'analytics:refresh',
@@ -158,9 +157,9 @@ describe('RealtimeGateway', () => {
     it('collapses multiple rapid mutations into a single analytics:refresh', () => {
       jest.useFakeTimers();
 
-      gateway.emitExpenseCreated('user-1', { _id: 'exp-1' });
-      gateway.emitExpenseUpdated('user-1', { _id: 'exp-1' });
-      gateway.emitExpenseDeleted('user-1', 'exp-1');
+      gateway.scheduleAnalyticsRefresh('user-1');
+      gateway.scheduleAnalyticsRefresh('user-1');
+      gateway.scheduleAnalyticsRefresh('user-1');
 
       jest.advanceTimersByTime(500);
 

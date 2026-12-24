@@ -13,7 +13,6 @@ import { CategoriesModule } from './categories/categories.module';
 import { ClientThrottlerGuard } from './common/client-throttler.guard';
 import { DebtsModule } from './debts/debts.module';
 import { validate } from './config/env.validation';
-import { ExpensesModule } from './expenses/expenses.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { RecurringRulesModule } from './recurring-rules/recurring-rules.module';
 import { RealtimeModule } from './realtime/realtime.module';
@@ -60,7 +59,6 @@ import { UsersModule } from './users/users.module';
     TransactionsModule,
     RecurringRulesModule,
     DebtsModule,
-    ExpensesModule,
     AnalyticsModule,
     RealtimeModule,
     NotificationsModule,

@@ -15,11 +15,24 @@ test.describe("route protection", () => {
   test("redirects an unauthenticated visitor from a nested route to /login", async ({
     page,
   }) => {
-    await page.goto("/expenses");
+    await page.goto("/movements/anything");
 
     await expect(page).toHaveURL(/\/login\?/);
-    await expect(page).toHaveURL(/callbackUrl=%2Fexpenses/);
+    await expect(page).toHaveURL(/callbackUrl=%2Fmovements%2Fanything/);
   });
+
+  // signed out, the redirect lands on the login page of the new screen
+  for (const [from, to] of [
+    ["/expenses", "movements"],
+    ["/expenses/new?type=installment", "movements"],
+    ["/installments", "debts"],
+  ]) {
+    test(`sends the retired ${from} to /${to}`, async ({ page }) => {
+      await page.goto(from!);
+
+      await expect(page).toHaveURL(new RegExp(`callbackUrl=%2F${to}(&|$)`));
+    });
+  }
 
   test("protects the accounts screen", async ({ page }) => {
     await page.goto("/accounts");
