@@ -26,7 +26,7 @@ budgets and real-time analytics.
 - Categories with monthly or yearly budgets.
 - Dashboard with net worth, income vs. expenses, category breakdown, budget status and upcoming payments.
 - Multiple currencies, converted using fetched exchange rates.
-- Live updates over WebSockets, in-app notifications and opt-in browser notifications while the app is open but not focused.
+- In-app notifications, pushed over WebSockets, and opt-in browser notifications while the app is open but not focused.
 - Installable PWA with an offline fallback page.
 
 ---

@@ -154,7 +154,7 @@ Hoy los montos son `number` en coma flotante (`amount`, `totalAmount`, `principa
 
 ## Fase 2: Modelo de dominio (cuentas, ingresos, deudas)
 
-Hoy solo existe `Expense` (simple, recurrente o en cuotas). La app necesita cuentas, ingresos y deudas como entidades propias.
+Al empezar la fase solo existía `Expense` (simple, recurrente o en cuotas). La app necesita cuentas, ingresos y deudas como entidades propias.
 
 **PR-2.1 · feat(shared,api): Accounts**
 ```ts
@@ -178,7 +178,7 @@ Transaction {
 - La transacción usa siempre la moneda de su cuenta; una transferencia entre monedas lleva además `toAmountMinor`.
 - Las tarjetas de doble moneda se modelan como dos cuentas, una por moneda.
 - Las categorías ahora tienen `kind: 'income' | 'expense'`.
-- `RecurringRule` (sale del `RecurringExpense` actual): guarda la plantilla de la transacción, `frequency`, `startDate`, `nextDueDate`, `endDate?` e `isActive`. Un processor crea una `Transaction` por cada vencimiento de una `RecurringRule`, atrasados incluidos (con un tope por ejecución y aviso), idempotente con un índice único sobre `(recurringRuleId, dueDate)`. Los gastos recurrentes antiguos solo avanzan fechas hasta PR-2.4.
+- `RecurringRule` (sale del `RecurringExpense` actual): guarda la plantilla de la transacción, `frequency`, `startDate`, `nextDueDate`, `endDate?` e `isActive`. Un processor crea una `Transaction` por cada vencimiento de una `RecurringRule`, atrasados incluidos (con un tope por ejecución y aviso), idempotente con un índice único sobre `(recurringRuleId, dueDate)`.
 - `/transactions` con filtros (tipo, cuenta, categoría, rango de fechas) y paginación por cursor.
 
 **PR-2.3 · feat(shared,api): Debts (préstamos y visacuotas)**

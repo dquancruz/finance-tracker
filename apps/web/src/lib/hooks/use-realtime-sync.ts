@@ -36,7 +36,7 @@ export function useRealtimeSync(): void {
     socket.on('recurring:due_soon', handleNotification);
 
     return () => {
-              socket.off('analytics:refresh', invalidateAnalytics);
+      socket.off('analytics:refresh', invalidateAnalytics);
       socket.off('budget:alert', handleNotification);
       socket.off('recurring:due_soon', handleNotification);
     };
