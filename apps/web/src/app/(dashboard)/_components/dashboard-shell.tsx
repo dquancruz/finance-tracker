@@ -129,7 +129,7 @@ export function DashboardShell({
           aria-hidden="true"
           inert={!open}
           onClick={() => setOpen(false)}
-          className={`fixed inset-0 z-40 bg-foreground transition-opacity duration-200 motion-reduce:transition-none ${
+          className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-200 motion-reduce:transition-none ${
             open ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         />
