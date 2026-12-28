@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NavIcon } from "./nav-icon";
 
-const NAV_ITEMS = [
+export const NAV_ITEMS = [
   { href: "/dashboard", label: "Home", icon: "home" },
   { href: "/accounts", label: "Accounts", icon: "wallet" },
   { href: "/movements", label: "Movements", icon: "receipt" },

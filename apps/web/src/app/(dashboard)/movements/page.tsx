@@ -6,7 +6,7 @@ import {
 } from '@finance-tracker/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { todayInputValue } from '@/lib/format';
 import { useAccounts } from '@/lib/hooks/use-accounts';
 import { useCategories } from '@/lib/hooks/use-categories';
@@ -25,6 +25,14 @@ const MUTED = 'mt-4 text-sm text-muted-foreground';
 const HEADING = 'mt-8 text-lg font-semibold text-foreground';
 
 export default function MovementsPage() {
+  return (
+    <Suspense fallback={null}>
+      <Movements />
+    </Suspense>
+  );
+}
+
+function Movements() {
   const [accountId, setAccountId] = useState('');
   const [type, setType] = useState<TransactionType | ''>('');
   const [month, setMonth] = useState('');

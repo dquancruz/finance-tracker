@@ -2,14 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NavIcon, type NavIconName } from "./nav-icon";
+import { NavIcon } from "./nav-icon";
+import { NAV_ITEMS } from "./sidebar-nav";
 
-const TABS: readonly { href: string; label: string; icon: NavIconName }[] = [
-  { href: "/dashboard", label: "Home", icon: "home" },
-  { href: "/accounts", label: "Accounts", icon: "wallet" },
-  { href: "/movements", label: "Movements", icon: "receipt" },
-  { href: "/debts", label: "Debts", icon: "calendar" },
-];
+// Categories stays in the drawer: four tabs fit beside the button
+const TABS = NAV_ITEMS.filter((item) => item.href !== "/categories");
 
 function Tab({ href, label, icon }: (typeof TABS)[number]) {
   const pathname = usePathname();
