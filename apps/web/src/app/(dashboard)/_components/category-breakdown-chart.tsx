@@ -18,17 +18,17 @@ export function CategoryBreakdownChart({
   return (
     <article
       aria-label='Spending by category'
-      className='rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm dark:border-zinc-800'
+      className='rounded-xl border border-border bg-surface p-6 shadow-sm'
     >
-      <p className='text-sm font-medium text-zinc-700 dark:text-zinc-300'>Category breakdown</p>
-      <p className='mt-1 text-xs text-zinc-500 dark:text-zinc-400'>
+      <p className='text-sm font-medium text-foreground'>Category breakdown</p>
+      <p className='mt-1 text-xs text-muted-foreground'>
         Expenses by category, this month so far
         {unconvertedCount > 0 &&
           ` · excludes ${unconvertedCount} movement(s) that could not be converted`}
       </p>
 
       {breakdown.length === 0 ? (
-        <p className='mt-8 text-sm text-zinc-500 dark:text-zinc-400'>
+        <p className='mt-8 text-sm text-muted-foreground'>
           {unconvertedCount > 0
             ? 'None of this month’s movements could be converted.'
             : 'No expenses recorded this month yet.'}
@@ -79,11 +79,11 @@ export function CategoryBreakdownChart({
                     className='h-2.5 w-2.5 shrink-0 rounded-full'
                     style={{ backgroundColor: category.color }}
                   />
-                  <span className='truncate text-zinc-700 dark:text-zinc-300'>
+                  <span className='truncate text-foreground'>
                     {category.categoryName}
                   </span>
                 </span>
-                <span className='shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400'>
+                <span className='shrink-0 tabular-nums text-muted-foreground'>
                   {formatCurrency(category.amountMinor, currency)} ({category.percentage.toFixed(0)}
                   %)
                 </span>

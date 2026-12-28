@@ -97,9 +97,9 @@ export function DebtForm({
       onSubmit={handleSubmit}
       noValidate
       aria-label="New debt"
-      className="rounded-xl border border-zinc-200 bg-surface p-4 shadow-sm sm:p-6 dark:border-zinc-800"
+      className="rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6"
     >
-      <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+      <h2 className="text-sm font-semibold text-foreground">
         New debt
       </h2>
       <FormError message={error} />
@@ -208,12 +208,12 @@ export function DebtForm({
         })}
       </div>
 
-      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+      <p className="mt-2 text-xs text-muted-foreground">
         The first installment is due one month after the date.
         {isCard && ` ${CARD_NOTE}`}
       </p>
       {overdue > 0 && overdue !== paid && (
-        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-warning">
           {overdue === 1
             ? '1 installment is already past due.'
             : `${overdue} installments are already past due.`}
@@ -224,7 +224,7 @@ export function DebtForm({
               // this button goes away
               document.getElementById(id('paidInstallments'))?.focus();
             }}
-            className="min-h-11 rounded-md px-3 font-medium text-teal-600 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-teal-400"
+            className="min-h-11 rounded-md px-3 font-medium text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Mark {overdue} as paid
           </button>

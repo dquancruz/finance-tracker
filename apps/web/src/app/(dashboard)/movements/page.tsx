@@ -20,8 +20,8 @@ import { MovementRow } from './_components/movement-row';
 import { RuleRow } from './_components/rule-row';
 import { FIELD, LABEL, PRIMARY } from '@/components/list-styles';
 
-const MUTED = 'mt-4 text-sm text-zinc-500 dark:text-zinc-400';
-const HEADING = 'mt-8 text-lg font-semibold text-zinc-900 dark:text-zinc-50';
+const MUTED = 'mt-4 text-sm text-muted-foreground';
+const HEADING = 'mt-8 text-lg font-semibold text-foreground';
 
 export default function MovementsPage() {
   const [accountId, setAccountId] = useState('');
@@ -60,15 +60,15 @@ export default function MovementsPage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
         Movements
       </h1>
-      <p className="mt-2 text-zinc-500 dark:text-zinc-400">
+      <p className="mt-2 text-muted-foreground">
         What came in, what went out and what moved between your accounts.
       </p>
 
       {failed && (
-        <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-4 text-sm text-negative">
           Could not load your movements. Please try again.
         </p>
       )}
@@ -77,7 +77,7 @@ export default function MovementsPage() {
         <p className={MUTED}>
           <Link
             href="/accounts"
-            className="font-medium text-teal-600 underline dark:text-teal-400"
+            className="font-medium text-primary underline"
           >
             Add an account
           </Link>{' '}
@@ -217,7 +217,7 @@ export default function MovementsPage() {
             type="button"
             disabled={transactions.isFetchingNextPage}
             onClick={() => void transactions.fetchNextPage()}
-            className="mt-4 min-h-11 rounded-lg px-4 py-2 text-sm font-medium text-teal-600 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-60 dark:text-teal-400 dark:hover:bg-teal-500/10"
+            className="mt-4 min-h-11 rounded-lg px-4 py-2 text-sm font-medium text-primary hover:bg-primary-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
           >
             {transactions.isFetchingNextPage ? 'Loading…' : 'Load more'}
           </button>

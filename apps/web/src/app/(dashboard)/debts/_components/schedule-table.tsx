@@ -7,7 +7,7 @@ const CELL = 'whitespace-nowrap px-1 py-1.5 sm:px-2';
 const WIDE = 'hidden sm:table-cell';
 // small enough not to make its row taller, and still 24px to touch
 const INLINE =
-  '-my-1 ml-1.5 inline-block rounded py-1 font-medium text-teal-600 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-60 dark:text-teal-400';
+  '-my-1 ml-1.5 inline-block rounded py-1 font-medium text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60';
 
 export function ScheduleTable({
   label,
@@ -34,10 +34,10 @@ export function ScheduleTable({
       role="region"
       aria-label={label}
       tabIndex={0}
-      className="-mx-3 mt-3 max-h-80 overflow-auto rounded-lg sm:mx-0 border border-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-zinc-800"
+      className="-mx-3 mt-3 max-h-80 overflow-auto rounded-lg sm:mx-0 border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
-      <table className="w-full text-right text-xs tabular-nums text-zinc-700 dark:text-zinc-300">
-        <thead className="sticky top-0 bg-surface text-zinc-500 dark:text-zinc-400">
+      <table className="w-full text-right text-xs tabular-nums text-foreground">
+        <thead className="sticky top-0 bg-surface text-muted-foreground">
           <tr>
             {['#', 'Due', 'Principal', 'Interest', 'Total', 'Status'].map(
               (heading) => (
@@ -60,7 +60,7 @@ export function ScheduleTable({
             return (
               <tr
                 key={row.n}
-                className="border-t border-zinc-100 dark:border-zinc-800"
+                className="border-t border-border"
               >
                 <th scope="row" className={`${CELL} font-medium`}>
                   {row.n}
@@ -109,7 +109,7 @@ export function ScheduleTable({
                     </button>
                   )}
                   {difference && (
-                    <span className="block whitespace-normal text-amber-700 dark:text-amber-400">
+                    <span className="block whitespace-normal text-warning">
                       {difference}
                     </span>
                   )}

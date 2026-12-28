@@ -14,9 +14,9 @@ export function budgetStatusTone(percentage: number): BudgetTone {
 }
 
 const BUDGET_TONE_CLASSES: Record<BudgetTone, string> = {
-  ok: "bg-emerald-500",
-  warning: "bg-amber-500",
-  over: "bg-red-500",
+  ok: "bg-positive",
+  warning: "bg-warning",
+  over: "bg-negative",
 };
 
 /** Tailwind class for the progress-bar fill matching a budget tone. */
@@ -25,9 +25,9 @@ export function budgetToneBarClass(tone: BudgetTone): string {
 }
 
 const BUDGET_TONE_TEXT_CLASSES: Record<BudgetTone, string> = {
-  ok: "text-emerald-600 dark:text-emerald-400",
-  warning: "text-amber-600 dark:text-amber-400",
-  over: "text-red-600 dark:text-red-400",
+  ok: "text-positive",
+  warning: "text-warning",
+  over: "text-negative",
 };
 
 /** Tailwind text-color class matching a budget tone. */

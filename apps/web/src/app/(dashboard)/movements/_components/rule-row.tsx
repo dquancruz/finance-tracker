@@ -68,13 +68,13 @@ export function RuleRow({
   }
 
   return (
-    <li className="rounded-lg border border-zinc-200 bg-surface px-4 py-3 dark:border-zinc-800">
+    <li className="rounded-lg border border-border bg-surface px-4 py-3">
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">
+          <p className="truncate text-sm font-medium text-foreground">
             {rule.description}
           </p>
-          <p className="break-words text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="break-words text-xs text-muted-foreground">
             {[
               FREQUENCY_LABELS[rule.frequency],
               view.accounts,
@@ -86,12 +86,12 @@ export function RuleRow({
               .join(' · ')}
           </p>
           {blocked && status === 'active' && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
+            <p className="text-xs text-warning">
               Its account is archived, so nothing is created.
             </p>
           )}
         </div>
-        <p className="max-w-[55%] shrink-0 text-right text-sm font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+        <p className="max-w-[55%] shrink-0 text-right text-sm font-semibold tabular-nums text-foreground">
           {view.amount}
         </p>
       </div>
@@ -134,7 +134,7 @@ export function RuleRow({
         </button>
       </div>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-1 text-xs text-negative">
           {error}
         </p>
       )}

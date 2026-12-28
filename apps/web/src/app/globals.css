@@ -1,59 +1,91 @@
 @import "tailwindcss";
 
 /*
- * Design tokens — `quiet` preset (teal accent).
+ * Design tokens — `rumbo` preset.
  *
- * Neutral (zinc) surface scale + a teal accent. Light and dark values live
- * side by side here so every component that consumes the `--color-*` theme
- * tokens (via `bg-background`, `text-foreground`, etc.) automatically gets
- * a correct dark appearance from the OS-level `prefers-color-scheme`, with
- * no per-component JS/toggle required.
+ * Light is "Bosque y ocre" (forest and ochre), dark is "Índigo y lima". Both
+ * live side by side here, so a component that uses the theme tokens
+ * (`bg-surface`, `text-muted-foreground`, `text-positive`…) follows the OS
+ * `prefers-color-scheme` without `dark:` variants. Do not use Tailwind's raw
+ * palette (`zinc-500`, `teal-600`…) in components.
  */
 :root {
-  --background: #fafafa; /* zinc-50 */
-  --foreground: #18181b; /* zinc-900 */
-  --surface: #ffffff; /* card/panel background */
-  --muted-foreground: #71717a; /* zinc-500 */
-  --border: #e4e4e7; /* zinc-200 */
-  --accent: #0d9488; /* teal-600 */
-  --accent-hover: #0f766e; /* teal-700 */
-  --accent-muted: #ccfbf1; /* teal-100 */
+  --background: #f7f4ee; /* arena */
+  --surface: #ffffff; /* papel */
+  --surface-muted: #f0ebe1;
+  --foreground: #1e2420;
+  --muted-foreground: #5c625d;
+  --border: #e6e0d4;
+  --input: #8b8c80; /* control outline, 3:1 on surface */
+  --primary: #1f5c45; /* bosque: actions */
+  --primary-hover: #17473a;
+  --primary-foreground: #ffffff;
+  --primary-muted: #e3ede6;
+  --accent: #c7843a; /* ocre: progress and marks, not small text */
+  --positive: #1f7a4f; /* income */
+  --positive-muted: #e1f0e7;
+  --negative: #b4412f; /* expenses */
+  --negative-muted: #f9e7e3;
+  --warning: #8a5418; /* ocre, dark enough for text */
+  --warning-muted: #f8ebd8;
+  --panel: #1f5c45; /* full-width brand band */
+  --panel-foreground: #ffffff;
   /* recharts renders via inline SVG styles, so chart primitives are exposed
      as plain CSS vars (not Tailwind utilities) for use in `style={}` props. */
-  --chart-grid: #f4f4f5; /* zinc-100 */
-  --chart-tick: #71717a; /* zinc-500 */
-  --chart-line: #0d9488; /* teal-600 */
-  --chart-expense: var(--color-red-600); /* same red as the expenses card */
+  --chart-grid: var(--border);
+  --chart-tick: var(--muted-foreground);
+  --chart-income: var(--positive);
+  --chart-expense: var(--negative);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #09090b; /* zinc-950 */
-    --foreground: #fafafa; /* zinc-50 */
-    --surface: #18181b; /* zinc-900 */
-    --muted-foreground: #a1a1aa; /* zinc-400 */
-    --border: #27272a; /* zinc-800 */
-    --accent: #2dd4bf; /* teal-400 */
-    --accent-hover: #5eead4; /* teal-300 */
-    --accent-muted: #134e4a; /* teal-900 */
-    --chart-grid: #27272a; /* zinc-800 */
-    --chart-tick: #a1a1aa; /* zinc-400 */
-    --chart-line: #2dd4bf; /* teal-400 */
-    --chart-expense: var(--color-red-400);
+    --background: #0e0d1a; /* noche */
+    --surface: #1a192d; /* tinta */
+    --surface-muted: #2a2942;
+    --foreground: #f2f1fa;
+    --muted-foreground: #a3a1bc;
+    --border: #2a2942;
+    --input: #6f6d8c;
+    --primary: #8c86ff; /* índigo: actions */
+    --primary-hover: #a5a0ff;
+    --primary-foreground: #0e0d1a;
+    --primary-muted: #2a2850;
+    --accent: #bef264; /* lima: progress towards goals */
+    --positive: #4ade80;
+    --positive-muted: #17352b;
+    --negative: #fb7185;
+    --negative-muted: #3d1f33;
+    --warning: #fbbf24; /* installments, notices */
+    --warning-muted: #3a3218;
+    --panel: #1a192d;
+    --panel-foreground: #f2f1fa;
   }
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-muted: var(--primary-muted);
   --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-muted: var(--accent-muted);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-positive: var(--positive);
+  --color-positive-muted: var(--positive-muted);
+  --color-negative: var(--negative);
+  --color-negative-muted: var(--negative-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-panel: var(--panel);
+  --color-panel-foreground: var(--panel-foreground);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-space-grotesk);
 }
 
 :root {
@@ -65,6 +97,13 @@
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

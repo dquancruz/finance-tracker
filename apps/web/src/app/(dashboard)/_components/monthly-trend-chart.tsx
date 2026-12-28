@@ -31,10 +31,10 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
   return (
     <article
       aria-label='Income and expenses by month'
-      className='rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm dark:border-zinc-800'
+      className='rounded-xl border border-border bg-surface p-6 shadow-sm'
     >
-      <p className='text-sm font-medium text-zinc-700 dark:text-zinc-300'>Income vs. expenses</p>
-      <p className='mt-1 text-xs text-zinc-500 dark:text-zinc-400'>
+      <p className='text-sm font-medium text-foreground'>Income vs. expenses</p>
+      <p className='mt-1 text-xs text-muted-foreground'>
         Per month, over the last {trends.length} months
         {excluded > 0 && ` · excludes ${excluded} movement(s) that could not be converted`}
       </p>
@@ -76,7 +76,7 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
                 type='monotone'
                 dataKey='incomeMinor'
                 name='Income'
-                stroke='#059669'
+                stroke='var(--chart-income)'
                 strokeWidth={2}
                 dot={{ r: 3 }}
                 activeDot={{ r: 5 }}
@@ -95,7 +95,7 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
           </ResponsiveContainer>
         </div>
       ) : (
-        <p className='mt-8 text-sm text-zinc-500 dark:text-zinc-400'>
+        <p className='mt-8 text-sm text-muted-foreground'>
           Not enough data yet to chart a trend.
         </p>
       )}

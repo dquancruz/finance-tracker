@@ -31,7 +31,7 @@ function NotificationRow({
       <button
         type='button'
         onClick={() => !notification.read && onRead(notification._id)}
-        className={`flex w-full flex-col gap-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500 dark:hover:bg-zinc-800 ${
+        className={`flex w-full flex-col gap-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${
           notification.read ? 'opacity-60' : ''
         }`}
       >
@@ -41,12 +41,12 @@ function NotificationRow({
           >
             {notification.type.replace('_', ' ')}
           </span>
-          <span className='shrink-0 text-[11px] text-zinc-500 dark:text-zinc-400'>
+          <span className='shrink-0 text-[11px] text-muted-foreground'>
             {formatRelativeTime(notification.createdAt)}
           </span>
         </div>
-        <p className='text-sm font-medium text-zinc-900 dark:text-zinc-50'>{notification.title}</p>
-        <p className='text-xs text-zinc-500 dark:text-zinc-400'>{notification.message}</p>
+        <p className='text-sm font-medium text-foreground'>{notification.title}</p>
+        <p className='text-xs text-muted-foreground'>{notification.message}</p>
       </button>
     </li>
   );
@@ -91,7 +91,7 @@ export function NotificationCenter() {
         aria-expanded={open}
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
         onClick={() => setOpen((o) => !o)}
-        className='relative flex h-9 w-9 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50'
+        className='relative flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
       >
         <svg
           aria-hidden='true'
@@ -110,7 +110,7 @@ export function NotificationCenter() {
         {unreadCount > 0 && (
           <span
             aria-hidden='true'
-            className='absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white'
+            className='absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-negative px-1 text-[10px] font-semibold text-background'
           >
             {formatUnreadBadge(unreadCount)}
           </span>
@@ -121,26 +121,26 @@ export function NotificationCenter() {
         <div
           role='menu'
           aria-label='Notifications'
-          className='absolute right-0 z-20 mt-2 w-80 rounded-xl border border-zinc-200 bg-surface shadow-lg dark:border-zinc-800'
+          className='absolute right-0 z-20 mt-2 w-80 rounded-xl border border-border bg-surface shadow-lg'
         >
-          <div className='flex items-center justify-between border-b border-zinc-100 px-4 py-3 dark:border-zinc-800'>
-            <p className='text-sm font-medium text-zinc-900 dark:text-zinc-50'>Notifications</p>
+          <div className='flex items-center justify-between border-b border-border px-4 py-3'>
+            <p className='text-sm font-medium text-foreground'>Notifications</p>
             <button
               type='button'
               onClick={() => markAllAsRead.mutate()}
               disabled={unreadCount === 0 || markAllAsRead.isPending}
-              className='rounded text-xs font-medium text-teal-600 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-40 dark:text-teal-400 dark:hover:text-teal-300'
+              className='rounded text-xs font-medium text-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40'
             >
               Mark all read
             </button>
           </div>
 
           {pushPermission !== 'granted' && (
-            <div className='border-b border-zinc-100 px-4 py-2 dark:border-zinc-800'>
+            <div className='border-b border-border px-4 py-2'>
               <button
                 type='button'
                 onClick={() => void handleEnablePush()}
-                className='rounded text-xs font-medium text-zinc-500 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-zinc-400 dark:hover:text-zinc-200'
+                className='rounded text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
               >
                 Enable push notifications
               </button>
@@ -149,12 +149,12 @@ export function NotificationCenter() {
 
           <div className='max-h-80 overflow-y-auto p-2'>
             {isLoading && (
-              <p className='px-3 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400'>
+              <p className='px-3 py-6 text-center text-sm text-muted-foreground'>
                 Loading…
               </p>
             )}
             {!isLoading && (notifications ?? []).length === 0 && (
-              <p className='px-3 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400'>
+              <p className='px-3 py-6 text-center text-sm text-muted-foreground'>
                 You&apos;re all caught up.
               </p>
             )}

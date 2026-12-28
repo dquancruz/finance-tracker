@@ -19,9 +19,9 @@ export function CategoryList({ categories }: CategoryListProps) {
   return (
     <div className="mt-8 space-y-8">
       <section aria-label="Custom categories">
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">My categories</h2>
+        <h2 className="text-sm font-semibold text-foreground">My categories</h2>
         {customCategories.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="mt-2 text-sm text-muted-foreground">
             You haven&apos;t created any custom categories yet.
           </p>
         ) : (
@@ -34,10 +34,10 @@ export function CategoryList({ categories }: CategoryListProps) {
       </section>
 
       <section aria-label="System categories">
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+        <h2 className="text-sm font-semibold text-foreground">
           System categories
         </h2>
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="mt-1 text-xs text-muted-foreground">
           Built-in categories available to everyone — the name, icon, and
           color can&apos;t be changed, but you can set your own budget on
           them.
@@ -94,7 +94,7 @@ function CategoryRow({
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-4 rounded-lg border border-zinc-200 bg-surface px-4 py-3 dark:border-zinc-800">
+    <li className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface px-4 py-3">
       <span
         aria-hidden="true"
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base"
@@ -104,7 +104,7 @@ function CategoryRow({
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">
+        <p className="truncate text-sm font-medium text-foreground">
           {category.name}
         </p>
         {editing ? (
@@ -117,9 +117,9 @@ function CategoryRow({
               onChange={(e) => setBudgetLimit(e.target.value)}
               placeholder="No limit"
               aria-label={`Budget limit for ${category.name}`}
-              className="w-28 rounded-md border border-zinc-300 px-2 py-1 text-xs tabular-nums focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-zinc-700"
+              className="w-28 rounded-md border border-input px-2 py-1 text-xs tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">{editCurrency}</span>
+            <span className="text-xs text-muted-foreground">{editCurrency}</span>
             <select
               value={budgetPeriod}
               disabled={!budgetLimit}
@@ -127,7 +127,7 @@ function CategoryRow({
                 setBudgetPeriod(e.target.value as 'monthly' | 'yearly')
               }
               aria-label={`Budget period for ${category.name}`}
-              className="rounded-md border border-zinc-300 px-2 py-1 text-xs focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 disabled:opacity-50 dark:border-zinc-700"
+              className="rounded-md border border-input px-2 py-1 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
             >
               <option value="monthly">monthly</option>
               <option value="yearly">yearly</option>
@@ -136,25 +136,25 @@ function CategoryRow({
               type="button"
               onClick={() => void handleSaveBudget()}
               disabled={updateCategory.isPending}
-              className="rounded-md bg-teal-600 px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:opacity-60 dark:focus-visible:ring-offset-zinc-900"
+              className="rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60 focus-visible:ring-offset-background"
             >
               Save
             </button>
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="rounded-md px-2 py-1 text-xs text-zinc-500 transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Cancel
             </button>
             {error && (
-              <span role="alert" className="text-xs text-red-600 dark:text-red-400">
+              <span role="alert" className="text-xs text-negative">
                 {error}
               </span>
             )}
           </div>
         ) : (
-          <p className="mt-0.5 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+          <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
             {category.budgetLimitMinor
               ? `Budget: ${formatCurrency(category.budgetLimitMinor, category.budgetCurrency ?? currency)} / ${category.budgetPeriod}`
               : 'No budget set'}
@@ -167,7 +167,7 @@ function CategoryRow({
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="rounded-md px-2 py-1 text-xs font-medium text-teal-600 transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-teal-400 dark:hover:bg-teal-500/10"
+            className="rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Edit budget
           </button>
@@ -176,7 +176,7 @@ function CategoryRow({
               type="button"
               onClick={() => void deleteCategory.mutateAsync(category._id)}
               disabled={deleteCategory.isPending}
-              className="rounded-md px-2 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-500/10"
+              className="rounded-md px-2 py-1 text-xs font-medium text-negative transition-colors hover:bg-negative-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
             >
               Delete
             </button>

@@ -17,7 +17,7 @@
  *     network so the user never sees stale balances/expenses.
  */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const APP_SHELL_CACHE = `app-shell-${CACHE_VERSION}`;
 const STATIC_ASSET_CACHE = `static-assets-${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline.html';

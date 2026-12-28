@@ -221,21 +221,21 @@ export function MovementForm({
       onSubmit={handleSubmit}
       noValidate
       aria-label={title}
-      className="rounded-xl border border-zinc-200 bg-surface p-4 shadow-sm sm:p-6 dark:border-zinc-800"
+      className="rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6"
     >
-      <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+      <h2 className="text-sm font-semibold text-foreground">
         {title}
       </h2>
       {error && (
         <div
           role="alert"
-          className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400"
+          className="mt-3 rounded-lg border border-negative/40 bg-negative-muted px-3 py-2 text-xs text-negative"
         >
           {error}
         </div>
       )}
       {isDebtPayment && (
-        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="mt-2 text-xs text-muted-foreground">
           This pays a debt: its account and amount cannot change.
         </p>
       )}
@@ -334,12 +334,12 @@ export function MovementForm({
       </div>
 
       {!editing && (
-        <label className="mt-4 flex min-h-11 items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+        <label className="mt-4 flex min-h-11 items-center gap-2 text-sm text-foreground">
           <input
             type="checkbox"
             checked={repeats}
             onChange={(e) => set('repeat')(e.target.checked)}
-            className="h-4 w-4 accent-teal-600"
+            className="h-4 w-4 accent-primary"
           />
           Repeat
         </label>
@@ -395,7 +395,7 @@ export function MovementForm({
       )}
       <p
         aria-live="polite"
-        className="mt-2 text-xs text-amber-700 dark:text-amber-400"
+        className="mt-2 text-xs text-warning"
       >
         {past && backfillMessage(past)}
       </p>
@@ -407,7 +407,7 @@ export function MovementForm({
         <button
           type="button"
           onClick={onClose}
-          className="min-h-11 rounded-lg px-4 py-2 text-sm text-zinc-500 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          className="min-h-11 rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           Cancel
         </button>

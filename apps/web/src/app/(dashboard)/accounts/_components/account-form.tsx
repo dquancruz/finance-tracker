@@ -16,8 +16,8 @@ import { useCreateAccount, useUpdateAccount } from '@/lib/hooks/use-accounts';
 import { usePreferredCurrency } from '@/lib/hooks/use-preferred-currency';
 
 const FIELD =
-  'mt-1 block w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-zinc-700';
-const LABEL = 'block text-xs font-medium text-zinc-700 dark:text-zinc-300';
+  'mt-1 block w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20';
+const LABEL = 'block text-xs font-medium text-foreground';
 
 const EMPTY = {
   name: '',
@@ -84,17 +84,17 @@ export function AccountForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="rounded-xl border border-zinc-200 bg-surface p-4 shadow-sm sm:p-6 dark:border-zinc-800"
+      className="rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6"
       aria-label={account ? `Edit ${account.name}` : 'Create account'}
     >
-      <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+      <h2 className="text-sm font-semibold text-foreground">
         {account ? `Edit ${account.name}` : 'New account'}
       </h2>
 
       {error && (
         <div
           role="alert"
-          className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400"
+          className="mt-3 rounded-lg border border-negative/40 bg-negative-muted px-3 py-2 text-xs text-negative"
         >
           {error}
         </div>
@@ -169,7 +169,7 @@ export function AccountForm({
             aria-describedby={id('balance-hint')}
             className={FIELD}
           />
-          <p id={id('balance-hint')} className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          <p id={id('balance-hint')} className="mt-1 text-xs text-muted-foreground">
             {isCard
               ? 'Leave out installments you will register as debts.'
               : 'Before the movements you record here. Use a minus for an overdraft.'}
@@ -211,7 +211,7 @@ export function AccountForm({
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:opacity-60 dark:focus-visible:ring-offset-zinc-900"
+          className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60 focus-visible:ring-offset-background"
         >
           {pending ? 'Saving…' : account ? 'Save changes' : 'Add account'}
         </button>
@@ -219,7 +219,7 @@ export function AccountForm({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-11 rounded-lg px-4 py-2 text-sm text-zinc-500 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            className="min-h-11 rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Cancel
           </button>
