@@ -17,6 +17,7 @@ never the raw palette (`zinc-500`, `teal-600`) nor a `dark:` color variant.
   `positive` income, `negative` expenses, `warning` installments and notices.
 - Inter for the UI; Space Grotesk (`font-display`) for headings and large amounts.
 - Logo: `RumboLogo` / `RumboBrand` in `apps/web/src/components/rumbo-logo.tsx`.
+  Its two variants are the one place that uses `dark:`, to swap one SVG for the other.
 
 ## Preset selection
 The frontend-expert agent always loads the `design-system` skill when building UI.

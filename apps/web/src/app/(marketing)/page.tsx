@@ -153,7 +153,7 @@ export default function HomePage() {
             <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-border bg-surface-muted sm:grid-cols-2">
               {FEATURES.map(([title, description], index) => (
                 <article key={title} className="bg-surface p-7 sm:p-8">
-                  <span className="font-mono text-xs text-primary">
+                  <span className="font-display text-xs tabular-nums text-primary">
                     0{index + 1}
                   </span>
                   <h3 className="mt-5 text-lg font-semibold">{title}</h3>
