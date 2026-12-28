@@ -10,7 +10,7 @@ permissions:
 jobs:
   test:
     name: Build and test the iOS app
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 40
     defaults:
       run:
