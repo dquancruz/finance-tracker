@@ -1,11 +1,20 @@
 'use client';
 
-import type { IAccountWithBalance } from '@finance-tracker/shared';
+import type { AccountType, IAccountWithBalance } from '@finance-tracker/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ACCOUNT_TYPE_LABELS, balanceView } from '@/lib/account-form';
 import { ApiError } from '@/lib/api-client';
 import { useDeleteAccount, useUpdateAccount } from '@/lib/hooks/use-accounts';
+import { NavIcon, type NavIconName } from '../../_components/nav-icon';
 import { AccountForm } from './account-form';
+
+const TYPE_ICONS: Record<AccountType, NavIconName> = {
+  cash: 'cash',
+  checking: 'bank',
+  savings: 'savings',
+  credit_card: 'wallet',
+  investment: 'chart',
+};
 
 const ACTION =
   'min-h-11 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60';
@@ -19,7 +28,7 @@ export function AccountList({ accounts }: { accounts: IAccountWithBalance[] }) {
     );
   }
   return (
-    <ul role="list" aria-label="Your accounts" className="mt-4 space-y-2">
+    <ul role="list" aria-label="Your accounts" className="mt-4 grid gap-3 xl:grid-cols-2">
       {accounts.map((account) => (
         <AccountRow key={account._id} account={account} />
       ))}
@@ -76,8 +85,11 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
   }
 
   return (
-    <li className="rounded-lg border border-border bg-surface px-4 py-3">
-      <div className="flex items-start gap-4">
+    <li className="rounded-2xl border border-border bg-surface px-4 pt-4 pb-2">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-muted text-primary">
+          <NavIcon name={TYPE_ICONS[account.type]} className="h-5 w-5" />
+        </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-foreground">
             {account.name}
@@ -96,7 +108,7 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
         <div className="shrink-0 text-right tabular-nums">
           <p className="text-xs text-muted-foreground">{balance.label}</p>
           <p
-            className={`text-base font-semibold ${
+            className={`font-display text-lg font-semibold ${
               balance.negative
                 ? 'text-negative'
                 : 'text-foreground'
@@ -112,7 +124,7 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-3 -mx-1 flex flex-wrap border-t border-border pt-1">
         <button
           ref={editButton}
           type="button"

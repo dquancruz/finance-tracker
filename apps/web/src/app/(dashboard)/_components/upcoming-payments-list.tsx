@@ -19,19 +19,13 @@ function dueBadgeClasses(daysUntilDue: number): string {
   return 'bg-surface-muted text-muted-foreground';
 }
 
-function typeBadgeClasses(type: IUpcomingItem['type']): string {
-  return type === 'recurring'
-    ? 'bg-primary-muted text-primary'
-    : 'bg-warning-muted text-warning';
-}
-
 export function UpcomingPaymentsList({ payments }: UpcomingPaymentsListProps) {
   return (
     <article
       aria-label='Upcoming payments'
-      className='rounded-xl border border-border bg-surface p-6 shadow-sm'
+      className='rounded-2xl border border-border bg-surface p-4 sm:p-5'
     >
-      <p className='text-sm font-medium text-foreground'>Upcoming payments</p>
+      <h2 className='text-base font-semibold text-foreground'>Upcoming payments</h2>
       <p className='mt-1 text-xs text-muted-foreground'>
         Overdue payments, plus recurring expenses and debt installments due in the next 30 days
       </p>
@@ -41,30 +35,28 @@ export function UpcomingPaymentsList({ payments }: UpcomingPaymentsListProps) {
           Nothing overdue or due in the next 30 days.
         </p>
       ) : (
-        <ul role='list' className='mt-4 space-y-3'>
+        <ul role='list' className='mt-3 divide-y divide-border'>
           {payments.map((payment, index) => (
-            <li key={`${payment.sourceId}-${index}`} className='flex items-start gap-4'>
+            <li key={`${payment.sourceId}-${index}`} className='flex items-center gap-3 py-3'>
+              <span
+                aria-hidden='true'
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-semibold tabular-nums ${dueBadgeClasses(payment.daysUntilDue)}`}
+              >
+                {payment.daysUntilDue < 0 ? '!' : `${payment.daysUntilDue}d`}
+              </span>
               <div className='min-w-0 flex-1'>
                 <p className='break-words text-sm font-medium text-foreground'>
                   {payment.description}
                 </p>
-                <div className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1'>
-                  <span className='text-xs text-muted-foreground'>
-                    {formatDate(payment.dueDate)}
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${typeBadgeClasses(payment.type)}`}
-                  >
-                    {payment.type}
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${dueBadgeClasses(payment.daysUntilDue)}`}
-                  >
+                <p className='mt-0.5 text-xs text-muted-foreground'>
+                  {payment.type === 'recurring' ? 'Recurring' : 'Installment'} ·{' '}
+                  <span className={payment.daysUntilDue < 0 ? 'font-medium text-negative' : ''}>
                     {dueLabel(payment.daysUntilDue)}
-                  </span>
-                </div>
+                  </span>{' '}
+                  · {formatDate(payment.dueDate)}
+                </p>
               </div>
-              <span className='min-w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground'>
+              <span className='min-w-20 shrink-0 text-right text-sm font-semibold tabular-nums text-foreground'>
                 {payment.amountMinor === null ? (
                   <>
                     {formatCurrency(payment.originalAmountMinor, payment.originalCurrency)}

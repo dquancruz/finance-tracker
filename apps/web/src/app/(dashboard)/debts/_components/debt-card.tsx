@@ -11,8 +11,9 @@ import {
   ACTION_PLAIN,
   ACTION_PRIMARY,
 } from '@/components/list-styles';
+import { Progress } from '@/components/progress';
 import { KIND_LABELS } from '@/lib/debt-form';
-import { debtProgress, isDue } from '@/lib/debt-view';
+import { debtProgress, interestLabel, isDue } from '@/lib/debt-view';
 import { formatCurrency, formatDate, todayInputValue } from '@/lib/format';
 import {
   useDeleteDebt,
@@ -95,41 +96,43 @@ export function DebtCard({
   }
 
   return (
-    <li className="rounded-lg border border-border bg-surface px-4 py-3">
+    <li className="rounded-2xl border border-border bg-surface px-4 pt-4 pb-2">
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-foreground">
+          <p className="truncate text-base font-semibold text-foreground">
             {debt.name}
           </p>
           <p className="break-words text-xs text-muted-foreground">
-            {[
-              KIND_LABELS[debt.kind],
-              card?.name,
-              debt.lender,
-              `${paid} of ${total} paid`,
-              next
-                ? `Next: ${money(next.totalDueMinor)} on ${formatDate(next.dueDate)}`
-                : 'Paid off',
-            ]
+            {[KIND_LABELS[debt.kind], card?.name, debt.lender]
               .filter(Boolean)
               .join(' · ')}
           </p>
-          <progress
-            value={paid}
-            max={total}
-            aria-label={`${debt.name}: ${paid} of ${total} installments paid`}
-            className="mt-2 h-1.5 w-full accent-primary"
-          />
         </div>
         <div className="shrink-0 text-right tabular-nums">
           <p className="text-xs text-muted-foreground">Owed</p>
-          <p className="text-base font-semibold text-foreground">
+          <p className="font-display text-lg font-semibold text-foreground">
             {money(outstandingMinor)}
           </p>
         </div>
       </div>
+      <Progress
+        className="mt-3"
+        value={paid}
+        max={total}
+        label={`${debt.name}: ${paid} of ${total} installments paid`}
+      />
+      <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span>
+          {paid} of {total} paid · {interestLabel(debt)}
+        </span>
+        <span>
+          {next
+            ? `Next: ${money(next.totalDueMinor)} on ${formatDate(next.dueDate)}`
+            : 'Paid off'}
+        </span>
+      </div>
 
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-3 -mx-1 flex flex-wrap border-t border-border pt-1">
         {next && !paying && (
           <button
             ref={payButton}

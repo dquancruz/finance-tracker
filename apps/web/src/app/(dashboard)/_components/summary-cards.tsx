@@ -13,21 +13,27 @@ function SummaryCard({
   description,
   value,
   valueClassName = 'text-foreground',
+  valueSize = 'text-xl sm:text-2xl',
+  className = '',
 }: {
   title: string;
   description: string;
   value: React.ReactNode;
   valueClassName?: string;
+  valueSize?: string;
+  className?: string;
 }) {
   return (
     <article
       aria-label={title}
-      className='rounded-xl border border-border bg-surface p-6 shadow-sm'
+      className={`rounded-2xl border border-border bg-surface p-4 sm:p-5 ${className}`}
     >
-      <p className='text-xs font-medium uppercase tracking-wider text-muted-foreground'>
-        {title}
+      <p className='text-sm text-muted-foreground'>{title}</p>
+      <p
+        className={`mt-1 font-display font-semibold tracking-tight tabular-nums ${valueSize} ${valueClassName}`}
+      >
+        {value}
       </p>
-      <p className={`mt-3 text-2xl font-semibold tabular-nums ${valueClassName}`}>{value}</p>
       <p className='mt-2 text-xs text-muted-foreground'>{description}</p>
     </article>
   );
@@ -48,9 +54,11 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
 
   return (
     <section aria-label='Financial summary'>
-      <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+      <div className='grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[1.6fr_1fr_1fr_1fr]'>
         <SummaryCard
-          title='Net Worth'
+          title='Net worth'
+          className='col-span-2 lg:col-span-1'
+          valueSize='text-4xl'
           description={
             netWorth.unconvertedCount > 0
               ? `Excludes ${netWorth.unconvertedCount} account(s) or debt(s) that could not be converted`
@@ -64,23 +72,20 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
           }
         />
         <SummaryCard
-          title='Income This Month'
+          title='Income this month'
           description={`${month.incomeChange === null ? `Nothing to compare with ${previous}` : `${formatPercentageChange(month.incomeChange)} vs. ${previous}`}${excluded}`}
           value={formatCurrency(month.incomeMinor, currency)}
           valueClassName='text-positive'
         />
         <SummaryCard
-          title='Expenses This Month'
+          title='Expenses this month'
           description={`${month.expenseChange === null ? `Nothing to compare with ${previous}` : `${formatPercentageChange(month.expenseChange)} vs. ${previous}`}${excluded}`}
           value={formatCurrency(month.expenseMinor, currency)}
-          valueClassName={
-            (month.expenseChange ?? 0) > 0
-              ? 'text-negative'
-              : 'text-foreground'
-          }
+          valueClassName='text-negative'
         />
         <SummaryCard
-          title='Budget Status'
+          title='Budgets on track'
+          className='col-span-2 lg:col-span-1'
           description={
             summary.budgetStatus.length === 0
               ? 'No budgets configured yet'
