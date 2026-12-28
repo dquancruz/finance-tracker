@@ -9,10 +9,10 @@ export default function CategoriesPage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
         Categories
       </h1>
-      <p className="mt-2 text-zinc-500 dark:text-zinc-400">
+      <p className="mt-2 text-muted-foreground">
         Manage your spending categories and their budget limits.
       </p>
 
@@ -21,10 +21,10 @@ export default function CategoriesPage() {
       </div>
 
       {isLoading && (
-        <p className="mt-8 text-sm text-zinc-500 dark:text-zinc-400">Loading categories…</p>
+        <p className="mt-8 text-sm text-muted-foreground">Loading categories…</p>
       )}
       {isError && (
-        <p role="alert" className="mt-8 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-8 text-sm text-negative">
           Could not load categories. Please try again.
         </p>
       )}

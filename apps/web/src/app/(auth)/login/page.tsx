@@ -61,13 +61,13 @@ function LoginForm() {
   }
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-surface p-8 shadow-sm dark:border-zinc-800">
+    <div className="rounded-xl border border-border bg-surface p-8 shadow-sm">
       <div className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Sign in
         </h1>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          Welcome back to Finance Tracker
+        <p className="mt-1 text-sm text-muted-foreground">
+          Welcome back to Rumbo
         </p>
       </div>
 
@@ -76,7 +76,7 @@ function LoginForm() {
           id="login-error"
           role="alert"
           aria-live="assertive"
-          className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400"
+          className="mb-6 rounded-lg border border-negative/40 bg-negative-muted px-4 py-3 text-sm text-negative"
         >
           {error}
         </div>
@@ -87,7 +87,7 @@ function LoginForm() {
           <div>
             <label
               htmlFor="email"
-              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+              className="block text-sm font-medium text-foreground"
             >
               Email
             </label>
@@ -100,7 +100,7 @@ function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-describedby={error ? "login-error" : undefined}
-              className="mt-1 block w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-50"
+              className="mt-1 block w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground placeholder-muted-foreground transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
               placeholder="you@example.com"
             />
           </div>
@@ -108,7 +108,7 @@ function LoginForm() {
           <div>
             <label
               htmlFor="password"
-              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+              className="block text-sm font-medium text-foreground"
             >
               Password
             </label>
@@ -120,7 +120,7 @@ function LoginForm() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-50"
+              className="mt-1 block w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm text-foreground placeholder-muted-foreground transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
               placeholder="••••••••"
             />
           </div>
@@ -129,7 +129,7 @@ function LoginForm() {
         <button
           type="submit"
           disabled={pending}
-          className="mt-6 flex w-full items-center justify-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:ring-offset-zinc-900"
+          className="mt-6 flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 focus:ring-offset-background"
         >
           {pending ? "Signing in…" : "Sign in"}
         </button>
@@ -137,10 +137,10 @@ function LoginForm() {
 
       <div className="relative my-6">
         <div className="absolute inset-0 flex items-center" aria-hidden="true">
-          <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
+          <div className="w-full border-t border-border" />
         </div>
         <div className="relative flex justify-center text-xs">
-          <span className="bg-surface px-2 text-zinc-500 dark:text-zinc-400">
+          <span className="bg-surface px-2 text-muted-foreground">
             or continue with
           </span>
         </div>
@@ -149,7 +149,7 @@ function LoginForm() {
       <button
         type="button"
         onClick={handleGoogleSignIn}
-        className="flex w-full items-center justify-center gap-3 rounded-lg border border-zinc-300 bg-surface px-4 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus:ring-offset-zinc-900"
+        className="flex w-full items-center justify-center gap-3 rounded-lg border border-input bg-surface px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background"
       >
         <svg
           aria-hidden="true"
@@ -177,11 +177,11 @@ function LoginForm() {
         Sign in with Google
       </button>
 
-      <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+      <p className="mt-6 text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{" "}
         <Link
           href="/register"
-          className="font-medium text-teal-600 hover:text-teal-700 focus:outline-none focus:underline dark:text-teal-400 dark:hover:text-teal-300"
+          className="font-medium text-primary hover:text-primary focus:outline-none focus:underline"
         >
           Create one
         </Link>

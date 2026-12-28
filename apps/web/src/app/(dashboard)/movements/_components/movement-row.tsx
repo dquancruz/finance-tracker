@@ -13,9 +13,9 @@ import { ACTION_DANGER, ACTION_PRIMARY } from '@/components/list-styles';
 import { useRow } from '@/lib/hooks/use-row';
 
 const TONES = {
-  income: 'text-teal-700 dark:text-teal-400',
-  expense: 'text-zinc-900 dark:text-zinc-50',
-  transfer: 'text-zinc-500 dark:text-zinc-400',
+  income: 'text-primary',
+  expense: 'text-foreground',
+  transfer: 'text-muted-foreground',
 };
 
 export function MovementRow({
@@ -61,13 +61,13 @@ export function MovementRow({
   }
 
   return (
-    <li className="rounded-lg border border-zinc-200 bg-surface px-4 py-3 dark:border-zinc-800">
+    <li className="rounded-lg border border-border bg-surface px-4 py-3">
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">
+          <p className="truncate text-sm font-medium text-foreground">
             {view.title}
           </p>
-          <p className="break-words text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="break-words text-xs text-muted-foreground">
             {[
               date,
               view.accounts,
@@ -78,7 +78,7 @@ export function MovementRow({
               .join(' · ')}
           </p>
           {transaction.notes && (
-            <p className="break-words text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="break-words text-xs text-muted-foreground">
               {transaction.notes}
             </p>
           )}
@@ -110,7 +110,7 @@ export function MovementRow({
         </button>
       </div>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-1 text-xs text-negative">
           {error}
         </p>
       )}

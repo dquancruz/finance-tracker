@@ -78,9 +78,9 @@ export function PayForm({
       onSubmit={handleSubmit}
       noValidate
       aria-label={title}
-      className="mt-3 border-t border-zinc-200 pt-3 dark:border-zinc-800"
+      className="mt-3 border-t border-border pt-3"
     >
-      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+      <p className="text-xs text-muted-foreground">
         Installment {row.n}:{' '}
         {formatCurrency(row.totalDueMinor, debt.currency)} on the schedule.
         {debt.kind === 'card_installment' && ` ${CARD_NOTE}`}

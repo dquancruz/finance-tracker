@@ -11,7 +11,7 @@ import { DebtCard } from './_components/debt-card';
 import { DebtForm } from './_components/debt-form';
 import { DebtSummary } from './_components/debt-summary';
 
-const MUTED = 'mt-4 text-sm text-zinc-500 dark:text-zinc-400';
+const MUTED = 'mt-4 text-sm text-muted-foreground';
 
 export default function DebtsPage() {
   const { currency } = usePreferredCurrency();
@@ -41,15 +41,15 @@ export default function DebtsPage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
         Debts
       </h1>
-      <p className="mt-2 text-zinc-500 dark:text-zinc-400">
+      <p className="mt-2 text-muted-foreground">
         Loans and card installments, and how far along each one is.
       </p>
 
       {failed && (
-        <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-4 text-sm text-negative">
           Could not load your debts. Please try again.
         </p>
       )}

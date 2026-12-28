@@ -31,7 +31,7 @@ export function CurrencySelect({
       aria-label={compact ? 'Currency' : undefined}
       className={
         className ||
-        'mt-1 block w-full rounded-lg border border-zinc-300 bg-surface px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-zinc-700'
+        'mt-1 block w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20'
       }
     >
       {SUPPORTED_CURRENCIES.map((currency) => (

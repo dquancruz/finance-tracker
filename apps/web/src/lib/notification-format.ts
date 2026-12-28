@@ -38,9 +38,9 @@ export function notificationTone(type: NotificationType): NotificationTone {
 }
 
 const TONE_BADGE_CLASSES: Record<NotificationTone, string> = {
-  alert: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400',
-  warning: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
-  info: 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
+  alert: 'bg-negative-muted text-negative',
+  warning: 'bg-warning-muted text-warning',
+  info: 'bg-primary-muted text-primary',
 };
 
 /** Tailwind badge classes matching a notification tone. */

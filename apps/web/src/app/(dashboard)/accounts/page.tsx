@@ -23,10 +23,10 @@ export default function AccountsPage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
         Accounts
       </h1>
-      <p className="mt-2 text-zinc-500 dark:text-zinc-400">
+      <p className="mt-2 text-muted-foreground">
         Where your money is, and what you owe on your cards.
       </p>
 
@@ -46,29 +46,29 @@ export default function AccountsPage() {
           ref={newButton}
           type="button"
           onClick={() => setFormOpen(true)}
-          className="mt-6 min-h-11 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
+          className="mt-6 min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           New account
         </button>
       )}
 
-      <label className="mt-6 flex min-h-11 items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+      <label className="mt-6 flex min-h-11 items-center gap-2 text-sm text-foreground">
         <input
           type="checkbox"
           checked={includeArchived}
           onChange={(e) => setIncludeArchived(e.target.checked)}
-          className="h-4 w-4 accent-teal-600"
+          className="h-4 w-4 accent-primary"
         />
         Show archived accounts
       </label>
 
       {isLoading && (
-        <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="mt-4 text-sm text-muted-foreground">
           Loading accounts…
         </p>
       )}
       {isError && (
-        <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-4 text-sm text-negative">
           Could not load accounts. Please try again.
         </p>
       )}

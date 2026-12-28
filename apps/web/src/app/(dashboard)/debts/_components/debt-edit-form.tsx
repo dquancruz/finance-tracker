@@ -48,9 +48,9 @@ export function DebtEditForm({
       onSubmit={handleSubmit}
       noValidate
       aria-label={`Edit ${debt.name}`}
-      className="rounded-xl border border-zinc-200 bg-surface p-4 shadow-sm dark:border-zinc-800"
+      className="rounded-xl border border-border bg-surface p-4 shadow-sm"
     >
-      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+      <p className="text-xs text-muted-foreground">
         Amounts, dates and currency cannot change. A new rate recalculates the
         unpaid installments.
       </p>

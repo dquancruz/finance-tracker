@@ -8,12 +8,12 @@ import { useDeleteAccount, useUpdateAccount } from '@/lib/hooks/use-accounts';
 import { AccountForm } from './account-form';
 
 const ACTION =
-  'min-h-11 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-60';
+  'min-h-11 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60';
 
 export function AccountList({ accounts }: { accounts: IAccountWithBalance[] }) {
   if (accounts.length === 0) {
     return (
-      <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
+      <p className="mt-4 text-sm text-muted-foreground">
         No accounts yet. Add the ones you use, cash included.
       </p>
     );
@@ -76,13 +76,13 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
   }
 
   return (
-    <li className="rounded-lg border border-zinc-200 bg-surface px-4 py-3 dark:border-zinc-800">
+    <li className="rounded-lg border border-border bg-surface px-4 py-3">
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">
+          <p className="truncate text-sm font-medium text-foreground">
             {account.name}
           </p>
-          <p className="break-words text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="break-words text-xs text-muted-foreground">
             {[
               ACCOUNT_TYPE_LABELS[account.type],
               account.institution,
@@ -94,18 +94,18 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
           </p>
         </div>
         <div className="shrink-0 text-right tabular-nums">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">{balance.label}</p>
+          <p className="text-xs text-muted-foreground">{balance.label}</p>
           <p
             className={`text-base font-semibold ${
               balance.negative
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-zinc-900 dark:text-zinc-50'
+                ? 'text-negative'
+                : 'text-foreground'
             }`}
           >
             {balance.amount}
           </p>
           {balance.available && (
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-muted-foreground">
               {balance.available} available
             </p>
           )}
@@ -118,7 +118,7 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
           type="button"
           onClick={() => setEditing(true)}
           aria-label={`Edit ${account.name}`}
-          className={`${ACTION} text-teal-600 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-500/10`}
+          className={`${ACTION} text-primary hover:bg-primary-muted`}
         >
           Edit
         </button>
@@ -134,7 +134,7 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
             )
           }
           aria-label={`${archived ? 'Restore' : 'Archive'} ${account.name}`}
-          className={`${ACTION} text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800`}
+          className={`${ACTION} text-muted-foreground hover:bg-surface-muted`}
         >
           {archived ? 'Restore' : 'Archive'}
         </button>
@@ -143,13 +143,13 @@ function AccountRow({ account }: { account: IAccountWithBalance }) {
           disabled={busy}
           onClick={handleDelete}
           aria-label={`Delete ${account.name}`}
-          className={`${ACTION} text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10`}
+          className={`${ACTION} text-negative hover:bg-negative-muted`}
         >
           Delete
         </button>
       </div>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-1 text-xs text-negative">
           {error}
         </p>
       )}

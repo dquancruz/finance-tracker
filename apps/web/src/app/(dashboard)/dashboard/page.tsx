@@ -14,9 +14,9 @@ function ChartSkeleton({ label }: { label: string }) {
   return (
     <div
       aria-hidden="true"
-      className="h-72 animate-pulse rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm motion-reduce:animate-none dark:border-zinc-800"
+      className="h-72 animate-pulse rounded-xl border border-border bg-surface p-6 shadow-sm motion-reduce:animate-none"
     >
-      <div className="h-3 w-32 rounded bg-zinc-100 dark:bg-zinc-800" />
+      <div className="h-3 w-32 rounded bg-surface-muted" />
       <p className="sr-only">{label}</p>
     </div>
   );
@@ -32,11 +32,11 @@ function DashboardSkeleton() {
         <div
           key={index}
           aria-hidden="true"
-          className="rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm dark:border-zinc-800"
+          className="rounded-xl border border-border bg-surface p-6 shadow-sm"
         >
-          <div className="h-3 w-24 animate-pulse rounded bg-zinc-100 motion-reduce:animate-none dark:bg-zinc-800" />
-          <div className="mt-3 h-8 w-28 animate-pulse rounded-md bg-zinc-100 motion-reduce:animate-none dark:bg-zinc-800" />
-          <div className="mt-2 h-2.5 w-32 animate-pulse rounded bg-zinc-100 motion-reduce:animate-none dark:bg-zinc-800" />
+          <div className="h-3 w-24 animate-pulse rounded bg-surface-muted motion-reduce:animate-none" />
+          <div className="mt-3 h-8 w-28 animate-pulse rounded-md bg-surface-muted motion-reduce:animate-none" />
+          <div className="mt-2 h-2.5 w-32 animate-pulse rounded bg-surface-muted motion-reduce:animate-none" />
         </div>
       ))}
     </div>
@@ -69,10 +69,10 @@ function PageShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="px-4 py-8 sm:px-6">
       <header className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Dashboard
         </h1>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="mt-1 text-sm text-muted-foreground">
           Your financial overview
         </p>
       </header>
@@ -113,7 +113,7 @@ export default function DashboardPage() {
       <PageShell>
         <div
           role="alert"
-          className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+          className="rounded-xl border border-warning/40 bg-warning-muted p-5 text-sm text-warning"
         >
           <p className="font-medium">Your session could not access the API.</p>
           <p className="mt-1">
@@ -126,7 +126,7 @@ export default function DashboardPage() {
                 callbackUrl: "/login?callbackUrl=%2Fdashboard",
               })
             }
-            className="mt-4 rounded-lg bg-amber-900 px-3 py-2 font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 dark:bg-amber-200 dark:text-amber-950"
+            className="mt-4 rounded-lg bg-warning px-3 py-2 font-medium text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning focus-visible:ring-offset-2"
           >
             Sign in again
           </button>
@@ -140,7 +140,7 @@ export default function DashboardPage() {
       <PageShell>
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+          className="rounded-xl border border-negative/40 bg-negative-muted p-5 text-sm text-negative"
         >
           <p className="font-medium">Could not load your dashboard data.</p>
           <p className="mt-1">
@@ -150,7 +150,7 @@ export default function DashboardPage() {
             type="button"
             disabled={isFetching}
             onClick={() => void refetch()}
-            className="mt-4 rounded-lg bg-red-700 px-3 py-2 font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:opacity-60"
+            className="mt-4 rounded-lg bg-negative px-3 py-2 font-medium text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-negative focus-visible:ring-offset-2 disabled:opacity-60"
           >
             {isFetching ? "Retrying…" : "Try again"}
           </button>

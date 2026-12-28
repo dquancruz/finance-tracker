@@ -12,7 +12,7 @@ function SummaryCard({
   title,
   description,
   value,
-  valueClassName = 'text-zinc-900 dark:text-zinc-50',
+  valueClassName = 'text-foreground',
 }: {
   title: string;
   description: string;
@@ -22,13 +22,13 @@ function SummaryCard({
   return (
     <article
       aria-label={title}
-      className='rounded-xl border border-zinc-200 bg-surface p-6 shadow-sm dark:border-zinc-800'
+      className='rounded-xl border border-border bg-surface p-6 shadow-sm'
     >
-      <p className='text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400'>
+      <p className='text-xs font-medium uppercase tracking-wider text-muted-foreground'>
         {title}
       </p>
       <p className={`mt-3 text-2xl font-semibold tabular-nums ${valueClassName}`}>{value}</p>
-      <p className='mt-2 text-xs text-zinc-500 dark:text-zinc-400'>{description}</p>
+      <p className='mt-2 text-xs text-muted-foreground'>{description}</p>
     </article>
   );
 }
@@ -59,15 +59,15 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
           value={formatCurrency(netWorth.totalMinor, currency)}
           valueClassName={
             netWorth.totalMinor < 0
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-zinc-900 dark:text-zinc-50'
+              ? 'text-negative'
+              : 'text-foreground'
           }
         />
         <SummaryCard
           title='Income This Month'
           description={`${month.incomeChange === null ? `Nothing to compare with ${previous}` : `${formatPercentageChange(month.incomeChange)} vs. ${previous}`}${excluded}`}
           value={formatCurrency(month.incomeMinor, currency)}
-          valueClassName='text-emerald-600 dark:text-emerald-400'
+          valueClassName='text-positive'
         />
         <SummaryCard
           title='Expenses This Month'
@@ -75,8 +75,8 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
           value={formatCurrency(month.expenseMinor, currency)}
           valueClassName={
             (month.expenseChange ?? 0) > 0
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-zinc-900 dark:text-zinc-50'
+              ? 'text-negative'
+              : 'text-foreground'
           }
         />
         <SummaryCard
@@ -99,8 +99,8 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
           }
           valueClassName={
             overBudgetCount > 0
-              ? 'text-amber-600 dark:text-amber-400'
-              : 'text-zinc-900 dark:text-zinc-50'
+              ? 'text-warning'
+              : 'text-foreground'
           }
         />
       </div>

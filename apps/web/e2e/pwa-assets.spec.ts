@@ -11,7 +11,7 @@ test.describe("PWA installability assets", () => {
       start_url: string;
       icons: Array<{ src: string; sizes: string }>;
     };
-    expect(manifest.name).toBe("Finance Tracker");
+    expect(manifest.name).toBe("Rumbo");
     expect(manifest.display).toBe("standalone");
     expect(manifest.start_url).toBe("/dashboard");
     expect(manifest.icons.length).toBeGreaterThan(0);
@@ -57,11 +57,11 @@ test.describe("PWA installability assets", () => {
       page.locator(
         'meta[name="theme-color"][media="(prefers-color-scheme: light)"]',
       ),
-    ).toHaveAttribute("content", "#fafafa");
+    ).toHaveAttribute("content", "#f7f4ee");
     await expect(
       page.locator(
         'meta[name="theme-color"][media="(prefers-color-scheme: dark)"]',
       ),
-    ).toHaveAttribute("content", "#09090b");
+    ).toHaveAttribute("content", "#0e0d1a");
   });
 });

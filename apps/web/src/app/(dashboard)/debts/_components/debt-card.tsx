@@ -95,13 +95,13 @@ export function DebtCard({
   }
 
   return (
-    <li className="rounded-lg border border-zinc-200 bg-surface px-4 py-3 dark:border-zinc-800">
+    <li className="rounded-lg border border-border bg-surface px-4 py-3">
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">
+          <p className="truncate text-sm font-medium text-foreground">
             {debt.name}
           </p>
-          <p className="break-words text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="break-words text-xs text-muted-foreground">
             {[
               KIND_LABELS[debt.kind],
               card?.name,
@@ -118,12 +118,12 @@ export function DebtCard({
             value={paid}
             max={total}
             aria-label={`${debt.name}: ${paid} of ${total} installments paid`}
-            className="mt-2 h-1.5 w-full accent-teal-600"
+            className="mt-2 h-1.5 w-full accent-primary"
           />
         </div>
         <div className="shrink-0 text-right tabular-nums">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">Owed</p>
-          <p className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+          <p className="text-xs text-muted-foreground">Owed</p>
+          <p className="text-base font-semibold text-foreground">
             {money(outstandingMinor)}
           </p>
         </div>
@@ -187,7 +187,7 @@ export function DebtCard({
         </button>
       </div>
       {payError && (
-        <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-1 text-xs text-negative">
           {payError}
         </p>
       )}
@@ -203,7 +203,7 @@ export function DebtCard({
       )}
 
       {open && next && (
-        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="mt-2 text-xs text-muted-foreground">
           “Mark paid” records no expense.
         </p>
       )}

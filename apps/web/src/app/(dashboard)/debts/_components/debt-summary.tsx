@@ -18,26 +18,26 @@ export function DebtSummary({ summary }: { summary: IDebtSummary }) {
   return (
     <section
       aria-label="Debt summary"
-      className="mt-6 rounded-xl border border-zinc-200 bg-surface p-4 shadow-sm dark:border-zinc-800"
+      className="mt-6 rounded-xl border border-border bg-surface p-4 shadow-sm"
     >
       <dl className="grid gap-3 tabular-nums sm:grid-cols-3">
         {items.map(([label, value]) => (
           <div key={label}>
-            <dt className="text-xs text-zinc-500 dark:text-zinc-400">
+            <dt className="text-xs text-muted-foreground">
               {label}
             </dt>
-            <dd className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+            <dd className="text-lg font-semibold text-foreground">
               {value}
             </dd>
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+      <p className="mt-2 text-xs text-muted-foreground">
         The share compares with your average income of the last three full
         months{summary.committedIncomePercentage === null && ', and there is none yet'}.
       </p>
       {(summary.unconvertedDebts > 0 || summary.unconvertedIncome > 0) && (
-        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+        <p className="mt-1 text-xs text-warning">
           Not included for lack of an exchange rate: {summary.unconvertedDebts}{' '}
           debt amounts and {summary.unconvertedIncome} incomes.
         </p>

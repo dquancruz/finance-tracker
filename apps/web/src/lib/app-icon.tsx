@@ -1,32 +1,20 @@
+import { RumboLogo } from '@/components/rumbo-logo';
+
 /**
  * Shared visual for every generated app icon (favicon, apple touch icon,
- * PWA manifest icons). Kept as plain inline styles / JSX since it's
- * rendered through `next/og`'s `ImageResponse` (Satori), which only
- * supports a constrained subset of CSS — no Tailwind classes.
+ * PWA manifest icons). Rendered through `next/og`'s `ImageResponse` (Satori),
+ * which only supports a subset of CSS and SVG: fixed colors, no Tailwind and
+ * no CSS variables. An icon cannot follow the color scheme, so it is always
+ * the light variant.
+ *
+ * `fullBleed` leaves the corners square, for icons that the system crops.
  */
-export function AppIconMark({ size }: { size: number }) {
-  return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#18181b',
-        borderRadius: Math.round(size * 0.2),
-      }}
-    >
-      <span
-        style={{
-          color: '#fafafa',
-          fontSize: Math.round(size * 0.42),
-          fontWeight: 700,
-          fontFamily: 'sans-serif',
-        }}
-      >
-        FT
-      </span>
-    </div>
-  );
+export function AppIconMark({
+  size,
+  fullBleed = false,
+}: {
+  size: number;
+  fullBleed?: boolean;
+}) {
+  return <RumboLogo variant="light" size={size} square={fullBleed} />;
 }

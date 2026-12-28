@@ -20,7 +20,7 @@ export function RatesNote({ rates }: { rates: IRatesInfo }) {
   return (
     <section
       aria-label='Exchange rates used'
-      className='mt-3 text-xs text-zinc-500 dark:text-zinc-400'
+      className='mt-3 text-xs text-muted-foreground'
     >
       <p>
         Converted at{' '}
@@ -37,7 +37,7 @@ export function RatesNote({ rates }: { rates: IRatesInfo }) {
       {note && (
         <p
           role='status'
-          className='mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200'
+          className='mt-2 rounded-lg border border-warning/40 bg-warning-muted px-3 py-2 text-sm text-warning'
         >
           {note}
         </p>
