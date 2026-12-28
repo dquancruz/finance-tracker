@@ -19,7 +19,7 @@
 
 | Tema | Decisión |
 | --- | --- |
-| Repo | **Se queda como monorepo** (Turborepo). La app móvil irá en `apps/mobile`. |
+| Repo | **Se queda como monorepo** (Turborepo). La app iOS está en `apps/ios`. |
 | Nombre | **Rumbo**, con el lema "Tus finanzas, con dirección." (falta confirmar disponibilidad en App Store y dominio) |
 | Logo | Trayectoria: un punto de origen, una caída leve y una subida que termina en flecha. Misma forma en ambos modos. |
 | Modo claro | Paleta **Bosque y ocre** |
@@ -277,9 +277,11 @@ Goal {
 
 ---
 
-## Fase 6: App iOS 🛑 DECISIÓN antes de empezar
+## Fase 6: App iOS
 
-Opciones:
+**Decidido (28/12/2026):** SwiftUI nativo, en `apps/ios`, con widgets ([ADR-0003](adr/0003-build-the-ios-app-in-native-swiftui.md)). Se adelanta una primera versión con login por correo, inicio, nuevo movimiento y widgets; el resto del MVP sigue pendiente de la Fase 4.
+
+Opciones que se evaluaron:
 - **Expo (React Native) en `apps/mobile`.** Recomendada: reutiliza `shared`, `finance-utils` y el cliente OpenAPI. `expo-apple-authentication` + `@react-native-google-signin/google-signin`, tokens en `expo-secure-store`.
 - **SwiftUI nativo.** Encaja mejor si el objetivo es mostrar desarrollo iOS nativo. Usa `AuthenticationServices` + GoogleSignIn-iOS, un cliente Swift generado desde el OpenAPI y Keychain. No reutiliza el código TypeScript.
 

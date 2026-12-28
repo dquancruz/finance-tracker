@@ -1,0 +1,4 @@
+#include "Base.xcconfig"
+// "/$()/" because "//" starts a comment
+RUMBO_API_URL = http:/$()/localhost:3001
+#include? "Local.xcconfig"

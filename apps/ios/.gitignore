@@ -1,0 +1,7 @@
+# created by xcodegen from project.yml
+Rumbo.xcodeproj/
+Info.plist
+*.entitlements
+Config/Local.xcconfig
+DerivedData/
+xcuserdata/

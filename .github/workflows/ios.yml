@@ -1,0 +1,48 @@
+name: iOS
+
+on:
+  pull_request:
+    paths: ["apps/ios/**", ".github/workflows/ios.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test the iOS app
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/ios
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen
+
+      - name: Build the app and its widgets
+        run: |
+          set -o pipefail
+          xcodebuild build -project Rumbo.xcodeproj -scheme Rumbo \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO -quiet
+
+      - name: Test
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/widgets"
+          DEVICE=$(xcrun simctl list devices available | grep -oE 'iPhone[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}' | head -1)
+          TEST_RUNNER_WIDGET_IMAGES_DIR="$RUNNER_TEMP/widgets" \
+            xcodebuild test -project Rumbo.xcodeproj -scheme Rumbo \
+            -destination "id=$DEVICE" CODE_SIGNING_ALLOWED=NO | grep -vE '^\s*(cd|export|builtin-)' | tail -200
+
+      - name: Upload pictures of the widgets
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: widgets
+          path: ${{ runner.temp }}/widgets
+          retention-days: 14
