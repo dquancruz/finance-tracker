@@ -5,7 +5,8 @@ import {
   type TransactionType,
 } from '@finance-tracker/shared';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { todayInputValue } from '@/lib/format';
 import { useAccounts } from '@/lib/hooks/use-accounts';
 import { useCategories } from '@/lib/hooks/use-categories';
@@ -24,6 +25,14 @@ const MUTED = 'mt-4 text-sm text-muted-foreground';
 const HEADING = 'mt-8 text-lg font-semibold text-foreground';
 
 export default function MovementsPage() {
+  return (
+    <Suspense fallback={null}>
+      <Movements />
+    </Suspense>
+  );
+}
+
+function Movements() {
   const [accountId, setAccountId] = useState('');
   const [type, setType] = useState<TransactionType | ''>('');
   const [month, setMonth] = useState('');
@@ -36,7 +45,15 @@ export default function MovementsPage() {
     ...monthRange(month),
   });
 
-  const [formOpen, setFormOpen] = useState(false);
+  // the tab bar and the iOS widget open the form with ?new=1
+  const router = useRouter();
+  const fromLink = useSearchParams().get('new') === '1';
+  const [openedHere, setOpenedHere] = useState(false);
+  const formOpen = openedHere || fromLink;
+  const setFormOpen = (open: boolean) => {
+    setOpenedHere(open);
+    if (!open && fromLink) router.replace('/movements');
+  };
   const newButton = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   // closing the form unmounts the focused control: go to the button that reopens it

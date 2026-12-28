@@ -2,97 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { NavIcon } from "./nav-icon";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: "grid" },
+export const NAV_ITEMS = [
+  { href: "/dashboard", label: "Home", icon: "home" },
   { href: "/accounts", label: "Accounts", icon: "wallet" },
   { href: "/movements", label: "Movements", icon: "receipt" },
   { href: "/debts", label: "Debts", icon: "calendar" },
   { href: "/categories", label: "Categories", icon: "tag" },
 ] as const;
-
-function NavIcon({ name }: { name: (typeof NAV_ITEMS)[number]["icon"] }) {
-  switch (name) {
-    case "grid":
-      return (
-        <svg
-          aria-hidden="true"
-          className="h-4 w-4 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <rect x="3" y="3" width="7" height="7" rx="1" />
-          <rect x="14" y="3" width="7" height="7" rx="1" />
-          <rect x="3" y="14" width="7" height="7" rx="1" />
-          <rect x="14" y="14" width="7" height="7" rx="1" />
-        </svg>
-      );
-    case "wallet":
-      return (
-        <svg
-          aria-hidden="true"
-          className="h-4 w-4 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <rect x="3" y="6" width="18" height="14" rx="2" />
-          <path strokeLinecap="round" d="M3 10h18M16 15h2" />
-        </svg>
-      );
-    case "receipt":
-      return (
-        <svg
-          aria-hidden="true"
-          className="h-4 w-4 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-          />
-        </svg>
-      );
-    case "tag":
-      return (
-        <svg
-          aria-hidden="true"
-          className="h-4 w-4 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"
-          />
-        </svg>
-      );
-    case "calendar":
-      return (
-        <svg
-          aria-hidden="true"
-          className="h-4 w-4 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <rect x="3" y="4" width="18" height="18" rx="2" />
-          <path strokeLinecap="round" d="M16 2v4M8 2v4M3 10h18" />
-        </svg>
-      );
-  }
-}
 
 /**
  * Client component so it can read the current pathname and mark the active

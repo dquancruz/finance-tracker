@@ -10,9 +10,9 @@ export function BudgetStatusCards({ budgetStatus }: BudgetStatusCardsProps) {
   return (
     <article
       aria-label='Budget status'
-      className='rounded-xl border border-border bg-surface p-6 shadow-sm'
+      className='rounded-2xl border border-border bg-surface p-4 sm:p-5'
     >
-      <p className='text-sm font-medium text-foreground'>Budget status</p>
+      <h2 className='text-base font-semibold text-foreground'>Budget status</h2>
       <p className='mt-1 text-xs text-muted-foreground'>
         How you are tracking against your budget limits
       </p>

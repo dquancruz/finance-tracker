@@ -31,9 +31,9 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
   return (
     <article
       aria-label='Income and expenses by month'
-      className='rounded-xl border border-border bg-surface p-6 shadow-sm'
+      className='rounded-2xl border border-border bg-surface p-4 sm:p-5'
     >
-      <p className='text-sm font-medium text-foreground'>Income vs. expenses</p>
+      <h2 className='text-base font-semibold text-foreground'>Income vs. expenses</h2>
       <p className='mt-1 text-xs text-muted-foreground'>
         Per month, over the last {trends.length} months
         {excluded > 0 && ` · excludes ${excluded} movement(s) that could not be converted`}
@@ -71,7 +71,7 @@ export function MonthlyTrendChart({ trends, currency }: MonthlyTrendChartProps) 
                 labelStyle={{ color: 'var(--foreground)' }}
                 itemStyle={{ color: 'var(--foreground)' }}
               />
-              <Legend />
+              <Legend wrapperStyle={{ fontSize: 13 }} />
               <Line
                 type='monotone'
                 dataKey='incomeMinor'

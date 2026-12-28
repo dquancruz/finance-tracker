@@ -75,7 +75,7 @@ export default function DebtsPage() {
       {debts.isLoading && <p className={MUTED}>Loading debts…</p>}
       {debts.data?.length === 0 && <p className={MUTED}>No debts yet.</p>}
       {ready && debts.data && debts.data.length > 0 && (
-        <ul role="list" aria-label="Your debts" className="mt-4 space-y-2">
+        <ul role="list" aria-label="Your debts" className="mt-4 space-y-3">
           {debts.data.map((debt) => (
             <DebtCard
               key={debt._id}

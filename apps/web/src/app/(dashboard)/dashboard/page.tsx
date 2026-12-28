@@ -66,11 +66,13 @@ const CategoryBreakdownChart = dynamic(
 );
 
 function PageShell({ children }: { children: React.ReactNode }) {
+  const { data: session } = useSession();
+  const firstName = session?.user?.name?.trim().split(/\s+/)[0];
   return (
-    <div className="px-4 py-8 sm:px-6">
-      <header className="mb-8">
+    <div className="px-4 py-6 sm:px-6">
+      <header className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Dashboard
+          {firstName ? `Hi, ${firstName}` : "Home"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Your financial overview
@@ -167,6 +169,11 @@ export default function DashboardPage() {
       <SummaryCards summary={summary} />
       <RatesNote rates={summary.rates} />
 
+      <section aria-label="Details" className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <UpcomingPaymentsList payments={summary.upcomingPayments} />
+        <BudgetStatusCards budgetStatus={summary.budgetStatus} />
+      </section>
+
       <section aria-label="Charts" className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <MonthlyTrendChart trends={summary.monthlyTrends} currency={summary.currency} />
         <CategoryBreakdownChart
@@ -174,11 +181,6 @@ export default function DashboardPage() {
           currency={summary.currency}
           unconvertedCount={summary.month.unconvertedCount}
         />
-      </section>
-
-      <section aria-label="Details" className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <BudgetStatusCards budgetStatus={summary.budgetStatus} />
-        <UpcomingPaymentsList payments={summary.upcomingPayments} />
       </section>
     </PageShell>
   );

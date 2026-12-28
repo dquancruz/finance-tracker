@@ -7,7 +7,7 @@ export function AccountTotals({ accounts }: { accounts: IAccountWithBalance[] })
   return (
     <section
       aria-label="Total by currency"
-      className="mt-6 rounded-xl border border-border bg-surface p-4 shadow-sm"
+      className="mt-6 rounded-2xl border border-border bg-surface p-4 sm:p-5"
     >
       <h2 className="text-sm font-semibold text-foreground">
         Total by currency
@@ -22,7 +22,7 @@ export function AccountTotals({ accounts }: { accounts: IAccountWithBalance[] })
               {total.currency}
             </dt>
             <dd
-              className={`text-lg font-semibold ${
+              className={`font-display text-2xl font-semibold tracking-tight ${
                 total.negative
                   ? 'text-negative'
                   : 'text-foreground'

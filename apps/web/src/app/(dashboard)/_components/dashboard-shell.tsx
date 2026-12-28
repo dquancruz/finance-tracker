@@ -7,6 +7,7 @@ import { RumboBrand } from "@/components/rumbo-logo";
 import { usePreferredCurrency } from "@/lib/hooks/use-preferred-currency";
 import { NotificationCenter } from "./notification-center";
 import { SidebarNav } from "./sidebar-nav";
+import { TabBar } from "./tab-bar";
 
 interface DashboardShellProps {
   userName: string;
@@ -206,8 +207,10 @@ export function DashboardShell({
           </div>
           <NotificationCenter />
         </div>
-        {children}
+        {/* room for the tab bar */}
+        <main className="mx-auto w-full max-w-6xl pb-24 lg:pb-8">{children}</main>
       </div>
+      <TabBar />
     </div>
   );
 }

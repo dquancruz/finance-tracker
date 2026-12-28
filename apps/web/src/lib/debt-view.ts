@@ -36,3 +36,9 @@ export function scheduleDifference(
   const sign = difference > 0 ? '+' : '-';
   return `${sign}${formatCurrency(Math.abs(difference), currency)} vs. schedule`;
 }
+
+/** The annual rate is stored as a fraction: 0.18 is "18% a year". */
+export function interestLabel(debt: Pick<IDebt, 'interestRate' | 'interestType'>): string {
+  if (debt.interestType === 'none' || !debt.interestRate) return 'no interest';
+  return `${Number((debt.interestRate * 100).toFixed(2))}% a year`;
+}

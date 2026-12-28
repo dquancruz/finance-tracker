@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   debtProgress,
   installmentStatus,
+  interestLabel,
   isDue,
   scheduleDifference,
 } from './debt-view';
@@ -70,5 +71,21 @@ describe('scheduleDifference', () => {
     );
     expect(scheduleDifference(row({ paidMinor: 1100 }), 'GTQ')).toBeNull();
     expect(scheduleDifference(row({}), 'GTQ')).toBeNull();
+  });
+});
+
+describe('interestLabel', () => {
+  it('shows the stored fraction as a yearly percentage', () => {
+    expect(interestLabel({ interestType: 'compound', interestRate: 0.18 })).toBe(
+      '18% a year',
+    );
+    expect(interestLabel({ interestType: 'simple', interestRate: 0.0725 })).toBe(
+      '7.25% a year',
+    );
+  });
+
+  it('says so when there is no interest', () => {
+    expect(interestLabel({ interestType: 'none', interestRate: 0.18 })).toBe('no interest');
+    expect(interestLabel({ interestType: 'simple' })).toBe('no interest');
   });
 });
