@@ -130,6 +130,8 @@ struct MonthWidgetView: View {
                 column("Te queda", month.incomeMinor - month.expenseMinor, Theme.ink, summary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // the figures sit halfway between the title and the bar
+            Spacer(minLength: 0)
             SpentBar(month: month)
             if month.unconvertedCount > 0 {
                 Text("Faltan \(month.unconvertedCount) sin tipo de cambio")
@@ -164,7 +166,7 @@ struct SpentBar: View {
     var body: some View {
         let spent = Self.fraction(income: month.incomeMinor, expense: month.expenseMinor)
         GeometryReader { geometry in
-            Capsule().fill(Theme.surfaceMuted)
+            Capsule().fill(Theme.widgetFill)
                 .overlay(alignment: .leading) {
                     Capsule()
                         .fill(month.expenseMinor > month.incomeMinor ? Theme.negative : Theme.highlight)
@@ -365,7 +367,7 @@ struct NewMovementWidgetView: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 14))
+            .background(Theme.widgetFill, in: RoundedRectangle(cornerRadius: 14))
         }
         .accessibilityLabel("Registrar \(kind.label.lowercased())")
     }

@@ -20,5 +20,5 @@ struct DueDate: Equatable {
     }
 
     var color: Color { days < 0 ? Theme.negative : days <= 3 ? Theme.warning : Theme.inkMuted }
-    var background: Color { days <= 3 ? Theme.warningMuted : Theme.surfaceMuted }
+    var background: Color { days <= 3 ? Theme.warningMuted : Theme.widgetFill }
 }
