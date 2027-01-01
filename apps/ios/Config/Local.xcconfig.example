@@ -1,0 +1,4 @@
+// Copy to Local.xcconfig (ignored by git) and fill in your own values.
+// DEVELOPMENT_TEAM = ABCDE12345
+// For a real iPhone, the address of your computer on the Wi-Fi network:
+// RUMBO_API_URL = http:/$()/192.168.1.50:3001

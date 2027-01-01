@@ -1,0 +1,2 @@
+RUMBO_BUNDLE_ID = com.dquancruz.rumbo
+RUMBO_APP_GROUP = group.$(RUMBO_BUNDLE_ID)
